@@ -269,3 +269,19 @@ pre.json { background: var(--card); padding: 10px; border-radius: 8px; font-size
 .connect-card h2 { margin: 0; font-size: 22px; color: var(--primary-dark); }
 .connect-card p { margin: 0; color: var(--text-muted); max-width: 46ch; }
 .connect-card .btn { width: auto; min-width: 240px; }
+
+/* ---------- buscador de empresas (CSS Tareas) ---------- */
+.acc-label { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; color: var(--gv-blue); }
+.acc { position: relative; }
+.acc-input { width: 100%; padding-right: 36px; }
+.acc-spin { position: absolute; right: 12px; top: 50%; width: 16px; height: 16px; margin-top: -8px; border: 2px solid var(--gv-gray-200); border-top-color: var(--gv-blue); border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.acc-list { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 6px); margin: 0; padding: 6px; list-style: none; background: #fff; border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--shadow-lg); max-height: 280px; overflow: auto; animation: rise var(--t) var(--ease); }
+.acc-list li { padding: 8px 10px; border-radius: var(--r-sm); cursor: pointer; display: flex; flex-direction: column; font-size: 14px; }
+.acc-list li small { color: var(--text-meta); font-size: 12px; }
+.acc-list li.on { background: var(--gv-blue-50); }
+.acc-list li.acc-empty { cursor: default; color: var(--text-muted); }
+.acc-picked { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--gv-blue-100); background: var(--gv-blue-50); border-radius: var(--r-md); animation: fade var(--t) var(--ease); }
+.acc-picked .acc-ico { color: var(--gv-blue); flex: none; }
+.acc-picked .acc-name { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 14px; }
+.acc-picked .acc-name small { color: var(--text-muted); font-size: 12px; }

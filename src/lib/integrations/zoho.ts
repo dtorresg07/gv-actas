@@ -115,6 +115,25 @@ async function findAccountId(auth: ZohoAuth, name: string): Promise<string | und
   return undefined;
 }
 
+export type ZohoAccount = { id: string; name: string; owner?: string };
+
+/** Busca empresas (módulo Cuentas) por nombre para asociarlas a las tareas. */
+export async function searchAccounts(auth: ZohoAuth, q: string): Promise<ZohoAccount[]> {
+  const term = q.replace(/[(),\\:]/g, " ").replace(/\s+/g, " ").trim();
+  if (term.length < 2) return [];
+  type Row = { id: string; Account_Name?: string; Owner?: { name?: string } };
+  const seen = new Map<string, ZohoAccount>();
+  const add = (rows?: Row[]) => rows?.forEach((r) => r.Account_Name && !seen.has(r.id) && seen.set(r.id, { id: r.id, name: r.Account_Name, owner: r.Owner?.name }));
+  // Primero lo que empieza igual (más preciso); luego coincidencias por palabra en cualquier parte del nombre.
+  const starts = await zoho<{ data?: Row[] }>(auth, `/Accounts/search?criteria=${encodeURIComponent(`(Account_Name:starts_with:${term})`)}&per_page=15`).catch(() => null);
+  add(starts?.data);
+  if (seen.size < 15) {
+    const word = await zoho<{ data?: Row[] }>(auth, `/Accounts/search?word=${encodeURIComponent(term)}&per_page=20`).catch(() => null);
+    add(word?.data?.filter((r) => (r.Account_Name ?? "").toLowerCase().includes(term.split(" ")[0].toLowerCase())));
+  }
+  return [...seen.values()].slice(0, 15);
+}
+
 /** Valores permitidos de un campo de lista (p. ej. "CSS Responsable"), para no enviar uno que Zoho rechace. */
 let picklistCache: Record<string, string[]> | null = null;
 async function picklist(auth: ZohoAuth, field: string): Promise<string[]> {
@@ -158,13 +177,14 @@ function zohoError(r?: { message?: string; code?: string; details?: Record<strin
 export type CrmResult = { externalId: string; status: "creada" | "omitida" | "error" | "simulada"; id?: string; detalle?: string };
 
 /** Crea cada compromiso como un registro de "CSS Tareas" (estado Pendiente). */
-export async function pushTasksToZoho(tasks: CrmTask[], meta: { tipo: string; generadoPor: string }, getAuth: () => Promise<ZohoAuth> = teamAuth): Promise<CrmResult[]> {
+export async function pushTasksToZoho(tasks: CrmTask[], meta: { tipo: string; generadoPor: string; account?: { id: string; name: string } }, getAuth: () => Promise<ZohoAuth> = teamAuth): Promise<CrmResult[]> {
   if (config.zoho.dryRun) {
     return tasks.map((t) => ({ externalId: t.externalId, status: "simulada", detalle: "Zoho no está configurado todavía: no se creó nada en CSS Tareas." }));
   }
   const auth = await getAuth();
   const userIds = new Map<string, string | undefined>();
-  const accountId = tasks[0] ? await findAccountId(auth, tasks[0].accountName) : undefined;
+  // La empresa elegida en el buscador manda; si no se eligió, se intenta por el nombre del cliente del acta.
+  const accountId = meta.account?.id ?? (tasks[0] ? await findAccountId(auth, tasks[0].accountName) : undefined);
   const cssNames = await picklist(auth, "CSS_Responsable");
   const tipos = await picklist(auth, "Tipo_de_gesti_n");
   const cssResp = matchName(cssNames, meta.generadoPor) ?? matchName(cssNames, await currentUserName(auth));

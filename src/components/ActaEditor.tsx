@@ -1,4 +1,5 @@
 "use client";
+import { AccountPicker, type Account } from "./AccountPicker";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { Acta, Acuerdo, Asistente, MeetingSummary } from "@/lib/types";
@@ -308,6 +309,7 @@ function CrmCard({ acta }: { acta: Acta }) {
   const [matriz, setMatriz] = useState<unknown>(null);
   const [err, setErr] = useState<string | null>(null);
   const [zoho, setZoho] = useState<{ mode: "user" | "team" | "off"; connected: boolean } | null>(null);
+  const [account, setAccount] = useState<Account | null>(null);
 
   useEffect(() => {
     fetch("/api/zoho/status").then((r) => (r.ok ? r.json() : null)).then((d) => d && setZoho(d)).catch(() => {});
@@ -329,7 +331,7 @@ function CrmCard({ acta }: { acta: Acta }) {
   async function send(preview: boolean) {
     setBusy(true); setErr(null); setConfirm(false);
     try {
-      const res = await fetch("/api/crm/tasks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acta: clean(acta), taskIds: ids, preview }) });
+      const res = await fetch("/api/crm/tasks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acta: clean(acta), taskIds: ids, preview, ...(account ? { account: { id: account.id, name: account.name } } : {}) }) });
       const data = await res.json();
       if (res.status === 409 && data.code === "zoho_not_connected") { setZoho((z) => (z ? { ...z, connected: false } : z)); throw new Error(data.error); }
       if (!res.ok) throw new Error(data.error);
@@ -357,6 +359,13 @@ function CrmCard({ acta }: { acta: Acta }) {
           </label>
         ))}
       </div>
+      {zoho && zoho.mode !== "off" && zoho.connected && (
+        <div className="stack" style={{ gap: 6 }}>
+          <span className="acc-label">Empresa en Zoho</span>
+          <AccountPicker initial={acta.cliente} value={account} onChange={setAccount} disabled={!!results} />
+          {!account && <small className="muted">Elige la empresa a la que se asociarán las tareas.</small>}
+        </div>
+      )}
       {zoho?.mode === "user" && !zoho.connected && (
         <div className="notice">
           Para crear tareas con tu usuario, conecta tu cuenta de Zoho una sola vez.
@@ -367,7 +376,7 @@ function CrmCard({ acta }: { acta: Acta }) {
       {blocked.length > 0 && <div className="notice warn">Marca como revisados los acuerdos “por revisar” antes de enviarlos.</div>}
       {confirm ? (
         <div className="notice warn">
-          <b>¿Crear {ids.length} tarea(s) en CSS Tareas?</b>
+          <b>¿Crear {ids.length} tarea(s) en CSS Tareas{account ? ` para ${account.name}` : ""}?</b>
           <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
             <button className="btn btn-primary btn-sm" onClick={() => send(false)}>Sí, crear</button>
             <button className="btn btn-secondary btn-sm" onClick={() => setConfirm(false)}>Cancelar</button>
@@ -376,7 +385,7 @@ function CrmCard({ acta }: { acta: Acta }) {
       ) : (
         <div style={{ display: "flex", gap: 8 }}>
           <button className="btn btn-secondary btn-sm" disabled={busy || !ids.length} onClick={() => send(true)}>Ver matriz</button>
-          <button className="btn btn-blue btn-sm" style={{ flex: 1 }} disabled={busy || !ids.length || blocked.length > 0 || !!results || (zoho?.mode === "user" && !zoho.connected)} onClick={() => setConfirm(true)}>
+          <button className="btn btn-blue btn-sm" style={{ flex: 1 }} disabled={busy || !ids.length || blocked.length > 0 || !!results || (zoho?.mode === "user" && !zoho.connected) || (zoho?.mode !== "off" && !account)} onClick={() => setConfirm(true)}>
             <Send /> {busy ? "Enviando…" : results ? "Enviadas" : `Crear ${ids.length} en CSS Tareas`}
           </button>
         </div>

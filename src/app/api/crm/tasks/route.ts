@@ -15,6 +15,8 @@ const Body = z.object({
   taskIds: z.array(z.string()).min(1),
   /** true = solo devuelve la matriz (para revisar o integrar con otro CRM). */
   preview: z.boolean().default(false),
+  /** Empresa de Zoho (módulo Cuentas) elegida en el buscador. */
+  account: z.object({ id: z.string().regex(/^\d{1,25}$/), name: z.string().trim().min(1).max(200) }).optional(),
 });
 
 export async function POST(req: Request) {
@@ -22,7 +24,7 @@ export async function POST(req: Request) {
     const user = await requireUser();
     const parsed = Body.safeParse(await req.json().catch(() => null));
     if (!parsed.success) throw new HttpError(400, "Datos inválidos");
-    const { taskIds, preview } = parsed.data;
+    const { taskIds, preview, account } = parsed.data;
     const acta = applyTerms(compact(parsed.data.acta) as Acta);
 
     await getMeeting(user.email, acta.meetingId, user.name).catch((e) => {
@@ -35,9 +37,9 @@ export async function POST(req: Request) {
     const blocked = selected.filter((t) => !t.verificada);
     if (blocked.length && !preview) throw new HttpError(422, `Revisa primero los acuerdos marcados: ${blocked.map((t) => t.id).join(", ")}.`);
 
-    const matriz = toCrmTasks(acta, selected);
+    const matriz = toCrmTasks(account ? { ...acta, cliente: account.name } : acta, selected);
     if (preview) return Response.json({ matriz });
-    const resultados = await pushTasksToZoho(matriz, { tipo: acta.tipo, generadoPor: user.name }, perUserMode() ? () => userAuth(user.email) : teamAuth);
+    const resultados = await pushTasksToZoho(matriz, { tipo: acta.tipo, generadoPor: user.name, account }, perUserMode() ? () => userAuth(user.email) : teamAuth);
     console.log("CSS Tareas:", user.email, JSON.stringify(resultados.map((r) => ({ id: r.externalId.split(":")[1], status: r.status, detalle: r.detalle }))));
     return Response.json({ matriz, resultados });
   } catch (e) {

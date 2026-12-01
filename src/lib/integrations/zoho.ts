@@ -233,3 +233,58 @@ export async function pushTasksToZoho(tasks: CrmTask[], meta: { tipo: string; ge
   }
   return results;
 }
+
+/** Hora local (zona configurada) de un instante ISO, como espera un campo de fecha y hora de Zoho. */
+function isoWithOffset(iso: string): string | undefined {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return undefined;
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+    timeZone: config.anthropic.timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZoneName: "longOffset",
+  }).formatToParts(d).map((p) => [p.type, p.value]));
+  const off = (parts.timeZoneName ?? "GMT").replace("GMT", "") || "+00:00";
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}${off}`;
+}
+
+/**
+ * Registro de la reunión en CSS Tareas: "Gestión de acompañamiento <empresa>", ya Realizado,
+ * con la fecha y hora de la reunión. Se crea una sola vez por reunión.
+ */
+export async function createFollowUpTask(
+  auth: ZohoAuth,
+  input: { meetingId: string; account: { id: string; name: string }; meetingIso: string; generadoPor: string; ownerEmail: string; comentarios: string },
+): Promise<CrmResult> {
+  const externalId = `${input.meetingId}:GA`;
+  if (config.zoho.dryRun) return { externalId, status: "simulada", detalle: "Zoho no está configurado todavía: no se creó nada en CSS Tareas." };
+  if (await alreadyCreated(auth, externalId)) return { externalId, status: "omitida", detalle: "Ya existía en CSS Tareas." };
+
+  const [cssNames, tipos, tiposTarea] = await Promise.all([picklist(auth, "CSS_Responsable"), picklist(auth, "Tipo_de_gesti_n"), picklist(auth, "Tipo_de_tareas")]);
+  const cssResp = matchName(cssNames, input.generadoPor) ?? matchName(cssNames, await currentUserName(auth));
+  if (!cssResp && cssNames.length) return { externalId, status: "error", detalle: `"CSS Responsable" es obligatorio y "${input.generadoPor}" no está en esa lista de Zoho.` };
+  const ownerId = await findUserId(auth, input.ownerEmail).catch(() => undefined);
+  const fecha = isoWithOffset(input.meetingIso);
+
+  const record: Record<string, unknown> = {
+    Name: `Gestión de acompañamiento ${input.account.name}`.slice(0, 120),
+    Nombre_Empresa: { id: input.account.id },
+    Estado_de_Reuni_n: "Realizado",
+    Comentarios: `${input.comentarios}\n\nRef: GV-ACTA ${externalId}`.slice(0, 2000),
+    ...(tipos.includes("Gestión de acompañamiento") ? { Tipo_de_gesti_n: "Gestión de acompañamiento" } : {}),
+    ...(tiposTarea.includes("Reunión Online") ? { Tipo_de_tareas: "Reunión Online" } : {}),
+    ...(cssResp ? { CSS_Responsable: cssResp } : {}),
+    ...(fecha ? { Fecha_Comprometida: fecha } : {}),
+    ...(ownerId ? { Owner: { id: ownerId } } : {}),
+  };
+  try {
+    const res = await zoho<{ data: { status: string; code?: string; details?: { id?: string; api_name?: string }; message?: string }[] }>(auth, `/${TASKS_MODULE}`, {
+      method: "POST",
+      body: JSON.stringify({ data: [record], trigger: ["workflow"] }),
+    });
+    const r = res?.data?.[0];
+    if (r?.status === "success") return { externalId, status: "creada", id: r.details?.id };
+    console.error("CSS Tareas (gestión): Zoho rechazó la tarea", JSON.stringify(r));
+    return { externalId, status: "error", detalle: zohoError(r) };
+  } catch (e) {
+    console.error("CSS Tareas (gestión): error al crear", (e as Error).message);
+    return { externalId, status: "error", detalle: (e as Error).message };
+  }
+}

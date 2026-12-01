@@ -1,7 +1,7 @@
 "use client";
 import { AccountPicker, type Account } from "./AccountPicker";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Acta, Acuerdo, Asistente, MeetingSummary } from "@/lib/types";
 import { Alert, Download, Send, X } from "./Icons";
 
@@ -310,6 +310,25 @@ function CrmCard({ acta }: { acta: Acta }) {
   const [err, setErr] = useState<string | null>(null);
   const [zoho, setZoho] = useState<{ mode: "user" | "team" | "off"; connected: boolean } | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
+  const [gestion, setGestion] = useState<{ status: string; detalle?: string; empresa: string } | null>(null);
+  const gestionSent = useRef<string | null>(null);
+
+  // Al tener Zoho conectado y la empresa elegida, se registra sola la "Gestión de acompañamiento <empresa>" de la reunión.
+  useEffect(() => {
+    if (!account || !zoho || zoho.mode === "off" || !zoho.connected) return;
+    const key = acta.meetingId; // una sola gestión por reunión, aunque luego se cambie la empresa
+    if (gestionSent.current === key) return;
+    gestionSent.current = key;
+    setGestion({ status: "enviando", empresa: account.name });
+    fetch("/api/crm/gestion", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acta: clean(acta), account: { id: account.id, name: account.name } }) })
+      .then(async (r) => {
+        const d = await r.json().catch(() => ({}));
+        if (r.status === 409) { setZoho((z) => (z ? { ...z, connected: false } : z)); gestionSent.current = null; }
+        setGestion(r.ok ? { ...d.resultado, empresa: account.name } : { status: "error", detalle: d.error ?? "No se pudo registrar.", empresa: account.name });
+      })
+      .catch(() => { gestionSent.current = null; setGestion({ status: "error", detalle: "Sin conexión.", empresa: account.name }); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [account, zoho]);
 
   useEffect(() => {
     fetch("/api/zoho/status").then((r) => (r.ok ? r.json() : null)).then((d) => d && setZoho(d)).catch(() => {});
@@ -344,21 +363,29 @@ function CrmCard({ acta }: { acta: Acta }) {
     }
   }
 
-  if (valid.length === 0) return null;
   const label = (s: string) => (s === "creada" ? "creada en CSS Tareas" : s === "omitida" ? "ya existía" : s === "simulada" ? "simulada (modo prueba)" : "error");
 
   return (
     <div className="card">
       <h4>Crear en CSS Tareas</h4>
-      <p className="muted" style={{ margin: 0 }}>Cada compromiso marcado se crea en el módulo CSS Tareas de Zoho CRM como tarea Pendiente, con la empresa y la fecha comprometida. Los del cliente quedan a tu nombre para que hagas el seguimiento.</p>
-      <div className="stack">
+      <p className="muted" style={{ margin: 0 }}>Al elegir la empresa se registra sola la <b>Gestión de acompañamiento</b> de esta reunión. Además, cada compromiso marcado se crea como tarea Pendiente con su fecha.</p>
+      {gestion && (
+        <div className={`gestion ${gestion.status}`}>
+          <span className="gestion-dot" aria-hidden="true" />
+          <span><b>Gestión de acompañamiento {gestion.empresa}</b>
+            <small>{gestion.status === "enviando" ? "Registrando en CSS Tareas…" : gestion.status === "creada" ? "Registrada en CSS Tareas como Realizado." : gestion.status === "omitida" ? "Ya estaba registrada para esta reunión." : gestion.status === "simulada" ? "Modo prueba: no se creó." : `No se pudo registrar: ${gestion.detalle ?? "error"}`}</small>
+          </span>
+          {gestion.status === "error" && <button className="link-btn" onClick={() => { gestionSent.current = null; setZoho((z) => (z ? { ...z } : z)); }}>Reintentar</button>}
+        </div>
+      )}
+      {valid.length > 0 && <div className="stack">
         {valid.map((t) => (
           <label key={t.id} className="check">
             <input type="checkbox" disabled={!!results} checked={selected.includes(t.id)} onChange={(e) => setSelected((s) => (e.target.checked ? [...s, t.id] : s.filter((x) => x !== t.id)))} />
             <span>{t.compromiso} <span className="muted">· {t.responsable}</span>{!t.verificada && <span style={{ color: "var(--warn-fg)" }}> · por revisar</span>}</span>
           </label>
         ))}
-      </div>
+      </div>}
       {zoho && zoho.mode !== "off" && zoho.connected && (
         <div className="stack" style={{ gap: 6 }}>
           <span className="acc-label">Empresa en Zoho</span>

@@ -285,3 +285,14 @@ pre.json { background: var(--card); padding: 10px; border-radius: 8px; font-size
 .acc-picked .acc-ico { color: var(--gv-blue); flex: none; }
 .acc-picked .acc-name { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 14px; }
 .acc-picked .acc-name small { color: var(--text-muted); font-size: 12px; }
+
+/* ---------- gestión de acompañamiento automática ---------- */
+.gestion { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--gv-gray-50); font-size: 14px; animation: rise var(--t) var(--ease); }
+.gestion > span:nth-child(2) { flex: 1; display: flex; flex-direction: column; }
+.gestion small { color: var(--text-muted); }
+.gestion-dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; flex: none; background: var(--gv-gray-300); }
+.gestion.enviando .gestion-dot { background: var(--gv-blue); animation: pulse 1s infinite; }
+.gestion.creada, .gestion.omitida { background: var(--ok-bg); border-color: var(--ok-bd); }
+.gestion.creada .gestion-dot, .gestion.omitida .gestion-dot { background: var(--ok-fg); }
+.gestion.error { background: var(--err-bg); border-color: var(--err-bd); }
+.gestion.error .gestion-dot { background: var(--err-fg); }

@@ -135,29 +135,42 @@ export function normalizeMeeting(m: RawMeeting): MeetingSummary {
 /* ---------- Reuniones ---------- */
 
 const PAGE = 10;   // Samu devuelve resúmenes largos: páginas chicas
-const MAX = 40;
+const MAX = 40;    // reuniones por tanda; con "Cargar más" se piden las siguientes
 const CACHE_MS = 60_000;
-const cache = new Map<string, { at: number; meetings: MeetingSummary[] }>();
+export type MeetingsPage = { meetings: MeetingSummary[]; nextOffset: number | null; total?: number };
+const cache = new Map<string, { at: number; page: MeetingsPage }>();
+const byId = new Map<string, { at: number; meeting: MeetingSummary }>(); // `${email}:${id}`
 
-/** Reuniones recientes donde participó el usuario (como anfitrión, invitado o asistente). */
-export async function listMeetings(userEmail: string, userName?: string): Promise<MeetingSummary[]> {
+/** Borra la memoria de una persona (botón Actualizar o al desconectar Samu). */
+export function clearMeetingsCache(userEmail: string) {
+  for (const k of cache.keys()) if (k.startsWith(`${userEmail}:`)) cache.delete(k);
+}
+
+/**
+ * Reuniones donde participó el usuario (anfitrión, invitado o asistente), de la más nueva a la más antigua.
+ * Se leen por tandas de hasta 40 a partir de `offset`; `nextOffset` indica dónde sigue la siguiente tanda.
+ */
+export async function listMeetingsPage(userEmail: string, userName?: string, offset0 = 0): Promise<MeetingsPage> {
   const mode = samuMode();
-  if (mode === "mock") return mockMeetings(userEmail, userName);
+  if (mode === "mock") return { meetings: offset0 ? [] : mockMeetings(userEmail, userName), nextOffset: null };
   const variants = emailVariants(userEmail);
   const to = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
   const from = new Date(Date.now() - config.samu.recentDays * 86_400_000).toISOString().slice(0, 10);
 
   // Sin conexión vigente no se usa la memoria (por ejemplo, justo después de desconectar).
-  if (mode === "user" && !readConnection(userEmail)) { cache.delete(userEmail); throw new SamuNotConnected(); }
-  const cached = cache.get(userEmail);
-  if (cached && Date.now() - cached.at < CACHE_MS) return cached.meetings;
+  if (mode === "user" && !readConnection(userEmail)) { clearMeetingsCache(userEmail); throw new SamuNotConnected(); }
+  const key = `${userEmail}:${offset0}`;
+  const cached = cache.get(key);
+  if (cached && Date.now() - cached.at < CACHE_MS) return cached.page;
 
   const session = mode === "user" ? await samuSession(userEmail) : null;
   const found: MeetingSummary[] = [];
   // Samu puede devolver menos reuniones que las pedidas cuando los resúmenes son largos ("truncated"):
   // se avanza según lo que realmente llegó y se sigue hasta cubrir el total.
-  let offset = 0;
-  for (let call = 0; call < 20 && found.length < MAX; call++) {
+  let offset = offset0;
+  let total: number | undefined;
+  let done = false;
+  for (let call = 0; call < 12 && found.length < MAX; call++) {
     type Page = { meetings?: RawMeeting[]; data?: RawMeeting[]; total?: number };
     let data: Page;
     try {
@@ -172,20 +185,45 @@ export async function listMeetings(userEmail: string, userName?: string): Promis
       throw e;
     }
     const raw = data.meetings ?? data.data ?? [];
+    if (data.total !== undefined) total = data.total;
     for (const m of raw.map(normalizeMeeting).filter((x) => MEETING_ID.test(x.id))) {
       if (!found.some((f) => f.id === m.id)) found.push(m);
     }
     offset += raw.length;
-    if (raw.length === 0 || (data.total !== undefined && offset >= data.total)) break;
+    if (raw.length === 0 || (total !== undefined && offset >= total)) { done = true; break; }
   }
-  // Con la cuenta propia, Samu ya limita lo que la persona puede ver.
-  if (mode === "user") { cache.set(userEmail, { at: Date.now(), meetings: found }); return found; }
-  // Con la clave de la empresa, defensa adicional: solo reuniones donde figura su correo o es anfitrión.
-  return found.filter((m) => m.emails.some((e) => variants.includes(e)) || (userName && m.host === userName));
+  const meetings = mode === "user"
+    ? found // con la cuenta propia, Samu ya limita lo que la persona puede ver
+    : found.filter((m) => m.emails.some((e) => variants.includes(e)) || (userName && m.host === userName)); // clave de empresa: defensa adicional
+  const page: MeetingsPage = { meetings, nextOffset: done ? null : offset, total };
+  cache.set(key, { at: Date.now(), page });
+  for (const m of meetings) byId.set(`${userEmail}:${m.id}`, { at: Date.now(), meeting: m });
+  return page;
 }
 
+/** Compatibilidad: primera tanda de reuniones. */
+export async function listMeetings(userEmail: string, userName?: string): Promise<MeetingSummary[]> {
+  return (await listMeetingsPage(userEmail, userName)).meetings;
+}
+
+/**
+ * Una reunión por su id. Con la cuenta propia de Samu se pide directamente (sirve para reuniones fuera de la lista,
+ * por ejemplo al pegar el enlace de Samu); Samu solo la entrega si la persona tiene acceso a ella.
+ */
 export async function getMeeting(userEmail: string, id: string, userName?: string): Promise<MeetingSummary> {
   if (!MEETING_ID.test(id)) throw new SamuError(400, "Id de reunión inválido");
+  const mode = samuMode();
+  const hit = byId.get(`${userEmail}:${id}`);
+  if (hit && Date.now() - hit.at < 10 * 60_000 && (mode !== "user" || readConnection(userEmail))) return hit.meeting;
+  if (mode === "user") {
+    if (!readConnection(userEmail)) throw new SamuNotConnected();
+    const session = await samuSession(userEmail);
+    const data = await session.call<{ meetings?: RawMeeting[]; notFound?: string[] }>("get_meetings", { meetingIds: [id] });
+    const m = (data.meetings ?? []).map(normalizeMeeting).find((x) => x.id === id);
+    if (!m) throw new SamuError(404, "No encontramos esa reunión en tu Samu o no tienes acceso a ella.");
+    byId.set(`${userEmail}:${id}`, { at: Date.now(), meeting: m });
+    return m;
+  }
   const m = (await listMeetings(userEmail, userName)).find((x) => x.id === id);
   if (!m) throw new SamuError(404, "Reunión no encontrada o sin acceso");
   return m;

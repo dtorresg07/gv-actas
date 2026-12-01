@@ -296,3 +296,13 @@ pre.json { background: var(--card); padding: 10px; border-radius: 8px; font-size
 .gestion.creada .gestion-dot, .gestion.omitida .gestion-dot { background: var(--ok-fg); }
 .gestion.error { background: var(--err-bg); border-color: var(--err-bd); }
 .gestion.error .gestion-dot { background: var(--err-fg); }
+
+/* ---------- más reuniones y enlace de Samu ---------- */
+.more-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 22px 0 0; }
+.link-card { margin: 0 0 20px; padding: 16px 20px; display: grid; grid-template-columns: minmax(200px, 1fr) minmax(280px, 1.4fr); align-items: center; gap: 12px 24px; border-style: dashed; border-color: var(--gv-blue-200); background: var(--gv-blue-50); box-shadow: none; animation: rise var(--t-slow) var(--ease) both; }
+.link-card h3 { margin: 0; font-size: 17px; }
+.link-card p { margin: 2px 0 0; }
+.link-row { display: flex; gap: 8px; }
+.link-row .search { flex: 1; min-width: 0; }
+.link-card small { grid-column: 1 / -1; }
+@media (max-width: 700px) { .link-card { grid-template-columns: 1fr; } .link-row { flex-direction: column; } }

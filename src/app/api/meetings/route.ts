@@ -1,15 +1,19 @@
 import { requireUser, errorResponse, HttpError } from "@/lib/auth";
-import { listMeetings, SamuError, samuMode } from "@/lib/integrations/samu";
+import { config } from "@/lib/config";
+import { clearMeetingsCache, listMeetingsPage, SamuError, samuMode } from "@/lib/integrations/samu";
 import { SamuNotConnected } from "@/lib/samu/connection";
 import { McpRateLimited } from "@/lib/samu/mcp";
 
 export const dynamic = "force-dynamic";
 
-/** Reuniones recientes del usuario conectado. El navegador consulta cada 90 s (sincronización en vivo). */
-export async function GET() {
+/** Reuniones del usuario conectado, por tandas (?offset=). ?fresh=1 ignora la memoria de 1 minuto. */
+export async function GET(req: Request) {
   try {
     const user = await requireUser();
-    const meetings = await listMeetings(user.email, user.name).catch((e) => {
+    const params = new URL(req.url).searchParams;
+    const offset = Math.max(0, Math.min(1000, Number(params.get("offset") ?? 0) || 0));
+    if (params.get("fresh") === "1") clearMeetingsCache(user.email);
+    const page = await listMeetingsPage(user.email, user.name, offset).catch((e) => {
       if (e instanceof SamuNotConnected) throw e;
       if (e instanceof McpRateLimited) throw new HttpError(429, "Samu.ai pidió esperar un momento. Toca Actualizar en un minuto.");
       if (e instanceof SamuError || samuMode() === "user") {
@@ -20,8 +24,8 @@ export async function GET() {
       }
       throw e;
     });
-    const light = meetings.map(({ samuSummary, samuTasks, ...m }) => ({ ...m, hasSamuSummary: !!samuSummary }));
-    return Response.json({ meetings: light, demo: samuMode() === "mock", mode: samuMode(), syncedAt: new Date().toISOString() });
+    const light = page.meetings.map(({ samuSummary, samuTasks, ...m }) => ({ ...m, hasSamuSummary: !!samuSummary }));
+    return Response.json({ meetings: light, nextOffset: page.nextOffset, total: page.total ?? null, days: config.samu.recentDays, demo: samuMode() === "mock", mode: samuMode(), syncedAt: new Date().toISOString() });
   } catch (e) {
     if (e instanceof SamuNotConnected) return Response.json({ error: e.message, code: "samu_not_connected" }, { status: 409 });
     return errorResponse(e);

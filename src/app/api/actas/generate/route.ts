@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { requireUser, errorResponse, HttpError } from "@/lib/auth";
+import { McpRateLimited } from "@/lib/samu/mcp";
 import { getMeeting, getTranscript, samuMode } from "@/lib/integrations/samu";
 import { generateActa, usesAI } from "@/lib/acta/generate";
 import { SamuNotConnected } from "@/lib/samu/connection";
@@ -18,7 +19,8 @@ export async function POST(req: Request) {
     // getMeeting confirma que la reunión es del usuario antes de leer la transcripción.
     const meeting = await getMeeting(user.email, parsed.data.meetingId, user.name).catch((e) => {
       if (e instanceof SamuNotConnected) throw e;
-      throw new HttpError(404, "No encontramos esa reunión entre las tuyas.");
+      if (e instanceof McpRateLimited) throw new HttpError(429, "Samu.ai pidió esperar un momento. Intenta de nuevo en un minuto.");
+      throw new HttpError(404, "No encontramos esa reunión en tu Samu o no tienes acceso a ella. Revisa el enlace.");
     });
     // Con IA se lee la transcripción completa; con el resumen de Samu no hace falta.
     const lines = !usesAI() && samuMode() !== "mock" ? [] : await getTranscript(meeting.id, user.name, user.email).catch((e) => {

@@ -22,7 +22,7 @@ export const config = {
     apiKey: process.env.SAMU_API_KEY ?? "",
     /** Si es "true", usa datos de demostración (útil para desarrollo sin credenciales). */
     mock: process.env.SAMU_MOCK === "true" || !process.env.SAMU_API_KEY,
-    recentDays: Number(process.env.SAMU_RECENT_DAYS ?? 30),
+    recentDays: Number(process.env.SAMU_RECENT_DAYS ?? 90),
   },
 
   zoho: {

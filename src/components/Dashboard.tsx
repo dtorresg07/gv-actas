@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import type { MeetingSummary } from "@/lib/types";
 import { Calendar, Clock } from "./Icons";
@@ -34,6 +35,13 @@ export function Dashboard() {
   const [needsSamu, setNeedsSamu] = useState(false);
   const [mode, setMode] = useState<string>("");
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [nextOffset, setNextOffset] = useState<number | null>(null);
+  const [total, setTotal] = useState<number | null>(null);
+  const [days, setDays] = useState<number | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [link, setLink] = useState("");
+  const [linkErr, setLinkErr] = useState<string | null>(null);
+  const router = useRouter();
 
   // Mensaje al volver de Samu (?samu=...)
   useEffect(() => {
@@ -49,15 +57,22 @@ export function Dashboard() {
     window.history.replaceState(null, "", "/");
   }, []);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (fresh = false) => {
     try {
-      const res = await fetch("/api/meetings", { cache: "no-store" });
+      const res = await fetch(`/api/meetings${fresh ? "?fresh=1" : ""}`, { cache: "no-store" });
       if (res.status === 401) return void (window.location.href = "/login");
       const data = await res.json();
       if (res.status === 409 && data.code === "samu_not_connected") { setNeedsSamu(true); setMeetings([]); setError(null); return; }
       if (!res.ok) throw new Error(data.error);
       setNeedsSamu(false); setMode(data.mode ?? "");
-      setMeetings(data.meetings); setDemo(data.demo); setSyncedAt(data.syncedAt); setError(null);
+      // La primera tanda se renueva; las tandas extra ya cargadas se conservan.
+      setMeetings((prev) => {
+        const first: MeetingSummary[] = data.meetings;
+        const extra = (prev ?? []).filter((m) => !first.some((f) => f.id === m.id) && new Date(m.date) < new Date(first[first.length - 1]?.date ?? 0));
+        return [...first, ...extra];
+      });
+      setNextOffset((n) => (n !== null && n > (data.nextOffset ?? 0) ? n : data.nextOffset ?? null)); setTotal(data.total ?? null); setDays(data.days ?? null);
+      setDemo(data.demo); setSyncedAt(data.syncedAt); setError(null);
     } catch (e) {
       setError((e as Error).message || "No pudimos conectar con Samu.ai. Reintentamos en un minuto.");
       setMeetings((m) => m ?? []);
@@ -92,6 +107,30 @@ export function Dashboard() {
   }
 
   const q = query.trim().toLowerCase();
+  async function loadMore() {
+    if (nextOffset === null) return;
+    setLoadingMore(true);
+    try {
+      const res = await fetch(`/api/meetings?offset=${nextOffset}`, { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setMeetings((prev) => [...(prev ?? []), ...(data.meetings as MeetingSummary[]).filter((m) => !(prev ?? []).some((p) => p.id === m.id))]);
+      setNextOffset(data.nextOffset ?? null);
+    } catch (e) {
+      setError((e as Error).message || "No pudimos traer más reuniones. Intenta de nuevo.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
+  function openLink(e: React.FormEvent) {
+    e.preventDefault();
+    const id = /\b([a-f0-9]{24})\b/i.exec(link)?.[1]?.toLowerCase();
+    if (!id) { setLinkErr("Pega el enlace de la reunión en Samu, por ejemplo dashboard.samu.ai/meetings/…"); return; }
+    setLinkErr(null);
+    router.push(`/acta/${id}`);
+  }
+
   const all = meetings ?? [];
   const list = all.filter((m) => (!onlyClients || !m.internal) && (!q || `${m.title} ${m.client} ${m.host ?? ""}`.toLowerCase().includes(q)));
 
@@ -107,7 +146,7 @@ export function Dashboard() {
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           {demo ? <span className="badge demo">Datos de demostración</span> : syncedAt && !error ? <span className="badge live">Sincronizado con Samu.ai</span> : null}
           {syncedAt && <span className="muted">Actualizado {new Date(syncedAt).toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" })}</span>}
-          <button className="btn btn-secondary btn-sm" onClick={load}>Actualizar</button>
+          <button className="btn btn-secondary btn-sm" onClick={() => load(true)}>Actualizar</button>
           {mode === "user" && <button className="btn btn-secondary btn-sm" onClick={disconnect}>Desconectar Samu</button>}
         </div>
       </div>
@@ -134,6 +173,20 @@ export function Dashboard() {
       {notice && <div className={`notice ${notice.ok ? "ok" : "err"}`} role="status" style={{ marginBottom: 16 }}>{notice.text}</div>}
       {error && <div className="notice err" role="alert" style={{ marginBottom: 16 }}>{error}</div>}
 
+      {!needsSamu && (
+        <form className="card link-card" onSubmit={openLink}>
+          <div>
+            <h3>¿No aparece tu reunión?</h3>
+            <p className="muted">Pega el enlace de la reunión en Samu y generamos el acta.</p>
+          </div>
+          <div className="link-row">
+            <input className="search" value={link} onChange={(e) => { setLink(e.target.value); setLinkErr(null); }} placeholder="https://dashboard.samu.ai/meetings/…" aria-label="Enlace de la reunión en Samu" />
+            <button className="btn btn-blue" type="submit" disabled={!link.trim()}>Generar acta</button>
+          </div>
+          {linkErr && <small style={{ color: "var(--err-fg)" }}>{linkErr}</small>}
+        </form>
+      )}
+
       {meetings === null ? (
         <div className="grid">{[0, 1, 2].map((i) => <div key={i} className="skeleton" />)}</div>
       ) : list.length === 0 ? (
@@ -145,6 +198,14 @@ export function Dashboard() {
       ) : (
         <div className="grid">{list.map((m) => <MeetingCard key={m.id} m={m} />)}</div>
       )}
+
+      {meetings !== null && !needsSamu && (
+        <div className="more-row">
+          <span className="muted">{all.length} reuniones cargadas{total ? ` de ${total}` : ""}{days ? ` · últimos ${days} días` : ""}</span>
+          {nextOffset !== null && <button className="btn btn-secondary" onClick={loadMore} disabled={loadingMore}>{loadingMore ? "Cargando…" : "Cargar más reuniones"}</button>}
+        </div>
+      )}
+
     </>
   );
 }

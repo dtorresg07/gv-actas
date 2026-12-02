@@ -50,3 +50,15 @@ export function isAllowedEmail(email: string | null | undefined): boolean {
   const domain = email.slice(at + 1).toLowerCase();
   return config.allowedDomains.includes(domain);
 }
+
+/**
+ * Quiénes pueden crear registros en CSS Tareas desde la app (por ahora, un grupo piloto).
+ * Configurable con CSS_WRITERS (correos separados por coma); "*" = todos los de GeoVictoria.
+ */
+const CSS_WRITERS = (process.env.CSS_WRITERS ?? "dtorresg@geovictoria.com,ctoro@geovictoria.com,lpachon@geovictoria.com")
+  .split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+export function canWriteCss(email: string | null | undefined): boolean {
+  if (!email || !isAllowedEmail(email)) return false;
+  if (CSS_WRITERS.includes("*")) return true;
+  return emailVariants(email).some((v) => CSS_WRITERS.some((w) => emailVariants(w).includes(v)));
+}

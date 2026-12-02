@@ -1,8 +1,11 @@
 import { z } from "zod";
 import { requireUser, errorResponse, HttpError } from "@/lib/auth";
 import { ActaSchema, compact } from "@/lib/acta/actaSchema";
+import { applyTerms } from "@/lib/acta/verify";
+import { resumenActa } from "@/lib/acta/resumen";
+import { canWriteCss } from "@/lib/config";
 import { getMeeting } from "@/lib/integrations/samu";
-import { createFollowUpTask, teamAuth } from "@/lib/integrations/zoho";
+import { syncGestion, toCrmTasks, teamAuth } from "@/lib/integrations/zoho";
 import { perUserMode, userAuth } from "@/lib/zoho/connection";
 import type { Acta } from "@/lib/types";
 
@@ -11,41 +14,43 @@ export const dynamic = "force-dynamic";
 const Body = z.object({
   acta: ActaSchema,
   account: z.object({ id: z.string().regex(/^\d{1,25}$/), name: z.string().trim().min(1).max(200) }),
+  /** Compromisos a agregar como actividades abiertas. Sin este campo: todos los revisados. */
+  taskIds: z.array(z.string()).optional(),
 });
 
-/** Resumen corto del acta para el campo Comentarios de la tarea. */
-function resumen(a: Acta): string {
-  const temas = a.temas.slice(0, 6).map((t) => `- ${t.texto}`).join("\n");
-  const acuerdos = (a.decisiones ?? []).slice(0, 4).map((t) => `- ${t.texto}`).join("\n");
-  const compromisos = a.acuerdos.slice(0, 6).map((t) => `- ${t.compromiso} (${t.responsable}, ${t.fecha})`).join("\n");
-  return [
-    `${a.tipo} · ${a.fecha}`,
-    a.objetivo && `Objetivo: ${a.objetivo}`,
-    temas && `Temas tratados:\n${temas}`,
-    acuerdos && `Acuerdos:\n${acuerdos}`,
-    compromisos && `Compromisos:\n${compromisos}`,
-    a.link && `Grabación: ${a.link}`,
-  ].filter(Boolean).join("\n\n");
-}
-
-/** Crea automáticamente la tarea "Gestión de acompañamiento <empresa>" de la reunión (una vez por reunión). */
+/**
+ * Registra la "Gestión de acompañamiento <empresa>" de la reunión (una vez por reunión) y le agrega
+ * los compromisos y próximos pasos como actividades abiertas dentro de ese registro.
+ */
 export async function POST(req: Request) {
   try {
     const user = await requireUser();
+    if (!canWriteCss(user.email)) throw new HttpError(403, "Por ahora solo el grupo piloto puede crear registros en CSS Tareas.");
     const parsed = Body.safeParse(await req.json().catch(() => null));
     if (!parsed.success) throw new HttpError(400, "Datos inválidos");
-    const acta = compact(parsed.data.acta) as Acta;
+    const { account, taskIds } = parsed.data;
+    const acta = applyTerms(compact(parsed.data.acta) as Acta);
     const meeting = await getMeeting(user.email, acta.meetingId, user.name).catch((e) => {
       if (e instanceof Error && e.name === "SamuNotConnected") throw e;
       throw new HttpError(403, "Solo puedes registrar gestiones de tus propias reuniones.");
     });
+    acta.generadoPor = { nombre: user.name, email: user.email }; // dueño por defecto = usuario autenticado
+
+    const valid = acta.acuerdos.filter((t) => t.compromiso.trim());
+    const selected = taskIds ? valid.filter((t) => taskIds.includes(t.id)) : valid.filter((t) => t.verificada);
+    const blocked = selected.filter((t) => !t.verificada);
+    if (blocked.length) throw new HttpError(422, `Revisa primero los compromisos marcados: ${blocked.map((t) => t.id).join(", ")}.`);
+    const pendientes = taskIds ? [] : valid.filter((t) => !t.verificada).map((t) => t.id);
+
     const auth = perUserMode() ? await userAuth(user.email) : await teamAuth();
-    const resultado = await createFollowUpTask(auth, {
-      meetingId: acta.meetingId, account: parsed.data.account, meetingIso: meeting.date,
-      generadoPor: user.name, ownerEmail: user.email, comentarios: resumen(acta),
+    const { gestion, actividades } = await syncGestion(auth, {
+      meetingId: acta.meetingId, account, meetingIso: meeting.date,
+      generadoPor: user.name, ownerEmail: user.email, comentarios: resumenActa(acta),
+      tasks: toCrmTasks({ ...acta, cliente: account.name }, selected),
     });
-    console.log("CSS Tareas (gestión):", user.email, resultado.status, resultado.detalle ?? "");
-    return Response.json({ resultado });
+    console.log("CSS Tareas (gestión):", user.email, gestion.status, gestion.detalle ?? "",
+      JSON.stringify(actividades.map((r) => ({ id: r.externalId.split(":")[1], status: r.status, detalle: r.detalle }))));
+    return Response.json({ resultado: gestion, actividades, pendientes });
   } catch (e) {
     if (e instanceof Error && e.name === "ZohoNotConnected") return Response.json({ error: e.message, code: "zoho_not_connected" }, { status: 409 });
     return errorResponse(e);

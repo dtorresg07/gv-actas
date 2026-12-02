@@ -422,25 +422,31 @@ function CrmCard({ acta }: { acta: Acta }) {
   const [results, setResults] = useState<CrmResult[] | null>(null);
   const [matriz, setMatriz] = useState<unknown>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [zoho, setZoho] = useState<{ mode: "user" | "team" | "off"; connected: boolean } | null>(null);
+  const [zoho, setZoho] = useState<{ mode: "user" | "team" | "off"; connected: boolean; canWrite?: boolean } | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [gestion, setGestion] = useState<{ status: string; detalle?: string; empresa: string } | null>(null);
   const gestionSent = useRef<string | null>(null);
+  const canWrite = zoho?.canWrite !== false;
 
-  // Al tener Zoho conectado y la empresa elegida, se registra sola la "Gestión de acompañamiento <empresa>" de la reunión.
+  /** Gestión de acompañamiento + compromisos como actividades abiertas dentro de ella. */
+  async function syncGestion(acc: Account, taskIds?: string[]) {
+    const r = await fetch("/api/crm/gestion", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acta: clean(acta), account: { id: acc.id, name: acc.name }, ...(taskIds ? { taskIds } : {}) }) });
+    const d = await r.json().catch(() => ({}));
+    if (r.status === 409) setZoho((z) => (z ? { ...z, connected: false } : z));
+    if (!r.ok) throw new Error(d.error ?? "No se pudo registrar.");
+    setGestion({ ...d.resultado, empresa: acc.name });
+    if (d.actividades?.length) setResults((prev) => { const m = new Map((prev ?? []).map((x) => [x.externalId, x])); (d.actividades as CrmResult[]).forEach((x) => m.set(x.externalId, x)); return [...m.values()]; });
+    return d as { resultado: CrmResult; actividades: CrmResult[] };
+  }
+
+  // Al tener Zoho conectado y la empresa elegida, se registra sola la gestión de la reunión con sus compromisos revisados.
   useEffect(() => {
-    if (!account || !zoho || zoho.mode === "off" || !zoho.connected) return;
+    if (!account || !zoho || zoho.mode === "off" || !zoho.connected || !canWrite) return;
     const key = acta.meetingId; // una sola gestión por reunión, aunque luego se cambie la empresa
     if (gestionSent.current === key) return;
     gestionSent.current = key;
     setGestion({ status: "enviando", empresa: account.name });
-    fetch("/api/crm/gestion", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acta: clean(acta), account: { id: account.id, name: account.name } }) })
-      .then(async (r) => {
-        const d = await r.json().catch(() => ({}));
-        if (r.status === 409) { setZoho((z) => (z ? { ...z, connected: false } : z)); gestionSent.current = null; }
-        setGestion(r.ok ? { ...d.resultado, empresa: account.name } : { status: "error", detalle: d.error ?? "No se pudo registrar.", empresa: account.name });
-      })
-      .catch(() => { gestionSent.current = null; setGestion({ status: "error", detalle: "Sin conexión.", empresa: account.name }); });
+    syncGestion(account).catch((e) => { gestionSent.current = null; setGestion({ status: "error", detalle: (e as Error).message, empresa: account.name }); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [account, zoho]);
 
@@ -460,16 +466,16 @@ function CrmCard({ acta }: { acta: Acta }) {
 
   const ids = selected.filter((id) => valid.some((t) => t.id === id));
   const blocked = valid.filter((t) => ids.includes(t.id) && !t.verificada);
+  const done = new Set((results ?? []).filter((r) => r.status === "creada" || r.status === "omitida").map((r) => r.externalId.split(":")[1]));
+  const toSend = ids.filter((id) => !done.has(id));
 
-  async function send(preview: boolean) {
-    setBusy(true); setErr(null); setConfirm(false);
+  async function preview() {
+    setBusy(true); setErr(null);
     try {
-      const res = await fetch("/api/crm/tasks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acta: clean(acta), taskIds: ids, preview, ...(account ? { account: { id: account.id, name: account.name } } : {}) }) });
+      const res = await fetch("/api/crm/tasks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acta: clean(acta), taskIds: ids, preview: true, ...(account ? { account: { id: account.id, name: account.name } } : {}) }) });
       const data = await res.json();
-      if (res.status === 409 && data.code === "zoho_not_connected") { setZoho((z) => (z ? { ...z, connected: false } : z)); throw new Error(data.error); }
       if (!res.ok) throw new Error(data.error);
       setMatriz(data.matriz);
-      if (!preview) setResults(data.resultados);
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -477,12 +483,28 @@ function CrmCard({ acta }: { acta: Acta }) {
     }
   }
 
-  const label = (s: string) => (s === "creada" ? "creada en CSS Tareas" : s === "omitida" ? "ya existía" : s === "simulada" ? "simulada (modo prueba)" : "error");
+  async function send() {
+    if (!account) return;
+    setBusy(true); setErr(null); setConfirm(false);
+    try {
+      await syncGestion(account, toSend);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const label = (s: string) => (s === "creada" ? "agregada a Tareas abiertas" : s === "omitida" ? "ya estaba en la gestión" : s === "simulada" ? "simulada (modo prueba)" : "error");
+  const name = (id: string) => valid.find((t) => t.id === id)?.compromiso ?? id;
 
   return (
     <div className="card">
-      <h4>Crear en CSS Tareas</h4>
-      <p className="muted" style={{ margin: 0 }}>Al elegir la empresa se registra sola la <b>Gestión de acompañamiento</b> de esta reunión. Además, cada compromiso marcado se crea como tarea Pendiente con su fecha.</p>
+      <h4>Registrar en CSS Tareas</h4>
+      <p className="muted" style={{ margin: 0 }}>Al elegir la empresa se registra la <b>Gestión de acompañamiento</b> de esta reunión, y los compromisos y próximos pasos quedan dentro de ella, en <b>Tareas abiertas</b>, con su responsable y fecha.</p>
+      {zoho && !canWrite && (
+        <div className="notice">Por ahora, el registro en CSS Tareas está habilitado solo para el grupo piloto. Puedes usar el acta, los mensajes y el seguimiento normalmente.</div>
+      )}
       {gestion && (
         <div className={`gestion ${gestion.status}`}>
           <span className="gestion-dot" aria-hidden="true" />
@@ -495,46 +517,48 @@ function CrmCard({ acta }: { acta: Acta }) {
       {valid.length > 0 && <div className="stack">
         {valid.map((t) => (
           <label key={t.id} className="check">
-            <input type="checkbox" disabled={!!results} checked={selected.includes(t.id)} onChange={(e) => setSelected((s) => (e.target.checked ? [...s, t.id] : s.filter((x) => x !== t.id)))} />
-            <span>{t.compromiso} <span className="muted">· {t.responsable}</span>{!t.verificada && <span style={{ color: "var(--warn-fg)" }}> · por revisar</span>}</span>
+            <input type="checkbox" disabled={done.has(t.id)} checked={done.has(t.id) || selected.includes(t.id)} onChange={(e) => setSelected((s) => (e.target.checked ? [...s, t.id] : s.filter((x) => x !== t.id)))} />
+            <span>{t.compromiso} <span className="muted">· {t.responsable}</span>{done.has(t.id) ? <span className="muted"> · en la gestión</span> : !t.verificada && <span style={{ color: "var(--warn-fg)" }}> · por revisar</span>}</span>
           </label>
         ))}
       </div>}
-      {zoho && zoho.mode !== "off" && zoho.connected && (
+      {canWrite && zoho && zoho.mode !== "off" && zoho.connected && (
         <div className="stack" style={{ gap: 6 }}>
           <span className="acc-label">Empresa en Zoho</span>
-          <AccountPicker initial={acta.cliente} value={account} onChange={setAccount} disabled={!!results} />
-          {!account && <small className="muted">Elige la empresa a la que se asociarán las tareas.</small>}
+          <AccountPicker initial={acta.cliente} value={account} onChange={setAccount} disabled={!!gestion && gestion.status !== "error"} />
+          {!account && <small className="muted">Elige la empresa de esta reunión.</small>}
         </div>
       )}
-      {zoho?.mode === "user" && !zoho.connected && (
+      {canWrite && zoho?.mode === "user" && !zoho.connected && (
         <div className="notice">
-          Para crear tareas con tu usuario, conecta tu cuenta de Zoho una sola vez.
+          Para registrar con tu usuario, conecta tu cuenta de Zoho una sola vez.
           <div style={{ marginTop: 8 }}><button className="btn btn-blue btn-sm" onClick={connectZoho}>Conectar mi Zoho</button></div>
         </div>
       )}
       {zoho?.mode === "off" && <div className="notice">Zoho aún no está configurado: por ahora el envío es de prueba y no crea nada.</div>}
-      {blocked.length > 0 && <div className="notice warn">Marca como revisados los acuerdos “por revisar” antes de enviarlos.</div>}
-      {confirm ? (
+      {canWrite && blocked.some((t) => !done.has(t.id)) && <div className="notice warn">Los compromisos “por revisar” no se agregan solos: márcalos como revisados y agrégalos con el botón.</div>}
+      {canWrite && confirm ? (
         <div className="notice warn">
-          <b>¿Crear {ids.length} tarea(s) en CSS Tareas{account ? ` para ${account.name}` : ""}?</b>
+          <b>¿Agregar {toSend.length} compromiso(s) a la gestión de {account?.name}?</b>
           <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-            <button className="btn btn-primary btn-sm" onClick={() => send(false)}>Sí, crear</button>
+            <button className="btn btn-primary btn-sm" onClick={send}>Sí, agregar</button>
             <button className="btn btn-secondary btn-sm" onClick={() => setConfirm(false)}>Cancelar</button>
           </div>
         </div>
       ) : (
         <div style={{ display: "flex", gap: 8 }}>
-          <button className="btn btn-secondary btn-sm" disabled={busy || !ids.length} onClick={() => send(true)}>Ver matriz</button>
-          <button className="btn btn-blue btn-sm" style={{ flex: 1 }} disabled={busy || !ids.length || blocked.length > 0 || !!results || (zoho?.mode === "user" && !zoho.connected) || (zoho?.mode !== "off" && !account)} onClick={() => setConfirm(true)}>
-            <Send /> {busy ? "Enviando…" : results ? "Enviadas" : `Crear ${ids.length} en CSS Tareas`}
-          </button>
+          <button className="btn btn-secondary btn-sm" disabled={busy || !ids.length} onClick={preview}>Ver matriz</button>
+          {canWrite && (
+            <button className="btn btn-blue btn-sm" style={{ flex: 1 }} disabled={busy || gestion?.status === "enviando" || !toSend.length || blocked.some((t) => toSend.includes(t.id)) || (zoho?.mode === "user" && !zoho.connected) || (zoho?.mode !== "off" && !account)} onClick={() => setConfirm(true)}>
+              <Send /> {busy ? "Agregando…" : toSend.length ? `Agregar ${toSend.length} a la gestión` : "Todo agregado"}
+            </button>
+          )}
         </div>
       )}
       {err && <div className="notice err">{err}</div>}
       {results && (
         <div className={`notice ${results.every((r) => r.status !== "error") ? "ok" : "warn"}`}>
-          <ul>{results.map((r) => <li key={r.externalId}>{r.externalId.split(":")[1]}: {label(r.status)}{r.detalle && r.status !== "omitida" ? ` (${r.detalle})` : ""}</li>)}</ul>
+          <ul>{results.map((r) => <li key={r.externalId}><b>{r.externalId.split(":")[1]}</b> {name(r.externalId.split(":")[1]).slice(0, 60)}: {label(r.status)}{r.detalle && r.status === "error" ? ` (${r.detalle})` : ""}</li>)}</ul>
         </div>
       )}
       {matriz !== null && (

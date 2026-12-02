@@ -4,13 +4,14 @@ import { POR_DEFINIR, longDate, parseDMY } from "../acta/validate";
 import { matchName } from "./names";
 
 /**
- * Compromisos del acta → Zoho CRM, módulo "CSS Tareas" (Tareas_Customer_Success).
+ * Acta → Zoho CRM, módulo "CSS Tareas" (Tareas_Customer_Success): un registro "Gestión de acompañamiento"
+ * por reunión, con los compromisos como actividades abiertas (Tareas de Zoho) dentro de él.
  *
  * Reglas de asignación:
  *  - Responsable de GeoVictoria con usuario activo en Zoho → Owner = ese usuario.
  *  - Responsable del cliente o "Por definir" → Owner = quien generó el acta
  *    (es quien hace el seguimiento); el responsable real queda en la descripción.
- *  - Fecha Comprometida solo si la reunión fijó una fecha explícita. Nunca se inventa.
+ *  - Fecha de vencimiento solo si la reunión fijó una fecha explícita. Nunca se inventa.
  */
 
 const API_VERSION = process.env.ZOHO_API_VERSION ?? "v8";
@@ -152,11 +153,12 @@ async function currentUserName(auth: ZohoAuth): Promise<string | undefined> {
   return data?.users?.[0]?.full_name;
 }
 
-async function alreadyCreated(auth: ZohoAuth, externalId: string): Promise<boolean> {
-  // La búsqueda por palabra de Zoho es amplia: solo cuenta como duplicado si la referencia exacta está en Comentarios.
+/** Id del registro de CSS Tareas que ya lleva esta referencia (para no duplicar y para colgarle actividades). */
+async function findByRef(auth: ZohoAuth, externalId: string): Promise<string | undefined> {
+  // La búsqueda por palabra de Zoho es amplia: solo cuenta si la referencia exacta está en Comentarios.
   const ref = `GV-ACTA ${externalId}`;
-  const data = await zoho<{ data?: { Comentarios?: string }[] }>(auth, `/${TASKS_MODULE}/search?word=${encodeURIComponent(externalId)}`).catch(() => null);
-  return (data?.data ?? []).some((r) => (r.Comentarios ?? "").includes(ref));
+  const data = await zoho<{ data?: { id: string; Comentarios?: string }[] }>(auth, `/${TASKS_MODULE}/search?word=${encodeURIComponent(externalId)}`).catch(() => null);
+  return (data?.data ?? []).find((r) => (r.Comentarios ?? "").includes(ref))?.id;
 }
 
 /** "YYYY-MM-DD" → fecha y hora (9:00) con el desfase de la zona horaria configurada, como espera un campo de fecha y hora. */
@@ -175,64 +177,6 @@ function zohoError(r?: { message?: string; code?: string; details?: Record<strin
 }
 
 export type CrmResult = { externalId: string; status: "creada" | "omitida" | "error" | "simulada"; id?: string; detalle?: string };
-
-/** Crea cada compromiso como un registro de "CSS Tareas" (estado Pendiente). */
-export async function pushTasksToZoho(tasks: CrmTask[], meta: { tipo: string; generadoPor: string; account?: { id: string; name: string } }, getAuth: () => Promise<ZohoAuth> = teamAuth): Promise<CrmResult[]> {
-  if (config.zoho.dryRun) {
-    return tasks.map((t) => ({ externalId: t.externalId, status: "simulada", detalle: "Zoho no está configurado todavía: no se creó nada en CSS Tareas." }));
-  }
-  const auth = await getAuth();
-  const userIds = new Map<string, string | undefined>();
-  // La empresa elegida en el buscador manda; si no se eligió, se intenta por el nombre del cliente del acta.
-  const accountId = meta.account?.id ?? (tasks[0] ? await findAccountId(auth, tasks[0].accountName) : undefined);
-  const cssNames = await picklist(auth, "CSS_Responsable");
-  const tipos = await picklist(auth, "Tipo_de_gesti_n");
-  const cssResp = matchName(cssNames, meta.generadoPor) ?? matchName(cssNames, await currentUserName(auth));
-  if (!cssResp && cssNames.length) {
-    const msg = `"CSS Responsable" es obligatorio en CSS Tareas y "${meta.generadoPor}" no está en esa lista de Zoho. Pide que te agreguen o entra a la app con tu nombre tal como aparece en Zoho.`;
-    return tasks.map((t) => ({ externalId: t.externalId, status: "error", detalle: msg }));
-  }
-  const tipo = /capacit/i.test(meta.tipo) && tipos.includes("Capacitación") ? "Capacitación"
-    : /diagn/i.test(meta.tipo) && tipos.includes("Diagnóstico") ? "Diagnóstico"
-    : tipos.includes("Gestión de acompañamiento") ? "Gestión de acompañamiento" : undefined;
-  const results: CrmResult[] = [];
-
-  for (const t of tasks) {
-    try {
-      if (await alreadyCreated(auth, t.externalId)) {
-        results.push({ externalId: t.externalId, status: "omitida", detalle: "Ya existía en CSS Tareas." });
-        continue;
-      }
-      if (!userIds.has(t.ownerEmail)) userIds.set(t.ownerEmail, await findUserId(auth, t.ownerEmail).catch(() => undefined));
-      const ownerId = userIds.get(t.ownerEmail);
-      const record: Record<string, unknown> = {
-        Name: t.subject.slice(0, 120),
-        Estado_de_Reuni_n: "Pendiente",
-        Comentarios: t.description.length > 2000 ? `${clipText(t.description.replace(/\n*Ref: GV-ACTA \S+$/, ""), 1950)}\n\nRef: GV-ACTA ${t.externalId}` : t.description,
-        ...(tipo ? { Tipo_de_gesti_n: tipo } : {}),
-        ...(cssResp ? { CSS_Responsable: cssResp } : {}),
-        ...(t.dueDate ? { Fecha_Comprometida: dueDateTime(t.dueDate) } : {}),
-        ...(ownerId ? { Owner: { id: ownerId } } : {}),
-        ...(accountId ? { Nombre_Empresa: { id: accountId } } : {}),
-      };
-      const res = await zoho<{ data: { status: string; code?: string; details?: { id?: string; api_name?: string }; message?: string }[] }>(auth, `/${TASKS_MODULE}`, {
-        method: "POST",
-        body: JSON.stringify({ data: [record], trigger: ["workflow"] }),
-      });
-      const r = res?.data?.[0];
-      results.push(
-        r?.status === "success"
-          ? { externalId: t.externalId, status: "creada", id: r.details?.id, detalle: accountId ? undefined : `No encontré la empresa "${t.accountName}" en Zoho; asígnala a mano.` }
-          : { externalId: t.externalId, status: "error", detalle: zohoError(r) },
-      );
-      if (r?.status !== "success") console.error("CSS Tareas: Zoho rechazó la tarea", t.externalId, JSON.stringify(r));
-    } catch (e) {
-      console.error("CSS Tareas: error al crear", t.externalId, (e as Error).message);
-      results.push({ externalId: t.externalId, status: "error", detalle: (e as Error).message });
-    }
-  }
-  return results;
-}
 
 /** Recorta en el último salto de línea o espacio antes del límite. */
 function clipText(t: string, max: number): string {
@@ -263,7 +207,8 @@ export async function createFollowUpTask(
 ): Promise<CrmResult> {
   const externalId = `${input.meetingId}:GA`;
   if (config.zoho.dryRun) return { externalId, status: "simulada", detalle: "Zoho no está configurado todavía: no se creó nada en CSS Tareas." };
-  if (await alreadyCreated(auth, externalId)) return { externalId, status: "omitida", detalle: "Ya existía en CSS Tareas." };
+  const existing = await findByRef(auth, externalId);
+  if (existing) return { externalId, status: "omitida", id: existing, detalle: "Ya existía en CSS Tareas." };
 
   const [cssNames, tipos, tiposTarea] = await Promise.all([picklist(auth, "CSS_Responsable"), picklist(auth, "Tipo_de_gesti_n"), picklist(auth, "Tipo_de_tareas")]);
   const cssResp = matchName(cssNames, input.generadoPor) ?? matchName(cssNames, await currentUserName(auth));
@@ -296,4 +241,74 @@ export async function createFollowUpTask(
     console.error("CSS Tareas (gestión): error al crear", (e as Error).message);
     return { externalId, status: "error", detalle: (e as Error).message };
   }
+}
+
+type ZohoWrite = { data: { status: string; code?: string; details?: { id?: string; api_name?: string }; message?: string }[] };
+
+/** Referencias GV-ACTA de las actividades (abiertas y cerradas) que ya cuelgan de un registro de CSS Tareas. */
+async function activityRefs(auth: ZohoAuth, parentId: string): Promise<string> {
+  const lists = await Promise.all(["Tasks", "Tasks_History"].map((rl) =>
+    zoho<{ data?: { Description?: string; Subject?: string }[] }>(auth, `/${TASKS_MODULE}/${parentId}/${rl}?fields=Subject,Description&per_page=200`).catch(() => null)));
+  return lists.flatMap((l) => l?.data ?? []).map((r) => r.Description ?? "").join("\n");
+}
+
+/**
+ * Compromisos y próximos pasos → actividades abiertas (Tareas de Zoho) dentro del registro
+ * "Gestión de acompañamiento" de CSS Tareas. No crean registros sueltos en CSS Tareas.
+ */
+export async function pushActivities(auth: ZohoAuth, parentId: string, tasks: CrmTask[]): Promise<CrmResult[]> {
+  if (!tasks.length) return [];
+  if (config.zoho.dryRun) return tasks.map((t) => ({ externalId: t.externalId, status: "simulada", detalle: "Zoho no está configurado todavía: no se creó nada." }));
+  const results = new Map<string, CrmResult>();
+  try {
+    const refs = await activityRefs(auth, parentId);
+    const owners = new Map<string, string | undefined>();
+    const nuevos: CrmTask[] = [];
+    for (const t of tasks) {
+      if (refs.includes(`GV-ACTA ${t.externalId}`)) { results.set(t.externalId, { externalId: t.externalId, status: "omitida", detalle: "Ya estaba en la gestión." }); continue; }
+      if (!owners.has(t.ownerEmail)) owners.set(t.ownerEmail, await findUserId(auth, t.ownerEmail).catch(() => undefined));
+      nuevos.push(t);
+    }
+    if (nuevos.length) {
+      const records = nuevos.map((t) => {
+        const ownerId = owners.get(t.ownerEmail);
+        return {
+          Subject: t.subject.slice(0, 255),
+          Description: t.description,
+          Status: "Not Started",
+          What_Id: { id: parentId },
+          $se_module: TASKS_MODULE,
+          ...(t.dueDate ? { Due_Date: t.dueDate } : {}),
+          ...(ownerId ? { Owner: { id: ownerId } } : {}),
+        };
+      });
+      const res = await zoho<ZohoWrite>(auth, `/Tasks`, { method: "POST", body: JSON.stringify({ data: records, trigger: ["workflow"] }) });
+      nuevos.forEach((t, i) => {
+        const r = res?.data?.[i];
+        if (r?.status !== "success") console.error("Actividades: Zoho rechazó", t.externalId, JSON.stringify(r));
+        results.set(t.externalId, r?.status === "success" ? { externalId: t.externalId, status: "creada", id: r.details?.id } : { externalId: t.externalId, status: "error", detalle: zohoError(r) });
+      });
+    }
+  } catch (e) {
+    console.error("Actividades: error al crear", (e as Error).message);
+    for (const t of tasks) if (!results.has(t.externalId)) results.set(t.externalId, { externalId: t.externalId, status: "error", detalle: (e as Error).message });
+  }
+  return tasks.map((t) => results.get(t.externalId)!);
+}
+
+/**
+ * Registra la reunión como "Gestión de acompañamiento <empresa>" (o reutiliza la que ya existe)
+ * y le agrega los compromisos como actividades abiertas.
+ */
+export async function syncGestion(
+  auth: ZohoAuth,
+  input: Parameters<typeof createFollowUpTask>[1] & { tasks: CrmTask[] },
+): Promise<{ gestion: CrmResult; actividades: CrmResult[] }> {
+  const { tasks, ...rest } = input;
+  const gestion = await createFollowUpTask(auth, rest);
+  if (!gestion.id) {
+    const status = gestion.status === "simulada" ? "simulada" : "error";
+    return { gestion, actividades: tasks.map((t) => ({ externalId: t.externalId, status, detalle: status === "error" ? "No se pudo registrar la gestión de acompañamiento." : gestion.detalle })) };
+  }
+  return { gestion, actividades: await pushActivities(auth, gestion.id, tasks) };
 }

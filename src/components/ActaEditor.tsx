@@ -2,6 +2,7 @@
 import { AccountPicker, type Account } from "./AccountPicker";
 import { MessagesPanel } from "./MessagesPanel";
 import { avisosChanged } from "./useAvisos";
+import { readLocal, writeLocal } from "./localActas";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ESTADOS, type Acta, type Acuerdo, type Asistente, type Estado, type MeetingSummary } from "@/lib/types";
@@ -29,7 +30,7 @@ const clean = (a: Acta): Acta => ({
   acuerdos: a.acuerdos.filter((t) => t.compromiso.trim()),
 });
 
-type Guardada = { generadaPor: string; generadaAt: string; actualizadaPor: string; actualizadaAt: string; gestion?: { id: string; empresa: { id: string; name: string }; por: string; at: string } };
+type Guardada = { local?: true; generadaPor: string; generadaAt: string; actualizadaPor: string; actualizadaAt: string; gestion?: { id: string; empresa: { id: string; name: string }; por: string; at: string } };
 const fmtWhen = (iso: string) => new Date(iso).toLocaleString("es", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
 export function ActaEditor({ meetingId, user, nueva = false }: { meetingId: string; user: { name: string; email: string }; nueva?: boolean }) {
@@ -57,7 +58,8 @@ export function ActaEditor({ meetingId, user, nueva = false }: { meetingId: stri
           if (r.status === 409 && data.code === "samu_not_connected") { window.location.href = "/"; return; }
           if (!r.ok) throw new Error(data.error ?? "No pudimos generar el acta.");
           if (alive) {
-            setActa(data.acta); setMeeting(data.meeting); setGuardada(data.guardada ?? null); setVista("nueva");
+            const local = writeLocal(data.acta, data.meeting, user, true);
+            setActa(data.acta); setMeeting(data.meeting); setGuardada(data.guardada ?? local); setVista("nueva");
             if (window.location.search.includes("nueva=1")) window.history.replaceState(null, "", `/acta/${meetingId}`); // recargar no la genera otra vez
           }
         });
@@ -66,8 +68,10 @@ export function ActaEditor({ meetingId, user, nueva = false }: { meetingId: stri
       .then(async (r) => {
         if (r.status === 401) { window.location.href = "/login"; return; }
         const d = await r.json().catch(() => ({}));
-        if (r.ok && d.guardada && alive) {
-          setActa(d.guardada.acta); setMeeting(d.guardada.meeting); setGuardada(d.guardada); setVista("guardada"); setChecking(false);
+        // Primero la guardada en la app (compartida); si no hay base de datos, la de este navegador.
+        const g = r.ok && d.guardada ? d.guardada : readLocal(meetingId);
+        if (g && alive) {
+          setActa(g.acta); setMeeting(g.meeting); setGuardada(g); setVista("guardada"); setChecking(false);
           return;
         }
         return generate();
@@ -115,11 +119,14 @@ function Editor({ initial, meeting, user, guardada, vista, onRegenerate }: { ini
     if (!guardada) return;
     setSaved((x) => ({ ...x, state: "saving" }));
     const t = setTimeout(() => {
+      if (guardada.local) { const g = writeLocal(clean(a), meeting, user); setSaved(g ? { at: g.actualizadaAt, state: "ok" } : { at: null, state: "err" }); return; }
+      writeLocal(clean(a), meeting, user);
       fetch(`/api/actas/${a.meetingId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acta: clean(a) }) })
         .then(async (r) => { const d = await r.json().catch(() => ({})); setSaved(r.ok ? { at: d.actualizadaAt, state: "ok" } : { at: null, state: r.status === 503 ? "off" : "err" }); })
         .catch(() => setSaved((x) => ({ ...x, state: "err" })));
     }, 1500);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [a, guardada]);
   const [showEv, setShowEv] = useState(false);
   const [confirmRegen, setConfirmRegen] = useState(false);
@@ -257,7 +264,7 @@ function Editor({ initial, meeting, user, guardada, vista, onRegenerate }: { ini
           <span className="gestion-dot" aria-hidden="true" />
           <span>
             {vista === "guardada"
-              ? <><b>Estás viendo el acta que ya se generó</b> el {fmtWhen(guardada.generadaAt)} ({guardada.generadaPor}). No se volvió a generar.</>
+              ? <><b>Estás viendo el acta que ya se generó</b> el {fmtWhen(guardada.generadaAt)} ({guardada.generadaPor}). No se volvió a generar.{guardada.local ? " Guardada en este navegador." : ""}</>
               : <><b>Acta generada y guardada.</b> La próxima vez se abrirá esta versión.</>}
             {guardada.gestion && <> Ya está registrada en CSS Tareas para {guardada.gestion.empresa.name}.</>}
             <small className="muted"> {saved.state === "saving" ? "Guardando cambios…" : saved.state === "ok" && saved.at ? `Cambios guardados · ${fmtWhen(saved.at)}` : saved.state === "err" ? "No se pudieron guardar los últimos cambios." : ""}</small>

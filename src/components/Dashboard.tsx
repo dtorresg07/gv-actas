@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { MeetingSummary } from "@/lib/types";
+import { localIds } from "./localActas";
+import { MeetingStats, weekStart } from "./MeetingStats";
 import { Calendar, Clock } from "./Icons";
 import { connectZoho, useConnections } from "./useConnections";
 import { Pendientes } from "./Pendientes";
@@ -86,6 +88,18 @@ export function Dashboard() {
     return () => clearInterval(id);
   }, [load]);
 
+  // El indicador necesita desde el lunes de la semana pasada: se traen más tandas solas si faltan (máx. 5).
+  const autoLoads = useRef(0);
+  const lastWeek = weekStart(new Date()); lastWeek.setDate(lastWeek.getDate() - 7);
+  const oldest = (meetings ?? []).reduce((o, m) => Math.min(o, new Date(m.date).getTime() || o), Infinity);
+  const statsComplete = nextOffset === null || oldest < lastWeek.getTime();
+  useEffect(() => {
+    if (!meetings?.length || statsComplete || loadingMore || autoLoads.current >= 5) return;
+    autoLoads.current++;
+    loadMore();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [meetings, statsComplete, loadingMore]);
+
   async function disconnect() {
     await fetch("/api/samu/disconnect", { method: "POST" }).catch(() => undefined);
     setNotice({ ok: true, text: "Desconectaste tu cuenta de Samu." });
@@ -152,6 +166,8 @@ export function Dashboard() {
         </div>
       </div>
 
+      {meetings !== null && meetings.length > 0 && <MeetingStats meetings={meetings} complete={statsComplete} />}
+
       <Pendientes />
 
       {conn.zohoMode === "user" && conn.zoho === false && (
@@ -214,6 +230,10 @@ export function Dashboard() {
 }
 
 function MeetingCard({ m }: { m: MeetingSummary }) {
+  // Acta guardada en la app o, mientras no haya base de datos, en este navegador.
+  const [local, setLocal] = useState(false);
+  useEffect(() => { setLocal(localIds().has(m.id)); }, [m.id]);
+  const generada = m.generada || local;
   const shown = m.people.slice(0, 5);
   const extra = m.people.length - shown.length;
   return (
@@ -236,7 +256,7 @@ function MeetingCard({ m }: { m: MeetingSummary }) {
             : <span className="muted">Sin asistentes detectados</span>)}
         </div>
       </div>
-      {m.generada ? (
+      {generada ? (
         <div className="actions two">
           <span className="badge-done">✓ Acta ya generada</span>
           <Link href={`/acta/${m.id}`} className="btn btn-primary btn-lg">Ver acta generada</Link>

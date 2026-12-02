@@ -3,6 +3,7 @@ import { config } from "@/lib/config";
 import { clearMeetingsCache, listMeetingsPage, SamuError, samuMode } from "@/lib/integrations/samu";
 import { SamuNotConnected } from "@/lib/samu/connection";
 import { McpRateLimited } from "@/lib/samu/mcp";
+import { actasDe } from "@/lib/actas";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,8 @@ export async function GET(req: Request) {
       }
       throw e;
     });
-    const light = page.meetings.map(({ samuSummary, samuTasks, ...m }) => ({ ...m, hasSamuSummary: !!samuSummary }));
+    const hechas = await actasDe(user.email);
+    const light = page.meetings.map(({ samuSummary, samuTasks, ...m }) => ({ ...m, hasSamuSummary: !!samuSummary, generada: hechas.has(m.id) }));
     return Response.json({ meetings: light, nextOffset: page.nextOffset, total: page.total ?? null, days: config.samu.recentDays, demo: samuMode() === "mock", mode: samuMode(), syncedAt: new Date().toISOString() });
   } catch (e) {
     if (e instanceof SamuNotConnected) return Response.json({ error: e.message, code: "samu_not_connected" }, { status: 409 });

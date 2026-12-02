@@ -1,3 +1,4 @@
+import { tituloActa } from "./titulo.ts";
 import type { Acta, Acuerdo, Asistente, MeetingSummary, Person, Tema, TranscriptLine } from "../types.ts";
 import {
   POR_DEFINIR, checkEvidence, dateSupported, kam, matchPerson, normalize, parseDMY, wordsMentioned,
@@ -97,10 +98,9 @@ export function verifyDraft(
   });
 
   const tipo = TIPOS.includes(draft.tipo) ? draft.tipo : "Acta de reunión";
-  const tema = kam((draft.tema || m.title).trim());
   return {
     meetingId: m.id, link: m.link, tipo, cliente,
-    titulo: `${tema} – ${cliente}`,
+    titulo: tituloActa(cliente),
     pais: m.country,
     fecha: meetingDmy,
     objetivo: kam(draft.objetivo.trim()),

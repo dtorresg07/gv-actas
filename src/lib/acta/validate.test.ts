@@ -65,7 +65,7 @@ test("verifyDraft: quita lo inventado y marca lo dudoso", () => {
     advertencias: [],
   }, m, tl, "13/11/2026", { name: "Daniela Torres Garzón", email: "dtorresg@geovictoria.com" }));
 
-  assert.equal(acta.titulo, "Planificación de turnos – Bacu Foods");
+  assert.equal(acta.titulo, "Acta de Reunión GeoVictoria - Bacu Foods");
   assert.deepEqual(acta.asistentesCliente.map((p) => p.nombre), ["Katerinne"]);
   assert.equal(acta.asistentesGV.find((p) => p.nombre === "Juan David Cañas")?.rol, "KAM de la cuenta");
   assert.equal(acta.asistentesGV.find((p) => p.nombre.startsWith("Daniela"))?.rol, "", "rol no mencionado se quita");

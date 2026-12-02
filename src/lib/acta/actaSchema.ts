@@ -46,7 +46,7 @@ export function compact<T extends z.infer<typeof ActaSchema>>(a: T): T {
 }
 
 export function safeFilename(acta: { titulo: string }, ext: string): string {
-  const base = `Acta_${acta.titulo}`
+  const base = (/^acta\b/i.test(acta.titulo) ? acta.titulo : `Acta_${acta.titulo}`)
     .normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9_-]+/g, "_").replace(/_+/g, "_").replace(/_$/, "").slice(0, 80);
   return `${base}.${ext}`;
 }

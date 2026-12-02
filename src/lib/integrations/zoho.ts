@@ -154,11 +154,24 @@ async function currentUserName(auth: ZohoAuth): Promise<string | undefined> {
 }
 
 /** Id del registro de CSS Tareas que ya lleva esta referencia (para no duplicar y para colgarle actividades). */
-async function findByRef(auth: ZohoAuth, externalId: string): Promise<string | undefined> {
+async function findRecordByRef(auth: ZohoAuth, externalId: string) {
   // La búsqueda por palabra de Zoho es amplia: solo cuenta si la referencia exacta está en Comentarios.
   const ref = `GV-ACTA ${externalId}`;
-  const data = await zoho<{ data?: { id: string; Comentarios?: string }[] }>(auth, `/${TASKS_MODULE}/search?word=${encodeURIComponent(externalId)}`).catch(() => null);
-  return (data?.data ?? []).find((r) => (r.Comentarios ?? "").includes(ref))?.id;
+  const data = await zoho<{ data?: { id: string; Comentarios?: string; Nombre_Empresa?: { id: string; name?: string } | null }[] }>(auth, `/${TASKS_MODULE}/search?word=${encodeURIComponent(externalId)}`).catch(() => null);
+  return (data?.data ?? []).find((r) => (r.Comentarios ?? "").includes(ref));
+}
+async function findByRef(auth: ZohoAuth, externalId: string): Promise<string | undefined> {
+  return (await findRecordByRef(auth, externalId))?.id;
+}
+
+/** ¿La reunión ya tiene su "Gestión de acompañamiento" en CSS Tareas? Con la empresa y los compromisos que ya cuelgan de ella. */
+export async function findGestion(auth: ZohoAuth, meetingId: string): Promise<{ id: string; empresa?: { id: string; name: string }; actividades: string[] } | null> {
+  if (config.zoho.dryRun) return null;
+  const r = await findRecordByRef(auth, `${meetingId}:GA`);
+  if (!r) return null;
+  const refs = await activityRefs(auth, r.id);
+  const actividades = [...refs.matchAll(new RegExp(`GV-ACTA ${meetingId}:(\\w+)`, "g"))].map((m) => m[1]);
+  return { id: r.id, empresa: r.Nombre_Empresa?.id ? { id: r.Nombre_Empresa.id, name: r.Nombre_Empresa.name ?? "" } : undefined, actividades: [...new Set(actividades)] };
 }
 
 /** "YYYY-MM-DD" → fecha y hora (9:00) con el desfase de la zona horaria configurada, como espera un campo de fecha y hora. */

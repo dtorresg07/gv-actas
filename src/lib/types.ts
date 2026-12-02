@@ -23,6 +23,8 @@ export type MeetingSummary = {
   /** Resumen y tareas que Samu ya generó (solo en el servidor; no se envían al navegador). */
   samuSummary?: string;
   samuTasks?: { description: string; status?: string; dueAt?: string }[];
+  /** true = ya hay un acta generada para esta reunión. */
+  generada?: boolean;
 };
 
 export type TranscriptLine = { t: string; speaker: string; text: string };

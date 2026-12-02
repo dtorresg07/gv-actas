@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ESTADOS, type Acta, type Acuerdo, type Asistente, type Estado, type MeetingSummary } from "@/lib/types";
 import type { Seguimiento } from "@/lib/seguimiento";
+import { esTituloPorDefecto, tituloActa } from "@/lib/acta/titulo";
 import { Alert, Download, Send, X } from "./Icons";
 
 type CrmResult = { externalId: string; status: string; id?: string; detalle?: string };
@@ -28,27 +29,50 @@ const clean = (a: Acta): Acta => ({
   acuerdos: a.acuerdos.filter((t) => t.compromiso.trim()),
 });
 
-export function ActaEditor({ meetingId, user }: { meetingId: string; user: { name: string; email: string } }) {
+type Guardada = { generadaPor: string; generadaAt: string; actualizadaPor: string; actualizadaAt: string; gestion?: { id: string; empresa: { id: string; name: string }; por: string; at: string } };
+const fmtWhen = (iso: string) => new Date(iso).toLocaleString("es", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+
+export function ActaEditor({ meetingId, user, nueva = false }: { meetingId: string; user: { name: string; email: string }; nueva?: boolean }) {
   const [acta, setActa] = useState<Acta | null>(null);
   const [meeting, setMeeting] = useState<MeetingSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState(0);
-  const [nonce, setNonce] = useState(0);
+  // 0 = abrir la guardada si existe; >0 = generar de nuevo (botón o ?nueva=1).
+  const [nonce, setNonce] = useState(nueva ? 1 : 0);
+  const [guardada, setGuardada] = useState<Guardada | null>(null);
+  const [vista, setVista] = useState<"guardada" | "nueva" | null>(null);
+  const [checking, setChecking] = useState(!nueva);
 
   useEffect(() => {
     let alive = true;
     setActa(null); setError(null); setStep(0);
-    const timer = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 3000);
-    fetch("/api/actas/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ meetingId }) })
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const generate = () => {
+      setChecking(false);
+      timer = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 3000);
+      return fetch("/api/actas/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ meetingId }) })
+        .then(async (r) => {
+          if (r.status === 401) { window.location.href = "/login"; return; }
+          const data = await r.json();
+          if (r.status === 409 && data.code === "samu_not_connected") { window.location.href = "/"; return; }
+          if (!r.ok) throw new Error(data.error ?? "No pudimos generar el acta.");
+          if (alive) {
+            setActa(data.acta); setMeeting(data.meeting); setGuardada(data.guardada ?? null); setVista("nueva");
+            if (window.location.search.includes("nueva=1")) window.history.replaceState(null, "", `/acta/${meetingId}`); // recargar no la genera otra vez
+          }
+        });
+    };
+    const run = nonce > 0 ? generate() : fetch(`/api/actas/${meetingId}`, { cache: "no-store" })
       .then(async (r) => {
         if (r.status === 401) { window.location.href = "/login"; return; }
-        const data = await r.json();
-        if (r.status === 409 && data.code === "samu_not_connected") { window.location.href = "/"; return; }
-        if (!r.ok) throw new Error(data.error ?? "No pudimos generar el acta.");
-        if (alive) { setActa(data.acta); setMeeting(data.meeting); }
-      })
-      .catch((e) => alive && setError(e.message))
-      .finally(() => clearInterval(timer));
+        const d = await r.json().catch(() => ({}));
+        if (r.ok && d.guardada && alive) {
+          setActa(d.guardada.acta); setMeeting(d.guardada.meeting); setGuardada(d.guardada); setVista("guardada"); setChecking(false);
+          return;
+        }
+        return generate();
+      });
+    run.catch((e) => alive && setError(e.message)).finally(() => clearInterval(timer));
     return () => { alive = false; clearInterval(timer); };
   }, [meetingId, nonce]);
 
@@ -69,7 +93,7 @@ export function ActaEditor({ meetingId, user }: { meetingId: string; user: { nam
     return (
       <div className="card center" aria-live="polite">
         <div className="spinner" />
-        <h3>Generando tu acta</h3>
+        <h3>{checking ? "Buscando si esta reunión ya tiene acta" : "Generando tu acta"}</h3>
         <ul className="steps">
           {STEPS.map((s, i) => <li key={s} className={i < step ? "done" : i === step ? "on" : ""}>{i < step ? "✓" : i === step ? "•" : "○"} {s}</li>)}
         </ul>
@@ -77,11 +101,26 @@ export function ActaEditor({ meetingId, user }: { meetingId: string; user: { nam
     );
   }
 
-  return <Editor initial={acta} meeting={meeting} user={user} onRegenerate={() => setNonce((n) => n + 1)} />;
+  return <Editor key={`${meetingId}:${nonce}`} initial={acta} meeting={meeting} user={user} guardada={guardada} vista={vista} onRegenerate={() => setNonce((n) => n + 1)} />;
 }
 
-function Editor({ initial, meeting, user, onRegenerate }: { initial: Acta; meeting: MeetingSummary; user: { name: string; email: string }; onRegenerate: () => void }) {
+function Editor({ initial, meeting, user, guardada, vista, onRegenerate }: { initial: Acta; meeting: MeetingSummary; user: { name: string; email: string }; guardada: Guardada | null; vista: "guardada" | "nueva" | null; onRegenerate: () => void }) {
   const [a, setA] = useState<Acta>(initial);
+  const [saved, setSaved] = useState<{ at: string | null; state: "ok" | "saving" | "off" | "err" }>({ at: guardada?.actualizadaAt ?? null, state: guardada ? "ok" : "off" });
+  const firstEdit = useRef(true);
+
+  // Autoguardado: la versión que se ve aquí es la que se abre la próxima vez (si la base de datos está conectada).
+  useEffect(() => {
+    if (firstEdit.current) { firstEdit.current = false; return; }
+    if (!guardada) return;
+    setSaved((x) => ({ ...x, state: "saving" }));
+    const t = setTimeout(() => {
+      fetch(`/api/actas/${a.meetingId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acta: clean(a) }) })
+        .then(async (r) => { const d = await r.json().catch(() => ({})); setSaved(r.ok ? { at: d.actualizadaAt, state: "ok" } : { at: null, state: r.status === 503 ? "off" : "err" }); })
+        .catch(() => setSaved((x) => ({ ...x, state: "err" })));
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [a, guardada]);
   const [showEv, setShowEv] = useState(false);
   const [confirmRegen, setConfirmRegen] = useState(false);
   const [tab, setTab] = useState<"acta" | "correo" | "whatsapp" | "teams">("acta");
@@ -212,6 +251,19 @@ function Editor({ initial, meeting, user, onRegenerate }: { initial: Acta; meeti
           <label className="check"><input type="checkbox" checked={showEv} onChange={(e) => setShowEv(e.target.checked)} /> Mostrar citas de respaldo</label>
         </div>
       </div>
+
+      {guardada && (
+        <div className={`saved-bar ${vista === "guardada" ? "is-saved" : ""}`}>
+          <span className="gestion-dot" aria-hidden="true" />
+          <span>
+            {vista === "guardada"
+              ? <><b>Estás viendo el acta que ya se generó</b> el {fmtWhen(guardada.generadaAt)} ({guardada.generadaPor}). No se volvió a generar.</>
+              : <><b>Acta generada y guardada.</b> La próxima vez se abrirá esta versión.</>}
+            {guardada.gestion && <> Ya está registrada en CSS Tareas para {guardada.gestion.empresa.name}.</>}
+            <small className="muted"> {saved.state === "saving" ? "Guardando cambios…" : saved.state === "ok" && saved.at ? `Cambios guardados · ${fmtWhen(saved.at)}` : saved.state === "err" ? "No se pudieron guardar los últimos cambios." : ""}</small>
+          </span>
+        </div>
+      )}
 
       <div className="tabs" role="tablist" aria-label="Vistas del acta">
         {([["acta", "Acta"], ["correo", "Correo Outlook"], ["whatsapp", "WhatsApp"], ["teams", "Teams"]] as const).map(([k, label]) => (
@@ -363,10 +415,10 @@ function Editor({ initial, meeting, user, onRegenerate }: { initial: Acta; meeti
             <a className="btn btn-secondary" href={`/mesa?empresa=${encodeURIComponent(a.cliente)}&asunto=${encodeURIComponent(`Seguimiento: ${a.titulo}`)}`} target="_blank" rel="noopener">Pedir apoyo a la mesa</a>
           </div>
           <ExportCard acta={a} />
-          <CrmCard acta={a} />
+          <CrmCard acta={a} prev={guardada?.gestion ?? null} onAccount={(acc) => setA((x) => (esTituloPorDefecto(x.titulo) && x.titulo !== tituloActa(acc.name) ? { ...x, titulo: tituloActa(acc.name) } : x))} />
           {confirmRegen ? (
             <div className="notice warn">
-              <b>¿Generar de nuevo?</b> Perderás los cambios que hiciste.
+              <b>¿Generar de nuevo?</b> Se reemplaza el acta guardada y perderás los cambios que hiciste.{guardada?.gestion ? " Lo ya registrado en CSS Tareas no se duplica." : ""}
               <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
                 <button className="btn btn-primary btn-sm" onClick={() => { setConfirmRegen(false); onRegenerate(); }}>Sí, generar</button>
                 <button className="btn btn-secondary btn-sm" onClick={() => setConfirmRegen(false)}>Cancelar</button>
@@ -414,7 +466,7 @@ function ExportCard({ acta }: { acta: Acta }) {
   );
 }
 
-function CrmCard({ acta }: { acta: Acta }) {
+function CrmCard({ acta, prev, onAccount }: { acta: Acta; prev: Guardada["gestion"] | null; onAccount: (a: Account) => void }) {
   const valid = useMemo(() => acta.acuerdos.filter((t) => t.compromiso.trim()), [acta.acuerdos]);
   const [selected, setSelected] = useState<string[]>(() => acta.acuerdos.map((t) => t.id));
   const [busy, setBusy] = useState(false);
@@ -423,10 +475,15 @@ function CrmCard({ acta }: { acta: Acta }) {
   const [matriz, setMatriz] = useState<unknown>(null);
   const [err, setErr] = useState<string | null>(null);
   const [zoho, setZoho] = useState<{ mode: "user" | "team" | "off"; connected: boolean; canWrite?: boolean } | null>(null);
-  const [account, setAccount] = useState<Account | null>(null);
-  const [gestion, setGestion] = useState<{ status: string; detalle?: string; empresa: string } | null>(null);
-  const gestionSent = useRef<string | null>(null);
+  const [account, setAccount] = useState<Account | null>(prev ? { id: prev.empresa.id, name: prev.empresa.name } : null);
+  const [gestion, setGestion] = useState<{ status: string; detalle?: string; empresa: string } | null>(prev ? { status: "omitida", empresa: prev.empresa.name } : null);
+  // Si la reunión ya tiene su gestión (guardada en la app), no se vuelve a disparar.
+  const gestionSent = useRef<string | null>(prev ? acta.meetingId : null);
+  const [checked, setChecked] = useState(false);
+  const [ya, setYa] = useState<string[]>([]);
   const canWrite = zoho?.canWrite !== false;
+  // El nombre del acta toma la empresa asociada en Zoho (si no se cambió a mano).
+  useEffect(() => { if (account) onAccount(account); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [account]);
 
   /** Gestión de acompañamiento + compromisos como actividades abiertas dentro de ella. */
   async function syncGestion(acc: Account, taskIds?: string[]) {
@@ -439,16 +496,32 @@ function CrmCard({ acta }: { acta: Acta }) {
     return d as { resultado: CrmResult; actividades: CrmResult[] };
   }
 
+  // Antes de registrar nada, se pregunta si la reunión ya tiene su gestión en CSS Tareas (por ejemplo, de un acta anterior).
+  useEffect(() => {
+    if (!zoho || checked) return;
+    if (zoho.mode === "off" || !zoho.connected || !canWrite) { setChecked(true); return; }
+    fetch(`/api/crm/gestion?meetingId=${acta.meetingId}`, { cache: "no-store" }).then((r) => r.json()).then((d) => {
+      const g = d?.gestion as { empresa?: { id: string; name: string }; actividades?: string[] } | null;
+      if (g) {
+        gestionSent.current = acta.meetingId;
+        if (g.empresa?.id) setAccount({ id: g.empresa.id, name: g.empresa.name });
+        setGestion({ status: "omitida", empresa: g.empresa?.name ?? prev?.empresa.name ?? "" });
+        setYa(g.actividades ?? []);
+      }
+    }).catch(() => {}).finally(() => setChecked(true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zoho]);
+
   // Al tener Zoho conectado y la empresa elegida, se registra sola la gestión de la reunión con sus compromisos revisados.
   useEffect(() => {
-    if (!account || !zoho || zoho.mode === "off" || !zoho.connected || !canWrite) return;
+    if (!checked || !account || !zoho || zoho.mode === "off" || !zoho.connected || !canWrite) return;
     const key = acta.meetingId; // una sola gestión por reunión, aunque luego se cambie la empresa
     if (gestionSent.current === key) return;
     gestionSent.current = key;
     setGestion({ status: "enviando", empresa: account.name });
     syncGestion(account).catch((e) => { gestionSent.current = null; setGestion({ status: "error", detalle: (e as Error).message, empresa: account.name }); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [account, zoho]);
+  }, [account, zoho, checked]);
 
   useEffect(() => {
     fetch("/api/zoho/status").then((r) => (r.ok ? r.json() : null)).then((d) => d && setZoho(d)).catch(() => {});
@@ -466,7 +539,7 @@ function CrmCard({ acta }: { acta: Acta }) {
 
   const ids = selected.filter((id) => valid.some((t) => t.id === id));
   const blocked = valid.filter((t) => ids.includes(t.id) && !t.verificada);
-  const done = new Set((results ?? []).filter((r) => r.status === "creada" || r.status === "omitida").map((r) => r.externalId.split(":")[1]));
+  const done = new Set([...ya, ...(results ?? []).filter((r) => r.status === "creada" || r.status === "omitida").map((r) => r.externalId.split(":")[1])]);
   const toSend = ids.filter((id) => !done.has(id));
 
   async function preview() {
@@ -509,7 +582,7 @@ function CrmCard({ acta }: { acta: Acta }) {
         <div className={`gestion ${gestion.status}`}>
           <span className="gestion-dot" aria-hidden="true" />
           <span><b>Gestión de acompañamiento {gestion.empresa}</b>
-            <small>{gestion.status === "enviando" ? "Registrando en CSS Tareas…" : gestion.status === "creada" ? "Registrada en CSS Tareas como Realizado." : gestion.status === "omitida" ? "Ya estaba registrada para esta reunión." : gestion.status === "simulada" ? "Modo prueba: no se creó." : `No se pudo registrar: ${gestion.detalle ?? "error"}`}</small>
+            <small>{gestion.status === "enviando" ? "Registrando en CSS Tareas…" : gestion.status === "creada" ? "Registrada en CSS Tareas como Realizado." : gestion.status === "omitida" ? "Ya estaba registrada para esta reunión: no se vuelve a crear." : gestion.status === "simulada" ? "Modo prueba: no se creó." : `No se pudo registrar: ${gestion.detalle ?? "error"}`}</small>
           </span>
           {gestion.status === "error" && <button className="link-btn" onClick={() => { gestionSent.current = null; setZoho((z) => (z ? { ...z } : z)); }}>Reintentar</button>}
         </div>

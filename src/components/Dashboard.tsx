@@ -236,9 +236,17 @@ function MeetingCard({ m }: { m: MeetingSummary }) {
             : <span className="muted">Sin asistentes detectados</span>)}
         </div>
       </div>
-      <div className="actions">
-        <Link href={`/acta/${m.id}`} className="btn btn-blue btn-lg">Generar acta</Link>
-      </div>
+      {m.generada ? (
+        <div className="actions two">
+          <span className="badge-done">✓ Acta ya generada</span>
+          <Link href={`/acta/${m.id}`} className="btn btn-primary btn-lg">Ver acta generada</Link>
+          <Link href={`/acta/${m.id}?nueva=1`} className="link-btn">Generar de nuevo</Link>
+        </div>
+      ) : (
+        <div className="actions">
+          <Link href={`/acta/${m.id}`} className="btn btn-blue btn-lg">Generar acta</Link>
+        </div>
+      )}
     </article>
   );
 }

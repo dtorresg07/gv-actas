@@ -4,6 +4,7 @@ import { McpRateLimited } from "@/lib/samu/mcp";
 import { getMeeting, getTranscript, samuMode } from "@/lib/integrations/samu";
 import { generateActa, usesAI } from "@/lib/acta/generate";
 import { SamuNotConnected } from "@/lib/samu/connection";
+import { saveActa } from "@/lib/actas";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -29,7 +30,9 @@ export async function POST(req: Request) {
     });
     const acta = await generateActa(meeting, lines, user);
     const { samuSummary, samuTasks, ...light } = meeting;
-    return Response.json({ acta, meeting: light });
+    // Se guarda para poder verla después sin generarla otra vez (si la base de datos está conectada).
+    const guardada = await saveActa(acta, light, user, { nueva: true }).catch((e) => { console.error("Acta: no se pudo guardar", (e as Error).message); return null; });
+    return Response.json({ acta, meeting: light, guardada });
   } catch (e) {
     if (e instanceof SamuNotConnected) return Response.json({ error: e.message, code: "samu_not_connected" }, { status: 409 });
     return errorResponse(e);

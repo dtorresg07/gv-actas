@@ -45,7 +45,7 @@ test("secciones del resumen", () => {
 test("acta desde el resumen de Samu", () => {
   const a = applyTerms(verifyDraft(draftFromSamu(m), m, [], "13/11/2026", { name: "Lucía Gómez", email: "lgomez@geovictoria.com" }, { source: "samu" }));
   assert.equal(a.tipo, "Acta de capacitación");
-  assert.equal(a.titulo, "Capacitación Planificación – Panadería Sol");
+  assert.equal(a.titulo, "Acta de Reunión GeoVictoria - Panadería Sol");
   assert.equal(a.objetivo, "Capacitar al equipo en la planificación de turnos");
   assert.deepEqual(a.asistentesGV, [{ nombre: "Lucía Gómez", rol: "Representante de GeoVictoria" }]);
   assert.deepEqual(a.asistentesCliente, [{ nombre: "Pedro Ruiz", rol: "Jefe de operaciones del cliente" }], "Laura no participó");

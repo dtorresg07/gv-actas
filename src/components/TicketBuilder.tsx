@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { outlookWebUrl, mailtoUrl } from "@/lib/acta/messages";
 import {
-  MODULOS, SOPORTE, TIPOS_TICKET, URGENCIAS, faltantes, isEmail, parseEmails, ticketBody, ticketSubject, ticketVacio, type Ticket,
+  MODULOS, SOPORTE, TIPOS_TICKET, URGENCIAS, buildEml, faltantes, isEmail, parseEmails, ticketBody, ticketSubject, ticketVacio, type Ticket,
 } from "@/lib/tickets";
 import { Send, X } from "./Icons";
 
@@ -64,6 +64,16 @@ function Mic({ on, onClick, label }: { on: boolean; onClick: () => void; label: 
   );
 }
 
+const MAX_TOTAL = 20 * 1024 * 1024; // Outlook suele aceptar hasta 20-25 MB por correo
+const fmtSize = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+type Archivo = { id: string; file: File; url: string | null };
+const toBase64 = (f: File) => new Promise<string>((res, rej) => {
+  const r = new FileReader();
+  r.onload = () => res(String(r.result).split(",")[1] ?? "");
+  r.onerror = () => rej(r.error);
+  r.readAsDataURL(f);
+});
+
 type Registro = { at: string; asunto: string; empresa: string; urgencia: string; cc: string[] };
 
 export function TicketBuilder({ user }: { user: { name: string; email: string } }) {
@@ -78,6 +88,10 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
   const [ordering, setOrdering] = useState(false);
   const [iaErr, setIaErr] = useState<string | null>(null);
   const [hist, setHist] = useState<Registro[]>([]);
+  const [files, setFiles] = useState<Archivo[]>([]);
+  const [drag, setDrag] = useState(false);
+  const [fileErr, setFileErr] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement | null>(null);
   const ready = useRef(false);
   const refs = useRef<Partial<Record<keyof Ticket, HTMLElement | null>>>({});
 
@@ -93,6 +107,39 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
   useEffect(() => { if (ready.current) save(DRAFT, { t, cc, copiarme }); }, [t, cc, copiarme]);
 
   const set = <K extends keyof Ticket>(k: K, v: Ticket[K]) => setT((x) => ({ ...x, [k]: v }));
+
+  function addFiles(list: FileList | File[]) {
+    const arr = Array.from(list).filter((f) => f.size > 0);
+    if (!arr.length) return;
+    setFiles((cur) => {
+      let total = cur.reduce((n, a) => n + a.file.size, 0);
+      const next = [...cur];
+      const skipped: string[] = [];
+      arr.forEach((f, i) => {
+        if (total + f.size > MAX_TOTAL) { skipped.push(f.name); return; }
+        total += f.size;
+        const name = f.name && f.name !== "image.png" ? f.name : `captura-${new Date().toTimeString().slice(0, 8).replace(/:/g, "")}-${i + 1}.png`;
+        const file = name === f.name ? f : new File([f], name, { type: f.type });
+        next.push({ id: `${Date.now()}-${i}-${name}`, file, url: f.type.startsWith("image/") ? URL.createObjectURL(f) : null });
+      });
+      setFileErr(skipped.length ? `No cabe en el correo (máximo 20 MB en total): ${skipped.join(", ")}. Compártelo por OneDrive y pega el enlace en el relato.` : null);
+      return next;
+    });
+    setT((x) => ({ ...x, evidencia: true }));
+  }
+  function removeFile(id: string) {
+    setFiles((cur) => { const f = cur.find((a) => a.id === id); if (f?.url) URL.revokeObjectURL(f.url); return cur.filter((a) => a.id !== id); });
+  }
+  // Pegar una captura (Ctrl + V) en cualquier parte de la página la agrega como evidencia.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const imgs = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith("image/"));
+      if (imgs.length) { e.preventDefault(); addFiles(imgs); }
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const dict = useDictation((field, text) => setT((x) => {
     const cur = String(x[field] ?? "");
     const sep = !cur ? "" : field === "pasos" ? "\n" : /[.!?]$/.test(cur.trim()) ? " " : ". ";
@@ -103,7 +150,8 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
   const toList = useMemo(() => [SOPORTE], []);
   const ccFinal = useMemo(() => [...new Set([...(copiarme ? [user.email.toLowerCase()] : []), ...cc])], [cc, copiarme, user.email]);
   const subject = ticketSubject(t);
-  const body = ticketBody(t, user);
+  const body = ticketBody(t, user, files.map((f) => f.file.name));
+  const totalSize = files.reduce((n, a) => n + a.file.size, 0);
   const falta = faltantes(t);
   const importantes = falta.filter((f) => f.importante);
   const total = 7;
@@ -134,6 +182,21 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
     if (kind === "web") window.open(url, "_blank", "noopener"); else window.location.href = url;
   }
 
+  async function descargarEml() {
+    try {
+      const attachments = await Promise.all(files.map(async (a) => ({ name: a.file.name, type: a.file.type, base64: await toBase64(a.file) })));
+      const eml = buildEml({ to: toList, cc: ccFinal, subject, text: body, attachments });
+      const blob = new Blob([eml], { type: "message/rfc822" });
+      const url = URL.createObjectURL(blob);
+      const el = document.createElement("a");
+      el.href = url; el.download = `Ticket ${(t.empresa.trim() || "Soporte").replace(/[\\/:*?"<>|]/g, "")}.eml`;
+      document.body.appendChild(el); el.click(); el.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      registrar();
+      show("Borrador descargado. Ábrelo: se abre en Outlook con los adjuntos, listo para enviar.");
+    } catch { show("No pudimos preparar los adjuntos. Intenta de nuevo."); }
+  }
+
   async function ordenar() {
     setOrdering(true); setIaErr(null);
     try {
@@ -158,6 +221,7 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
   function nuevo() {
     dict.stop();
     setT(ticketVacio()); setCc([]); setCcInput(""); setCcErr(null);
+    files.forEach((f) => f.url && URL.revokeObjectURL(f.url)); setFiles([]); setFileErr(null);
     try { localStorage.removeItem(DRAFT); } catch { /* nada */ }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -253,7 +317,31 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
             </div>
             <label className="tk-field"><span>Resumen para el asunto <em>(opcional; si lo dejas vacío usamos la primera frase)</em></span>
               <input className="f" maxLength={90} value={t.resumen} onChange={(e) => set("resumen", e.target.value)} placeholder="Ej.: Sede Norte no puede marcar desde la app" /></label>
-            <label className="check"><input type="checkbox" checked={t.evidencia} onChange={(e) => set("evidencia", e.target.checked)} /> Voy a adjuntar capturas o videos en el correo</label>
+            <div className="tk-field"><span>Evidencia <em>(capturas, videos o documentos)</em></span>
+              <div className={`tk-drop ${drag ? "on" : ""}`} role="button" tabIndex={0}
+                onClick={() => fileInput.current?.click()} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && fileInput.current?.click()}
+                onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
+                onDrop={(e) => { e.preventDefault(); setDrag(false); addFiles(e.dataTransfer.files); }}>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg>
+                <b>Arrastra archivos aquí o toca para elegirlos</b>
+                <small>También puedes pegar una captura con Ctrl + V. Máximo 20 MB en total.</small>
+                <input ref={fileInput} type="file" multiple hidden accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip" onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = ""; }} />
+              </div>
+              {files.length > 0 && (
+                <ul className="tk-files">
+                  {files.map((a) => (
+                    <li key={a.id}>
+                      {a.url ? <img src={a.url} alt="" /> : <span className="tk-fileico">{(a.file.name.split(".").pop() ?? "").slice(0, 4).toUpperCase()}</span>}
+                      <span className="tk-fname">{a.file.name}<small>{fmtSize(a.file.size)}</small></span>
+                      <button type="button" aria-label={`Quitar ${a.file.name}`} onClick={() => removeFile(a.id)}><X /></button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {files.length > 0 && <small className="muted">{files.length} archivo{files.length > 1 ? "s" : ""} · {fmtSize(totalSize)} de 20 MB</small>}
+              {fileErr && <small className="tk-err">{fileErr}</small>}
+              {!files.length && <label className="check"><input type="checkbox" checked={t.evidencia} onChange={(e) => set("evidencia", e.target.checked)} /> Adjuntaré la evidencia directamente en Outlook</label>}
+            </div>
           </section>
 
           {/* 4. Copias */}
@@ -301,14 +389,28 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
               <pre className="tk-body">{body}</pre>
             </div>
             <div className="tk-actions">
-              <button className="btn btn-primary" disabled={importantes.length > 0} onClick={() => openOutlook("web")}><Send /> Abrir en Outlook</button>
-              <div className="tk-actions-2">
-                <button className="btn btn-secondary btn-sm" disabled={importantes.length > 0} onClick={() => openOutlook("desktop")}>Outlook de escritorio</button>
-                <button className="btn btn-secondary btn-sm" onClick={async () => show((await copy(subject)) ? "Asunto copiado." : "No se pudo copiar.")}>Copiar asunto</button>
-                <button className="btn btn-secondary btn-sm" onClick={async () => { if (await copy(`Para: ${SOPORTE}${ccFinal.length ? `\nCC: ${ccFinal.join("; ")}` : ""}\nAsunto: ${subject}\n\n${body}`)) { registrar(); show("Correo copiado. Pégalo en Outlook."); } else show("No se pudo copiar."); }}>Copiar todo</button>
-              </div>
+              {files.length > 0 ? (
+                <>
+                  <button className="btn btn-primary" disabled={importantes.length > 0} onClick={descargarEml}><Send /> Abrir en Outlook con adjuntos</button>
+                  <small className="muted">Se descarga un borrador (.eml). Ábrelo y aparece en Outlook de escritorio con los {files.length} adjunto{files.length > 1 ? "s" : ""}, el asunto y las copias, listo para enviar.</small>
+                  <div className="tk-actions-2">
+                    <button className="btn btn-secondary btn-sm" disabled={importantes.length > 0} onClick={() => openOutlook("web")}>Outlook web (adjuntar a mano)</button>
+                    <button className="btn btn-secondary btn-sm" onClick={async () => show((await copy(subject)) ? "Asunto copiado." : "No se pudo copiar.")}>Copiar asunto</button>
+                    <button className="btn btn-secondary btn-sm" onClick={async () => { if (await copy(`Para: ${SOPORTE}${ccFinal.length ? `\nCC: ${ccFinal.join("; ")}` : ""}\nAsunto: ${subject}\n\n${body}`)) { registrar(); show("Correo copiado. Pégalo en Outlook y adjunta los archivos."); } else show("No se pudo copiar."); }}>Copiar todo</button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <button className="btn btn-primary" disabled={importantes.length > 0} onClick={() => openOutlook("web")}><Send /> Abrir en Outlook</button>
+                  <div className="tk-actions-2">
+                    <button className="btn btn-secondary btn-sm" disabled={importantes.length > 0} onClick={() => openOutlook("desktop")}>Outlook de escritorio</button>
+                    <button className="btn btn-secondary btn-sm" onClick={async () => show((await copy(subject)) ? "Asunto copiado." : "No se pudo copiar.")}>Copiar asunto</button>
+                    <button className="btn btn-secondary btn-sm" onClick={async () => { if (await copy(`Para: ${SOPORTE}${ccFinal.length ? `\nCC: ${ccFinal.join("; ")}` : ""}\nAsunto: ${subject}\n\n${body}`)) { registrar(); show("Correo copiado. Pégalo en Outlook."); } else show("No se pudo copiar."); }}>Copiar todo</button>
+                  </div>
+                  {t.evidencia && <small className="tk-tip">📎 Recuerda adjuntar la evidencia en Outlook antes de enviar.</small>}
+                </>
+              )}
               {importantes.length > 0 && <small className="muted">Completa los datos clave para abrirlo en Outlook. Igual puedes copiar el texto.</small>}
-              {t.evidencia && <small className="tk-tip">📎 Recuerda adjuntar las capturas en Outlook antes de enviar.</small>}
               {flash && <div className="notice ok" role="status">{flash}</div>}
             </div>
           </div>

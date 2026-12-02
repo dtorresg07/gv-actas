@@ -25,3 +25,12 @@ test("faltantes señala lo importante", () => {
   assert.ok(f.some((x) => x.campo === "empresa" && x.importante));
   assert.equal(faltantes({ ...t, desde: "ayer", esperado: "que puedan marcar" }).length, 0);
 });
+
+import { buildEml } from "./tickets.ts";
+test("borrador .eml sin enviar con adjunto y asunto con tildes", () => {
+  const eml = buildEml({ to: ["soporte.co@geovictoria.com"], cc: ["a@x.com"], subject: "Ticket | Marcación", text: "Hola\nequipo", attachments: [{ name: "captura.png", type: "image/png", base64: "iVBORw0KGgo=" }] }, "B");
+  assert.match(eml, /^MIME-Version: 1.0\r\nX-Unsent: 1\r\nTo: soporte.co@geovictoria.com\r\nCc: a@x.com\r\nSubject: =\?UTF-8\?B\?/);
+  assert.match(eml, /Content-Disposition: attachment; filename="captura.png"\r\n\r\niVBORw0KGgo=/);
+  assert.ok(eml.endsWith("--B--\r\n"));
+  assert.equal(Buffer.from(eml.split("\r\n\r\n")[2].split("\r\n--B")[0].replace(/\r\n/g, ""), "base64").toString(), "Hola\r\nequipo");
+});

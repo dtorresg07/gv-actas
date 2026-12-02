@@ -63,7 +63,7 @@ export function ticketSubject(t: Ticket): string {
   return `Ticket | ${parts.join(" | ")} – ${resumenDe(t)}`.slice(0, 200);
 }
 
-export function ticketBody(t: Ticket, quien: { name: string; email: string }): string {
+export function ticketBody(t: Ticket, quien: { name: string; email: string }, archivos: string[] = []): string {
   const urg = URGENCIAS.find((u) => u.id === t.urgencia);
   const pasos = numerar(t.pasos);
   const L: string[] = [];
@@ -81,7 +81,8 @@ export function ticketBody(t: Ticket, quien: { name: string; email: string }): s
   if (clean(t.relato)) L.push("¿QUÉ ESTÁ PASANDO?", clean(t.relato), "");
   if (pasos.length) L.push("¿CÓMO SE PUEDE VER? (pasos)", ...pasos.map((p, i) => `${i + 1}. ${p}`), "");
   if (clean(t.esperado)) L.push("¿QUÉ NECESITAMOS O QUÉ DEBERÍA PASAR?", clean(t.esperado), "");
-  L.push("EVIDENCIA", t.evidencia ? "Adjunto capturas o videos en este correo." : "Sin evidencia adjunta por ahora. Si la necesitan, la conseguimos.", "");
+  if (archivos.length) L.push("EVIDENCIA ADJUNTA", ...archivos.map((a) => `• ${a}`), "");
+  else L.push("EVIDENCIA", t.evidencia ? "Adjunto capturas o videos en este correo." : "Sin evidencia adjunta por ahora. Si la necesitan, la conseguimos.", "");
   if (clean(t.contactoNombre) || clean(t.contactoDato)) {
     L.push("CONTACTO DEL CLIENTE", [clean(t.contactoNombre), clean(t.contactoDato)].filter(Boolean).join(" · "), "");
   }
@@ -107,3 +108,36 @@ const EMAIL = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[a-z]{2,}$/i;
 export const isEmail = (s: string) => EMAIL.test(s.trim());
 /** Separa una lista pegada ("a@x.com; b@y.com, c@z.com") en correos válidos. */
 export const parseEmails = (s: string) => s.split(/[\s,;]+/).map((x) => x.trim().replace(/^<|>$/g, "").toLowerCase()).filter(isEmail);
+
+// ---------- Borrador .eml con adjuntos (se abre en Outlook de escritorio listo para enviar) ----------
+export type Adjunto = { name: string; type: string; base64: string };
+
+const b64utf8 = (s: string) => {
+  const bytes = new TextEncoder().encode(s);
+  let bin = ""; bytes.forEach((b) => { bin += String.fromCharCode(b); });
+  return btoa(bin);
+};
+const wrap76 = (s: string) => s.replace(/.{1,76}/g, "$&\r\n").trimEnd();
+const encWord = (s: string) => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${b64utf8(s)}?=`);
+const safeName = (n: string) => n.replace(/["\\\r\n]/g, "_").slice(0, 120) || "adjunto";
+
+/** Correo sin enviar (X-Unsent) con el texto del ticket y la evidencia adjunta. */
+export function buildEml(m: { to: string[]; cc: string[]; subject: string; text: string; attachments: Adjunto[] }, boundary = `gv_${Math.random().toString(36).slice(2)}`): string {
+  const head = [
+    "MIME-Version: 1.0",
+    "X-Unsent: 1",
+    `To: ${m.to.join(", ")}`,
+    ...(m.cc.length ? [`Cc: ${m.cc.join(", ")}`] : []),
+    `Subject: ${encWord(m.subject)}`,
+    `Content-Type: multipart/mixed; boundary="${boundary}"`,
+  ];
+  const parts = [
+    [`--${boundary}`, 'Content-Type: text/plain; charset="utf-8"', "Content-Transfer-Encoding: base64", "", wrap76(b64utf8(m.text.replace(/\r?\n/g, "\r\n")))].join("\r\n"),
+    ...m.attachments.map((a) => {
+      const n = safeName(a.name);
+      return [`--${boundary}`, `Content-Type: ${a.type || "application/octet-stream"}; name="${encWord(n)}"`, "Content-Transfer-Encoding: base64",
+        `Content-Disposition: attachment; filename="${encWord(n)}"`, "", wrap76(a.base64)].join("\r\n");
+    }),
+  ];
+  return `${head.join("\r\n")}\r\n\r\n${parts.join("\r\n")}\r\n--${boundary}--\r\n`;
+}

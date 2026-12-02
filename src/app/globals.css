@@ -366,3 +366,11 @@ pre.json { background: var(--card); padding: 10px; border-radius: 8px; font-size
 .welcome-pend ul { margin: 6px 0; padding-left: 18px; }
 .welcome-pend li small { color: var(--text-muted); }
 @media (max-width: 640px) { .pend li { flex-direction: column; align-items: stretch; } .pend select.estado { width: 100%; } }
+
+/* ---------- menú principal ---------- */
+.mainnav { display: flex; gap: 4px; margin-right: auto; margin-left: 8px; }
+.mainnav a { padding: 8px 12px; border-radius: var(--r-md); color: var(--text-muted); font-weight: 700; font-size: 14px; text-decoration: none; transition: background var(--t-fast), color var(--t-fast); }
+.mainnav a:hover { background: var(--gv-gray-50); color: var(--text); }
+.mainnav a.on { color: var(--text); box-shadow: inset 0 -3px 0 var(--gv-yellow); border-radius: 0; }
+@media (max-width: 760px) { .mainnav a { padding: 6px 8px; font-size: 13px; } }
+@media (max-width: 520px) { .mainnav { display: none; } }

@@ -357,6 +357,11 @@ function Editor({ initial, meeting, user, onRegenerate }: { initial: Acta; meeti
             {segState.flash && <div className="notice ok">{segState.flash}</div>}
             {segState.err && <div className="notice err">{segState.err}</div>}
           </div>
+          <div className="card mesa-card">
+            <h4>¿El cliente necesita apoyo?</h4>
+            <p className="muted" style={{ margin: 0 }}>Abre una solicitud en la Mesa de solicitudes con este cliente ya cargado.</p>
+            <a className="btn btn-secondary" href={`/mesa?empresa=${encodeURIComponent(a.cliente)}&asunto=${encodeURIComponent(`Seguimiento: ${a.titulo}`)}`} target="_blank" rel="noopener">Pedir apoyo a la mesa</a>
+          </div>
           <ExportCard acta={a} />
           <CrmCard acta={a} />
           {confirmRegen ? (

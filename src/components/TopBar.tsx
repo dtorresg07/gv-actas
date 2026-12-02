@@ -11,6 +11,10 @@ export function TopBar({ name, email }: { name: string; email: string }) {
         <img src="/brand/logo-full-color.svg" alt="GeoVictoria" />
         <span>Generador de actas</span>
       </Link>
+      <nav className="mainnav" aria-label="Secciones">
+        <Link href="/" className="on">Actas</Link>
+        <a href="/mesa">Mesa de solicitudes</a>
+      </nav>
       <div className="user">
         <div className="who" style={{ textAlign: "right", lineHeight: 1.25 }}>
           <div style={{ fontWeight: 600 }}>{name}</div>

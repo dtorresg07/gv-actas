@@ -502,3 +502,36 @@ body:has(.sidenav) .topbar { margin-left: -232px; }
 .tk-fname { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; word-break: break-all; }
 .tk-fname small { color: var(--text-muted); }
 .tk-files button { border: 0; background: none; cursor: pointer; color: var(--text-muted); padding: 4px; display: inline-flex; }
+
+/* ---------- robot de bienvenida ---------- */
+.welcome-hero { position: relative; display: flex; align-items: center; gap: 16px; }
+.welcome-hero > div { min-width: 0; flex: 1; }
+.robot { flex: none; overflow: visible; filter: drop-shadow(0 6px 10px rgba(120,80,0,.18)); }
+.robot-float { animation: robotFloat 3.2s ease-in-out infinite; transform-origin: 60px 60px; }
+.robot-wave { transform-origin: 84px 88px; animation: robotWave 1.4s ease-in-out 400ms 3 both; }
+.robot-eyes { transform-origin: 60px 50px; animation: robotBlink 4s infinite; }
+.robot-bulb { animation: robotBulb 1.8s ease-in-out infinite; }
+@keyframes robotFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes robotWave { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-22deg); } 75% { transform: rotate(14deg); } }
+@keyframes robotBlink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes robotBulb { 0%, 100% { fill: #00aff2; } 50% { fill: #fff; } }
+.welcome-top .bubble { margin-top: 10px; background: #fff; color: var(--text); border-radius: 14px 14px 14px 4px; padding: 10px 14px; font-size: 15px; line-height: 1.45; box-shadow: 0 6px 18px rgba(120,80,0,.15); animation: rise var(--t-slow) var(--ease) both; text-shadow: none; }
+.welcome-body .another { align-self: flex-end; margin: -10px 0 -6px; }
+@media (max-width: 520px) { .welcome-hero { flex-direction: column; align-items: flex-start; } .robot { width: 72px; height: 72px; } }
+@media (prefers-reduced-motion: reduce) { .robot-float, .robot-wave, .robot-eyes, .robot-bulb { animation: none; } }
+
+/* ---------- ingreso: colaborador o cliente ---------- */
+.role-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 18px; }
+.role-tabs button { display: flex; align-items: center; gap: 10px; text-align: left; border: 1px solid var(--border); background: #fff; border-radius: var(--r-md); padding: 12px; cursor: pointer; color: var(--text); font: inherit; transition: all var(--t-fast) var(--ease); }
+.role-tabs button svg { color: var(--text-muted); flex: none; }
+.role-tabs button span { display: flex; flex-direction: column; min-width: 0; }
+.role-tabs button b { font-size: 14px; }
+.role-tabs button small { font-size: 12px; color: var(--text-muted); }
+.role-tabs button:hover { border-color: var(--gv-gray-300); }
+.role-tabs button.on { border-color: var(--gv-yellow); background: var(--gv-yellow-50); box-shadow: inset 0 0 0 1px var(--gv-yellow); }
+.role-tabs button.on svg { color: var(--gv-yellow); }
+.client-soon { text-align: center; border: 1px dashed var(--border); border-radius: var(--r-lg); padding: 28px 18px; animation: rise var(--t) var(--ease); }
+.client-soon h2 { margin: 10px 0 6px; font-size: 20px; }
+.client-soon p { margin: 0; color: var(--text-muted); }
+.soon-badge { display: inline-block; background: var(--gv-blue); color: #fff; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; border-radius: 999px; padding: 3px 12px; }
+@media (max-width: 420px) { .role-tabs { grid-template-columns: 1fr; } }

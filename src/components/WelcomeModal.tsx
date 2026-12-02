@@ -4,6 +4,7 @@ import { randomPhrase } from "@/lib/phrases";
 import { connectZoho, useConnections } from "./useConnections";
 import { YoTeAyudo } from "./YoTeAyudo";
 import { useAvisos } from "./useAvisos";
+import { Robot } from "./Robot";
 
 function greeting() {
   const h = new Date().getHours();
@@ -58,12 +59,17 @@ export function WelcomeModal({ name, loginAt }: { name: string; loginAt: number 
       <div className="modal" ref={box} tabIndex={-1}>
         <div className="welcome-top">
           <span className="ring a" /><span className="ring b" />
-          <img className="iso" src="/brand/iso-white.svg" alt="" />
-          <div className="hi">{hello}</div>
-          <h2 id="welcome-title">Hola, {firstName}</h2>
+          <div className="welcome-hero">
+            <Robot />
+            <div>
+              <div className="hi">{hello}</div>
+              <h2 id="welcome-title">¡Hola, {firstName}!</h2>
+              <div className="bubble" key={phrase} aria-live="polite">{phrase}</div>
+            </div>
+          </div>
         </div>
         <div className="welcome-body">
-          <blockquote className="quote">{phrase}</blockquote>
+          <button type="button" className="link-btn small another" onClick={() => setPhrase((p) => randomPhrase(p))}>✨ Otra frase</button>
 
           {inbox?.activo && inbox.pendientes.length > 0 && (
             <div className="welcome-pend">

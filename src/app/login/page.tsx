@@ -1,6 +1,7 @@
 import { authOptions, loginMode, accessKeyRequired } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { LoginButtons } from "./LoginButtons";
+import { RoleTabs } from "./RoleTabs";
 import { YoTeAyudo } from "@/components/YoTeAyudo";
 
 export const dynamic = "force-dynamic";
@@ -35,11 +36,23 @@ export default function LoginPage({ searchParams }: { searchParams: { error?: st
       </section>
       <section className="side-form">
         <div className="panel">
-          <div className="eyebrow">Generador de actas</div>
-          <h1>Entra con tu correo</h1>
-          <p>{loginMode === "code" ? "Te enviaremos un código a tu correo de GeoVictoria para entrar." : "Usa tu correo de GeoVictoria. Así vemos solo tus reuniones."}</p>
-          {error && <div className="notice err" role="alert" style={{ marginBottom: 16, textAlign: "left" }}>{error}</div>}
-          <LoginButtons providers={providers} domains={domains} mode={loginMode} keyRequired={accessKeyRequired()} />
+          <div className="eyebrow">Bienvenido a GeoVictoria</div>
+          <h1>¿Cómo ingresas?</h1>
+          <RoleTabs
+            colaborador={<>
+              <p>{loginMode === "code" ? "Te enviaremos un código a tu correo de GeoVictoria para entrar." : "Usa tu correo de GeoVictoria. Así vemos solo tus reuniones."}</p>
+              {error && <div className="notice err" role="alert" style={{ marginBottom: 16, textAlign: "left" }}>{error}</div>}
+              <LoginButtons providers={providers} domains={domains} mode={loginMode} keyRequired={accessKeyRequired()} />
+            </>}
+            cliente={
+              // Espacio de clientes reservado: se habilitará más adelante (por ahora no muestra herramientas).
+              <div className="client-soon">
+                <span className="soon-badge">Próximamente</span>
+                <h2>Estamos preparando tu espacio</h2>
+                <p>Muy pronto podrás ingresar aquí como cliente de GeoVictoria.</p>
+              </div>
+            }
+          />
         </div>
       </section>
     </main>

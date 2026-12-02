@@ -19,5 +19,5 @@ export default withAuth({
 
 export const config = {
   // /mesa es pública: la Mesa de solicitudes tiene su propio acceso (Zoho o invitado por NIT).
-  matcher: ["/((?!login|api/auth|_next/static|_next/image|fonts|brand|favicon.ico|mesa).*)"],
+  matcher: ["/((?!login|api/auth|api/health|_next/static|_next/image|fonts|brand|favicon.ico|mesa).*)"],
 };

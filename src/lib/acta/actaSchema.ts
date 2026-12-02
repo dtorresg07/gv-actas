@@ -27,6 +27,7 @@ export const ActaSchema = z.object({
     evidencia: str(600),
     verificada: z.boolean(),
     advertencias: z.array(z.string()).default([]),
+    estado: z.enum(["Pendiente", "En proceso", "Realizado", "Reagendado", "Cancelado"]).optional(),
   })).max(50),
   generadoPor: z.object({ nombre: str(120), email: z.string().email() }),
   advertencias: z.array(z.string()).default([]),

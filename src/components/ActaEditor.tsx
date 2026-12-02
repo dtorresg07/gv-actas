@@ -1,8 +1,11 @@
 "use client";
 import { AccountPicker, type Account } from "./AccountPicker";
+import { MessagesPanel } from "./MessagesPanel";
+import { avisosChanged } from "./useAvisos";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Acta, Acuerdo, Asistente, MeetingSummary } from "@/lib/types";
+import { ESTADOS, type Acta, type Acuerdo, type Asistente, type Estado, type MeetingSummary } from "@/lib/types";
+import type { Seguimiento } from "@/lib/seguimiento";
 import { Alert, Download, Send, X } from "./Icons";
 
 type CrmResult = { externalId: string; status: string; id?: string; detalle?: string };
@@ -81,6 +84,64 @@ function Editor({ initial, meeting, user, onRegenerate }: { initial: Acta; meeti
   const [a, setA] = useState<Acta>(initial);
   const [showEv, setShowEv] = useState(false);
   const [confirmRegen, setConfirmRegen] = useState(false);
+  const [tab, setTab] = useState<"acta" | "correo" | "whatsapp" | "teams">("acta");
+  const [seg, setSeg] = useState<Seguimiento | null>(null);
+  const [segState, setSegState] = useState<{ loading: boolean; busy: boolean; err: string | null; off: boolean; flash: string | null }>({ loading: true, busy: false, err: null, off: false, flash: null });
+  const [histOpen, setHistOpen] = useState<string | null>(null);
+
+  // Si la reunión ya tiene seguimiento, sus compromisos guardados (con estados) reemplazan al borrador.
+  useEffect(() => {
+    let alive = true;
+    fetch(`/api/seguimiento/${initial.meetingId}`, { cache: "no-store" }).then(async (r) => {
+      const d = await r.json().catch(() => ({}));
+      if (!alive) return;
+      if (r.status === 503) return setSegState((x) => ({ ...x, loading: false, off: true }));
+      if (d.seguimiento) {
+        const sg: Seguimiento = d.seguimiento;
+        setSeg(sg);
+        setA((x) => ({ ...x, acuerdos: sg.compromisos.map((c) => ({ id: c.id, compromiso: c.compromiso, responsable: c.responsable, responsableEmail: c.responsableEmail, fecha: c.fecha, estado: c.estado, evidencia: x.acuerdos.find((t) => t.id === c.id)?.evidencia ?? "Guardado en el seguimiento", verificada: true, advertencias: [] })) }));
+      }
+      setSegState((x) => ({ ...x, loading: false }));
+    }).catch(() => alive && setSegState((x) => ({ ...x, loading: false })));
+    return () => { alive = false; };
+  }, [initial.meetingId]);
+
+  const flash = (msg: string) => { setSegState((x) => ({ ...x, flash: msg })); setTimeout(() => setSegState((x) => ({ ...x, flash: null })), 2600); };
+
+  async function saveSeg() {
+    setSegState((x) => ({ ...x, busy: true, err: null }));
+    try {
+      const r = await fetch(`/api/seguimiento/${a.meetingId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acta: clean(a) }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error ?? "No pudimos guardar el seguimiento.");
+      setSeg(d.seguimiento);
+      setA((x) => ({ ...x, acuerdos: x.acuerdos.map((t) => ({ ...t, estado: d.seguimiento.compromisos.find((c: { id: string }) => c.id === t.id)?.estado ?? t.estado })) }));
+      flash(seg ? "Cambios guardados." : "Seguimiento activado. Cada responsable lo verá al entrar.");
+    } catch (e) {
+      setSegState((x) => ({ ...x, err: (e as Error).message }));
+    } finally {
+      setSegState((x) => ({ ...x, busy: false }));
+    }
+  }
+
+  async function changeEstado(i: number, estado: Estado) {
+    const t = a.acuerdos[i];
+    setAcuerdo(i, { estado });
+    if (!seg || !seg.compromisos.some((c) => c.id === t.id)) return; // se guardará al activar el seguimiento
+    try {
+      const r = await fetch(`/api/seguimiento/${a.meetingId}/${t.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ estado }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error ?? "No pudimos cambiar el estado.");
+      setSeg(d.seguimiento); avisosChanged();
+      flash(`“${t.compromiso.slice(0, 40)}${t.compromiso.length > 40 ? "…" : ""}” quedó en ${estado}. Avisamos al equipo.`);
+    } catch (e) {
+      setAcuerdo(i, { estado: t.estado });
+      setSegState((x) => ({ ...x, err: (e as Error).message }));
+    }
+  }
+
+  const segDirty = !!seg && JSON.stringify(a.acuerdos.filter((t) => t.compromiso.trim()).map((t) => [t.id, t.compromiso.trim(), t.responsable, t.fecha]))
+    !== JSON.stringify(seg.compromisos.map((c) => [c.id, c.compromiso, c.responsable, c.fecha]));
 
   const set = <K extends keyof Acta>(k: K, v: Acta[K]) => setA((x) => ({ ...x, [k]: v }));
   const setPerson = (key: "asistentesCliente" | "asistentesGV", i: number, patch: Partial<Asistente>) =>
@@ -152,9 +213,16 @@ function Editor({ initial, meeting, user, onRegenerate }: { initial: Acta; meeti
         </div>
       </div>
 
+      <div className="tabs" role="tablist" aria-label="Vistas del acta">
+        {([["acta", "Acta"], ["correo", "Correo Outlook"], ["whatsapp", "WhatsApp"], ["teams", "Teams"]] as const).map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{label}</button>
+        ))}
+      </div>
+
       <div className="editor">
         <div className="paper-scroll">
-          <section className="acta" aria-label="Acta">
+          {tab !== "acta" && <MessagesPanel acta={clean(a)} meeting={meeting} user={user} kind={tab} />}
+          <section className="acta" aria-label="Acta" hidden={tab !== "acta"}>
             <div className="a-head">
               <img className="a-logo" src="/brand/logo-full-color.svg" alt="GeoVictoria" />
               <div className="a-meta">
@@ -196,7 +264,7 @@ function Editor({ initial, meeting, user, onRegenerate }: { initial: Acta; meeti
 
             <div className="a-lbl">Compromisos y próximos pasos</div>
             <table className="a-table">
-              <thead><tr><th style={{ width: "56%" }}>Compromiso</th><th style={{ width: "26%" }}>Responsable</th><th>Fecha</th></tr></thead>
+              <thead><tr><th style={{ width: "44%" }}>Compromiso</th><th style={{ width: "22%" }}>Responsable</th><th style={{ width: "16%" }}>Fecha</th><th>Estado</th></tr></thead>
               <tbody>
                 {a.acuerdos.map((t, i) => (
                   <tr key={t.id} className={t.verificada ? "" : "unverified"}>
@@ -209,6 +277,22 @@ function Editor({ initial, meeting, user, onRegenerate }: { initial: Acta; meeti
                         </>
                       )}
                       {showEv && t.evidencia && <div className="ev">“{t.evidencia}”</div>}
+                      {(() => {
+                        const h = seg?.compromisos.find((c) => c.id === t.id)?.historial ?? [];
+                        if (!h.length) return null;
+                        return (
+                          <div className="hist">
+                            <button className="link-btn small" onClick={() => setHistOpen(histOpen === t.id ? null : t.id)}>{histOpen === t.id ? "Ocultar historial" : `Historial (${h.length})`}</button>
+                            {histOpen === t.id && (
+                              <ol>
+                                {[...h].reverse().map((c, k) => (
+                                  <li key={k}><span className={`estado-dot e-${c.estado.replace(/\s/g, "")}`} /> <b>{c.estado}</b> · {c.por} · {new Date(c.at).toLocaleString("es-CO", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}{c.nota ? ` · ${c.nota}` : ""}</li>
+                                ))}
+                              </ol>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </td>
                     <td>
                       <select className="f" value={t.responsable} onChange={(e) => setAcuerdo(i, { responsable: e.target.value, responsableEmail: emailFor(e.target.value) })} aria-label="Responsable">
@@ -218,12 +302,19 @@ function Editor({ initial, meeting, user, onRegenerate }: { initial: Acta; meeti
                     <td>
                       <div className="inline nowrap">
                         <input className="f" value={t.fecha} placeholder="DD/MM/AAAA" onChange={(e) => setAcuerdo(i, { fecha: e.target.value })} aria-label="Fecha" />
-                        <button className="x" title="Quitar acuerdo" onClick={() => set("acuerdos", a.acuerdos.filter((_, j) => j !== i))}><X /></button>
+                      </div>
+                    </td>
+                    <td>
+                      <div className="inline nowrap">
+                        <select className={`f estado e-${(t.estado ?? "Pendiente").replace(/\s/g, "")}`} value={t.estado ?? "Pendiente"} onChange={(e) => changeEstado(i, e.target.value as Estado)} aria-label="Estado del compromiso">
+                          {ESTADOS.map((x) => <option key={x}>{x}</option>)}
+                        </select>
+                        <button className="x" title="Quitar compromiso" onClick={() => set("acuerdos", a.acuerdos.filter((_, j) => j !== i))}><X /></button>
                       </div>
                     </td>
                   </tr>
                 ))}
-                {a.acuerdos.length === 0 && <tr><td colSpan={3} className="ev">No se registraron acuerdos.</td></tr>}
+                {a.acuerdos.length === 0 && <tr><td colSpan={4} className="ev">No se registraron compromisos.</td></tr>}
               </tbody>
             </table>
             <button
@@ -248,6 +339,24 @@ function Editor({ initial, meeting, user, onRegenerate }: { initial: Acta; meeti
               </ul>
             </div>
           ) : <div className="notice ok">Todo el contenido tiene respaldo en la transcripción.</div>}
+          <div className="card seg-card">
+            <h4>Seguimiento de compromisos</h4>
+            {segState.loading ? <p className="muted" style={{ margin: 0 }}>Revisando…</p>
+              : segState.off ? <div className="notice">El seguimiento aún no está activado en la app (falta conectar la base de datos).</div>
+              : seg ? (
+                <>
+                  <p className="muted" style={{ margin: 0 }}>Activo · {seg.compromisos.filter((c) => c.estado === "Realizado").length} de {seg.compromisos.length} realizados. Cada cambio de estado se guarda solo y avisa al equipo GeoVictoria de la reunión.</p>
+                  {segDirty && <button className="btn btn-blue btn-sm" disabled={segState.busy} onClick={saveSeg}>{segState.busy ? "Guardando…" : "Guardar cambios de compromisos"}</button>}
+                </>
+              ) : (
+                <>
+                  <p className="muted" style={{ margin: 0 }}>Guarda los compromisos para que cada responsable de GeoVictoria los vea al entrar y el equipo reciba un aviso con cada cambio de estado.</p>
+                  <button className="btn btn-blue" disabled={segState.busy || !a.acuerdos.some((t) => t.compromiso.trim())} onClick={saveSeg}>{segState.busy ? "Activando…" : "Activar seguimiento"}</button>
+                </>
+              )}
+            {segState.flash && <div className="notice ok">{segState.flash}</div>}
+            {segState.err && <div className="notice err">{segState.err}</div>}
+          </div>
           <ExportCard acta={a} />
           <CrmCard acta={a} />
           {confirmRegen ? (

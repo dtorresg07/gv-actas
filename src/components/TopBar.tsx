@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
+import { Bell } from "./Bell";
 
 export function TopBar({ name, email }: { name: string; email: string }) {
   const initials = name.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "GV";
@@ -15,6 +16,7 @@ export function TopBar({ name, email }: { name: string; email: string }) {
           <div style={{ fontWeight: 600 }}>{name}</div>
           <small>{email}</small>
         </div>
+        <Bell />
         <span className="avatar" aria-hidden="true">{initials}</span>
         <button className="btn btn-ghost btn-sm" onClick={() => signOut({ callbackUrl: "/login" })}>Cerrar sesión</button>
       </div>

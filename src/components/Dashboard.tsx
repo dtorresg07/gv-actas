@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { MeetingSummary } from "@/lib/types";
 import { Calendar, Clock } from "./Icons";
 import { connectZoho, useConnections } from "./useConnections";
+import { Pendientes } from "./Pendientes";
 
 const POLL_MS = 5 * 60_000;
 
@@ -150,6 +151,8 @@ export function Dashboard() {
           {mode === "user" && <button className="btn btn-secondary btn-sm" onClick={disconnect}>Desconectar Samu</button>}
         </div>
       </div>
+
+      <Pendientes />
 
       {conn.zohoMode === "user" && conn.zoho === false && (
         <div className="setup-strip">

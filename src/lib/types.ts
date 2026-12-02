@@ -42,7 +42,12 @@ export type Acuerdo = {
   evidencia: string;
   verificada: boolean;
   advertencias: string[];
+  /** Estado del compromiso para el seguimiento (por defecto "Pendiente"). */
+  estado?: Estado;
 };
+
+export const ESTADOS = ["Pendiente", "En proceso", "Realizado", "Reagendado", "Cancelado"] as const;
+export type Estado = (typeof ESTADOS)[number];
 
 export type Acta = {
   meetingId: string;

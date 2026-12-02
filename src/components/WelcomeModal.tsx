@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { randomPhrase } from "@/lib/phrases";
 import { connectZoho, useConnections } from "./useConnections";
 import { YoTeAyudo } from "./YoTeAyudo";
+import { useAvisos } from "./useAvisos";
 
 function greeting() {
   const h = new Date().getHours();
@@ -19,6 +20,7 @@ export function WelcomeModal({ name, loginAt }: { name: string; loginAt: number 
   const [phrase, setPhrase] = useState("");
   const [hello, setHello] = useState("Hola");
   const conn = useConnections();
+  const { data: inbox } = useAvisos();
   const box = useRef<HTMLDivElement>(null);
   const key = `gv-actas-welcome-${loginAt}`;
 
@@ -62,6 +64,14 @@ export function WelcomeModal({ name, loginAt }: { name: string; loginAt: number 
         </div>
         <div className="welcome-body">
           <blockquote className="quote">{phrase}</blockquote>
+
+          {inbox?.activo && inbox.pendientes.length > 0 && (
+            <div className="welcome-pend">
+              <b>Tienes {inbox.pendientes.length} compromiso{inbox.pendientes.length > 1 ? "s" : ""} pendiente{inbox.pendientes.length > 1 ? "s" : ""}</b>
+              <ul>{inbox.pendientes.slice(0, 3).map((p) => <li key={`${p.meetingId}:${p.id}`}>{p.compromiso} <small>· {p.cliente} · {p.fecha}</small></li>)}</ul>
+              <small className="muted">Actualízalos en el panel cuando avances.</small>
+            </div>
+          )}
 
           <div className="setup">
             <p className="setup-title">{allDone ? "Todo listo para generar tus actas" : "Antes de empezar, conecta tus cuentas"}</p>

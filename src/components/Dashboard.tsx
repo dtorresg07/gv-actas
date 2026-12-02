@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MeetingSummary } from "@/lib/types";
 import { localIds } from "./localActas";
+import { Robot } from "./Robot";
 import { MeetingStats, weekStart } from "./MeetingStats";
 import { Calendar, Clock } from "./Icons";
 import { connectZoho, useConnections } from "./useConnections";
@@ -153,10 +154,13 @@ export function Dashboard() {
     <>
       <div className="hero">
         <Pins />
-        <div>
-          <div className="eyebrow">Tus reuniones</div>
-          <h1>¿Qué acta preparamos hoy?</h1>
-          <p>Elige una reunión y genera su acta en segundos.</p>
+        <div className="hero-main">
+          <div className="hero-robot"><Robot size={104} /></div>
+          <div>
+            <div className="eyebrow">Tus reuniones</div>
+            <h1>¿Qué acta preparamos hoy?</h1>
+            <p>Elige una reunión y genera su acta en segundos.</p>
+          </div>
         </div>
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           {demo ? <span className="badge demo">Datos de demostración</span> : syncedAt && !error ? <span className="badge live">Sincronizado con Samu.ai</span> : null}

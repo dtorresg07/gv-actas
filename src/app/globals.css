@@ -504,21 +504,35 @@ body:has(.sidenav) .topbar { margin-left: -232px; }
 .tk-files button { border: 0; background: none; cursor: pointer; color: var(--text-muted); padding: 4px; display: inline-flex; }
 
 /* ---------- robot de bienvenida ---------- */
-.welcome-hero { position: relative; display: flex; align-items: center; gap: 16px; }
+.modal.welcome { max-width: 680px; }
+.welcome-top { background: radial-gradient(120% 140% at 15% 20%, #ffd75e 0%, var(--gv-yellow) 45%, #ffa800 100%); padding: 34px 34px 30px; }
+.welcome-top::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.35) 45%, transparent 60%); transform: translateX(-100%); animation: shine 3.6s ease-in-out 600ms infinite; pointer-events: none; }
+.welcome-hero { position: relative; display: flex; align-items: center; gap: 22px; z-index: 1; }
 .welcome-hero > div { min-width: 0; flex: 1; }
-.robot { flex: none; overflow: visible; filter: drop-shadow(0 6px 10px rgba(120,80,0,.18)); }
-.robot-float { animation: robotFloat 3.2s ease-in-out infinite; transform-origin: 60px 60px; }
-.robot-wave { transform-origin: 84px 88px; animation: robotWave 1.4s ease-in-out 400ms 3 both; }
-.robot-eyes { transform-origin: 60px 50px; animation: robotBlink 4s infinite; }
-.robot-bulb { animation: robotBulb 1.8s ease-in-out infinite; }
-@keyframes robotFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
-@keyframes robotWave { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-22deg); } 75% { transform: rotate(14deg); } }
+.welcome-top h2 { font-size: 38px; }
+.welcome-top .hi { font-size: 14px; }
+.robot { flex: none; overflow: visible; filter: drop-shadow(0 10px 18px rgba(150,90,0,.35)); }
+.robot-float { animation: robotFloat 3s ease-in-out infinite; transform-origin: 70px 70px; }
+.robot-wave { transform-origin: 98px 103px; animation: robotWave 1.2s ease-in-out 400ms 4 both; }
+.robot-eyes { transform-origin: 70px 59px; animation: robotBlink 4s infinite; }
+.robot-bulb { animation: robotBulb 1.4s ease-in-out infinite; }
+.robot-heart { transform-origin: 70px 111px; animation: robotHeart 1.6s ease-in-out infinite; }
+.robot-halo { transform-origin: 70px 72px; animation: robotHalo 2.8s ease-in-out infinite; }
+.robot-sparks .sp { transform-box: fill-box; transform-origin: center; animation: twinkle 2.2s ease-in-out infinite; }
+.robot-sparks .b { animation-delay: .5s; } .robot-sparks .c { animation-delay: 1s; } .robot-sparks .d { animation-delay: 1.5s; }
+@keyframes robotFloat { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-7px) rotate(-2deg); } }
+@keyframes robotWave { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-26deg); } 75% { transform: rotate(16deg); } }
 @keyframes robotBlink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
-@keyframes robotBulb { 0%, 100% { fill: #00aff2; } 50% { fill: #fff; } }
-.welcome-top .bubble { margin-top: 10px; background: #fff; color: var(--text); border-radius: 14px 14px 14px 4px; padding: 10px 14px; font-size: 15px; line-height: 1.45; box-shadow: 0 6px 18px rgba(120,80,0,.15); animation: rise var(--t-slow) var(--ease) both; text-shadow: none; }
+@keyframes robotBulb { 0%, 100% { fill: #00aff2; filter: drop-shadow(0 0 0 #fff); } 50% { fill: #fff; filter: drop-shadow(0 0 8px #fff); } }
+@keyframes robotHeart { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.25); } 30% { transform: scale(1); } 45% { transform: scale(1.18); } }
+@keyframes robotHalo { 0%, 100% { transform: scale(.92); opacity: .75; } 50% { transform: scale(1.06); opacity: 1; } }
+@keyframes twinkle { 0%, 100% { transform: scale(.4) rotate(0); opacity: .2; } 50% { transform: scale(1.15) rotate(45deg); opacity: 1; } }
+@keyframes shine { 0% { transform: translateX(-100%); } 45%, 100% { transform: translateX(100%); } }
+.welcome-top .bubble { margin-top: 12px; background: #fff; color: var(--text); border-radius: 18px 18px 18px 6px; padding: 14px 18px; font-size: 17px; line-height: 1.45; font-weight: 600; box-shadow: 0 10px 26px rgba(150,90,0,.22); animation: rise var(--t-slow) var(--ease) both; text-shadow: none; }
+.welcome-body { padding: 24px 34px 28px; }
 .welcome-body .another { align-self: flex-end; margin: -10px 0 -6px; }
-@media (max-width: 520px) { .welcome-hero { flex-direction: column; align-items: flex-start; } .robot { width: 72px; height: 72px; } }
-@media (prefers-reduced-motion: reduce) { .robot-float, .robot-wave, .robot-eyes, .robot-bulb { animation: none; } }
+@media (max-width: 600px) { .welcome-hero { flex-direction: column; align-items: flex-start; gap: 10px; } .welcome-top .robot { width: 110px; height: 110px; } .welcome-top h2 { font-size: 30px; } .welcome-top, .welcome-body { padding-left: 22px; padding-right: 22px; } }
+@media (prefers-reduced-motion: reduce) { .robot-float, .robot-wave, .robot-eyes, .robot-bulb, .robot-heart, .robot-halo, .robot-sparks .sp, .welcome-top::after { animation: none; } }
 
 /* ---------- ingreso: colaborador o cliente ---------- */
 .role-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 18px; }
@@ -535,3 +549,9 @@ body:has(.sidenav) .topbar { margin-left: -232px; }
 .client-soon p { margin: 0; color: var(--text-muted); }
 .soon-badge { display: inline-block; background: var(--gv-blue); color: #fff; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; border-radius: 999px; padding: 3px 12px; }
 @media (max-width: 420px) { .role-tabs { grid-template-columns: 1fr; } }
+.hero-main { display: flex; align-items: center; gap: 18px; min-width: 0; }
+.hero-robot { flex: none; width: 120px; height: 120px; background: radial-gradient(120% 120% at 25% 20%, #ffd75e 0%, var(--gv-yellow) 50%, #ffa800 100%) !important; border-radius: 50%; background: var(--gv-yellow); display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 22px rgba(255,187,0,.35); animation: rise var(--t-slow) var(--ease) both; }
+.hero-robot .robot { margin-top: -4px; }
+.hero-robot { box-shadow: 0 10px 28px rgba(255,170,0,.45), 0 0 0 6px rgba(255,187,0,.15); }
+.hero-robot:hover .robot-wave { animation: robotWave 1.4s ease-in-out 1; }
+@media (max-width: 560px) { .hero-robot { width: 84px; height: 84px; } .hero-robot .robot { width: 74px; height: 74px; } .hero-main { align-items: flex-start; } }

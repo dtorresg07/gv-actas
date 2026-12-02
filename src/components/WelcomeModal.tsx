@@ -56,11 +56,11 @@ export function WelcomeModal({ name, loginAt }: { name: string; loginAt: number 
 
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="welcome-title" onClick={(e) => e.target === e.currentTarget && close()}>
-      <div className="modal" ref={box} tabIndex={-1}>
+      <div className="modal welcome" ref={box} tabIndex={-1}>
         <div className="welcome-top">
           <span className="ring a" /><span className="ring b" />
           <div className="welcome-hero">
-            <Robot />
+            <Robot size={150} />
             <div>
               <div className="hi">{hello}</div>
               <h2 id="welcome-title">¡Hola, {firstName}!</h2>

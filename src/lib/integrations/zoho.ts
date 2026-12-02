@@ -208,7 +208,7 @@ export async function pushTasksToZoho(tasks: CrmTask[], meta: { tipo: string; ge
       const record: Record<string, unknown> = {
         Name: t.subject.slice(0, 120),
         Estado_de_Reuni_n: "Pendiente",
-        Comentarios: t.description.slice(0, 2000),
+        Comentarios: t.description.length > 2000 ? `${clipText(t.description.replace(/\n*Ref: GV-ACTA \S+$/, ""), 1950)}\n\nRef: GV-ACTA ${t.externalId}` : t.description,
         ...(tipo ? { Tipo_de_gesti_n: tipo } : {}),
         ...(cssResp ? { CSS_Responsable: cssResp } : {}),
         ...(t.dueDate ? { Fecha_Comprometida: dueDateTime(t.dueDate) } : {}),
@@ -232,6 +232,14 @@ export async function pushTasksToZoho(tasks: CrmTask[], meta: { tipo: string; ge
     }
   }
   return results;
+}
+
+/** Recorta en el último salto de línea o espacio antes del límite. */
+function clipText(t: string, max: number): string {
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max - 1);
+  const at = Math.max(cut.lastIndexOf("\n"), cut.lastIndexOf(" "));
+  return `${cut.slice(0, at > max * 0.6 ? at : cut.length).trimEnd()}…`;
 }
 
 /** Hora local (zona configurada) de un instante ISO, como espera un campo de fecha y hora de Zoho. */
@@ -267,7 +275,8 @@ export async function createFollowUpTask(
     Name: `Gestión de acompañamiento ${input.account.name}`.slice(0, 120),
     Nombre_Empresa: { id: input.account.id },
     Estado_de_Reuni_n: "Realizado",
-    Comentarios: `${input.comentarios}\n\nRef: GV-ACTA ${externalId}`.slice(0, 2000),
+    // La referencia va siempre al final y completa: se recorta el resumen, nunca la referencia (evita duplicados).
+    Comentarios: `${clipText(input.comentarios, 2000 - 40)}\n\nRef: GV-ACTA ${externalId}`,
     ...(tipos.includes("Gestión de acompañamiento") ? { Tipo_de_gesti_n: "Gestión de acompañamiento" } : {}),
     ...(tiposTarea.includes("Reunión Online") ? { Tipo_de_tareas: "Reunión Online" } : {}),
     ...(cssResp ? { CSS_Responsable: cssResp } : {}),

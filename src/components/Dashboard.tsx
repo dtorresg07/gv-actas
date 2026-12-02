@@ -256,17 +256,15 @@ function MeetingCard({ m }: { m: MeetingSummary }) {
             : <span className="muted">Sin asistentes detectados</span>)}
         </div>
       </div>
-      {generada ? (
-        <div className="actions two">
-          <span className="badge-done">✓ Acta ya generada</span>
-          <Link href={`/acta/${m.id}`} className="btn btn-primary btn-lg">Ver acta generada</Link>
-          <Link href={`/acta/${m.id}?nueva=1`} className="link-btn">Generar de nuevo</Link>
-        </div>
-      ) : (
-        <div className="actions">
-          <Link href={`/acta/${m.id}`} className="btn btn-blue btn-lg">Generar acta</Link>
-        </div>
-      )}
+      {generada && <span className="badge-done">✓ Acta ya generada</span>}
+      <div className="actions pair">
+        {generada
+          ? <Link href={`/acta/${m.id}?nueva=1`} className="btn btn-secondary">Generar de nuevo</Link>
+          : <Link href={`/acta/${m.id}`} className="btn btn-blue">Generar acta</Link>}
+        {generada
+          ? <Link href={`/acta/${m.id}`} className="btn btn-primary">Ver acta generada</Link>
+          : <span className="btn btn-secondary is-disabled" aria-disabled="true" title="Esta reunión aún no tiene un acta guardada. Genérala una vez y queda disponible aquí.">Ver acta generada</span>}
+      </div>
     </article>
   );
 }

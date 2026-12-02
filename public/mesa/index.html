@@ -2078,6 +2078,7 @@ body.gv-has-rail header.top{margin-left:-232px}
     nav.innerHTML = '<span class="t">Herramientas</span>'
       + '<a href="/"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg><span>Generador de actas</span></a>'
       + '<a href="/mesa" class="on" aria-current="page"><svg viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span>Mesa de solicitudes</span></a>'
+      + '<a href="/tickets"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4z"/><path d="M13 5v2M13 11v2M13 17v2"/></svg><span>Generar tickets</span></a>'
       + '<div class="f"><span style="color:#646464">#Yo</span><span style="color:#00aff2">Te</span><span style="color:#ffbb00">Ayudo</span></div>';
     var head = document.querySelector("header.top");
     var place = function () { nav.style.top = (head ? head.offsetHeight : 0) + "px"; }; // el encabezado de la mesa es fijo arriba

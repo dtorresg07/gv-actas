@@ -2,19 +2,19 @@
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { Bell } from "./Bell";
+import { SideNav } from "./SideNav";
 
 export function TopBar({ name, email }: { name: string; email: string }) {
   const initials = name.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "GV";
   return (
+    <>
+    <SideNav />
     <header className="topbar">
       <Link href="/" className="brand">
         <img src="/brand/logo-full-color.svg" alt="GeoVictoria" />
         <span>Generador de actas</span>
       </Link>
-      <nav className="mainnav" aria-label="Secciones">
-        <Link href="/" className="on">Actas</Link>
-        <a href="/mesa">Mesa de solicitudes</a>
-      </nav>
+
       <div className="user">
         <div className="who" style={{ textAlign: "right", lineHeight: 1.25 }}>
           <div style={{ fontWeight: 600 }}>{name}</div>
@@ -25,5 +25,6 @@ export function TopBar({ name, email }: { name: string; email: string }) {
         <button className="btn btn-ghost btn-sm" onClick={() => signOut({ callbackUrl: "/login" })}>Cerrar sesión</button>
       </div>
     </header>
+    </>
   );
 }

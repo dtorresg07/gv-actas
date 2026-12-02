@@ -374,3 +374,22 @@ pre.json { background: var(--card); padding: 10px; border-radius: 8px; font-size
 .mainnav a.on { color: var(--text); box-shadow: inset 0 -3px 0 var(--gv-yellow); border-radius: 0; }
 @media (max-width: 760px) { .mainnav a { padding: 6px 8px; font-size: 13px; } }
 @media (max-width: 520px) { .mainnav { display: none; } }
+
+/* ---------- panel lateral ---------- */
+.sidenav { position: fixed; z-index: 35; left: 0; top: 0; bottom: 0; width: 232px; background: #fff; border-right: 1px solid var(--border); padding: 80px 12px 16px; display: flex; flex-direction: column; gap: 4px; animation: fade var(--t-slow) var(--ease); }
+.sidenav-title { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; color: var(--text-meta); padding: 0 12px 6px; }
+.sidenav a { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--r-md); color: var(--text-muted); font-weight: 700; font-size: 14px; text-decoration: none; transition: background var(--t-fast), color var(--t-fast), transform var(--t-fast); }
+.sidenav a:hover { background: var(--gv-gray-50); color: var(--text); transform: translateX(2px); }
+.sidenav a.on { background: var(--gv-yellow-50); color: var(--text); box-shadow: inset 3px 0 0 var(--gv-yellow); }
+.sidenav a.on svg { color: var(--gv-yellow); }
+.sidenav-foot { margin-top: auto; padding: 12px; }
+body:has(.sidenav) { padding-left: 232px; }
+.topbar { z-index: 40; }
+body:has(.sidenav) .topbar { margin-left: -232px; }
+@media (max-width: 900px) {
+  .sidenav { width: 68px; padding: 76px 10px 12px; }
+  .sidenav span, .sidenav-title, .sidenav-foot { display: none; }
+  .sidenav a { justify-content: center; padding: 12px 0; }
+  body:has(.sidenav) { padding-left: 68px; }
+  body:has(.sidenav) .topbar { margin-left: -68px; }
+}

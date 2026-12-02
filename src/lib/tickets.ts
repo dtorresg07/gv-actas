@@ -25,6 +25,8 @@ export const URGENCIAS = [
 
 export type Ticket = {
   empresa: string;
+  /** Id de la empresa en Zoho CRM (módulo Cuentas), si se eligió de la lista. */
+  zohoId: string;
   nit: string;
   tipo: string;
   modulo: string;
@@ -41,9 +43,12 @@ export type Ticket = {
 };
 
 export const ticketVacio = (): Ticket => ({
-  empresa: "", nit: "", tipo: "Error o falla", modulo: "", urgencia: "Media", resumen: "", relato: "",
+  empresa: "", zohoId: "", nit: "", tipo: "Error o falla", modulo: "", urgencia: "Media", resumen: "", relato: "",
   afectados: "", desde: "", pasos: "", esperado: "", evidencia: false, contactoNombre: "", contactoDato: "",
 });
+
+/** Ficha de la empresa en Zoho CRM de GeoVictoria. */
+export const zohoAccountUrl = (id: string) => `https://crm.zoho.com/crm/org685875245/tab/Accounts/${id}`;
 
 const clean = (s: string) => s.replace(/\s+\n/g, "\n").replace(/[ \t]+/g, " ").trim();
 const firstSentence = (s: string, max = 70) => {
@@ -72,6 +77,7 @@ export function ticketBody(t: Ticket, quien: { name: string; email: string }, ar
   L.push(`RESUMEN`, resumenDe(t), "");
   L.push("DATOS DEL CASO");
   L.push(`• Empresa: ${clean(t.empresa) || "Por indicar"}${clean(t.nit) ? ` (NIT/RUT ${clean(t.nit)})` : ""}`);
+  if (/^\d{1,25}$/.test(t.zohoId)) L.push(`• Ficha en Zoho CRM: ${zohoAccountUrl(t.zohoId)}`);
   L.push(`• Tipo de solicitud: ${t.tipo}`);
   if (t.modulo) L.push(`• Módulo o producto: ${t.modulo}`);
   L.push(`• Urgencia: ${t.urgencia}${urg ? ` — ${urg.hint}` : ""}`);

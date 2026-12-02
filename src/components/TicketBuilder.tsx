@@ -5,6 +5,8 @@ import {
   MODULOS, SOPORTE, TIPOS_TICKET, URGENCIAS, buildEml, faltantes, isEmail, parseEmails, ticketBody, ticketSubject, ticketVacio, type Ticket,
 } from "@/lib/tickets";
 import { Send, X } from "./Icons";
+import { AccountPicker, type Account } from "./AccountPicker";
+import { connectZoho, useConnections } from "./useConnections";
 
 const DRAFT = "gv-ticket:borrador";
 const RECENT_CC = "gv-ticket:cc";
@@ -88,6 +90,8 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
   const [ordering, setOrdering] = useState(false);
   const [iaErr, setIaErr] = useState<string | null>(null);
   const [hist, setHist] = useState<Registro[]>([]);
+  const conn = useConnections();
+  const [manual, setManual] = useState(false);
   const [files, setFiles] = useState<Archivo[]>([]);
   const [drag, setDrag] = useState(false);
   const [fileErr, setFileErr] = useState<string | null>(null);
@@ -264,8 +268,22 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
           <section className="card tk-step">
             <h3><span className="tk-n">2</span> Datos del caso</h3>
             <div className="tk-two">
-              <label className="tk-field"><span>Empresa</span>
-                <input ref={reg("empresa")} className="f" value={t.empresa} onChange={(e) => set("empresa", e.target.value)} placeholder="Nombre del cliente" /></label>
+              <div className="tk-field" ref={reg("empresa")}><span>Empresa</span>
+                {conn.zoho && !manual ? (
+                  <>
+                    <AccountPicker key={t.zohoId ? "picked" : "search"} initial={t.empresa}
+                      value={t.zohoId ? { id: t.zohoId, name: t.empresa } : null}
+                      onChange={(a: Account | null) => setT((x) => ({ ...x, empresa: a?.name ?? x.empresa, zohoId: a?.id ?? "" }))} />
+                    <button type="button" className="link-btn small" onClick={() => { setManual(true); setT((x) => ({ ...x, zohoId: "" })); }}>No está en Zoho: escribirla a mano</button>
+                  </>
+                ) : (
+                  <>
+                    <input className="f" value={t.empresa} onChange={(e) => setT((x) => ({ ...x, empresa: e.target.value, zohoId: "" }))} placeholder="Nombre del cliente" />
+                    {conn.zoho && manual && <button type="button" className="link-btn small" onClick={() => setManual(false)}>Buscar en la lista de Zoho</button>}
+                    {conn.zoho === false && conn.zohoMode !== "off" && <button type="button" className="link-btn small" onClick={connectZoho}>Conecta Zoho para elegirla de la lista</button>}
+                  </>
+                )}
+              </div>
               <label className="tk-field"><span>NIT / RUT <em>(opcional)</em></span>
                 <input className="f" value={t.nit} onChange={(e) => set("nit", e.target.value)} placeholder="900123456" /></label>
             </div>

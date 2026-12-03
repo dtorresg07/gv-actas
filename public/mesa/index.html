@@ -359,6 +359,30 @@ body.gated #clock,body.gated #whoBox{display:none}
 .notes li{background:#fff;border:1px solid var(--g2);border-radius:10px;padding:10px 12px;margin-bottom:8px}
 .notes li.hint{background:none;border:0;padding:0}
 @media(max-width:640px){.seg{padding:12px 12px 0}.det-empty ul{flex-wrap:wrap;justify-content:center}}
+
+/* ---------- Encabezado más limpio ---------- */
+.hero{background:linear-gradient(135deg,#ffcf3f 0%,#ffe18a 55%,#fff0c2 100%)}
+.hero .wrap{padding-top:26px;padding-bottom:26px;align-items:start}
+.hero h1{font-size:clamp(24px,2.6vw,30px);max-width:36ch}
+.hero .lede{font-size:16px;margin-top:8px;color:#3a3a3a}
+.hero .tag{height:26px;padding:8px 12px;border-radius:12px}
+.hours{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.hchip{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.85);color:var(--g6);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;box-shadow:0 1px 2px rgba(80,60,0,.08)}
+.hchip .ic{color:#0081b3}
+.hchip.soft{background:rgba(255,255,255,.5);font-weight:600}
+.hero .kpis{gap:14px;margin-top:22px}
+.hero .kpi{align-items:flex-start;padding:16px 18px;border-radius:16px;position:relative;overflow:hidden}
+.hero .kpi .chip{width:40px;height:40px;border-radius:12px}
+.hero .kpi .kl{display:block;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--g5)}
+.hero .kpi b{margin-top:2px;font-size:clamp(28px,3vw,36px)}
+.hero .kpi .ks{display:block;font-size:12.5px;font-weight:600;color:var(--g4);margin-top:2px}
+.hero .kpi::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--b)}
+.hero .kpi#kLateBox::after{background:var(--bad)}
+.hero .kpi:nth-child(3)::after{background:#2fa35a}.hero .kpi:nth-child(4)::after{background:var(--y)}
+.hero .kpi.alert{background:#fff}
+.hero .kpi.alert .ks{color:var(--bad)}
+@media(max-width:900px){.hero .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.hero .kpis{grid-template-columns:1fr 1fr;gap:10px}.hero .kpi{padding:12px}.hero .kpi .chip{display:none}.hchip.soft{display:none}}
 </style>
 </head>
 <body>
@@ -373,14 +397,19 @@ body.gated #clock,body.gated #whoBox{display:none}
   <div>
     <div class="eyebrow">Acompañamiento y revisión</div>
     <h1>Pide ayuda para tu cliente y sigue cada caso en un solo lugar</h1>
-    <p class="lede">Pide apoyo o revisión para un cliente, o agenda una sesión con el equipo CSS, todo con los datos de Zoho CRM. Para el apoyo medimos el tiempo de respuesta solo en horario laboral: lunes a viernes de 7:30 am a 5:00 pm, hora Colombia<span id="lunchTxt">, sin contar la hora de almuerzo</span>.</p>
+    <p class="lede">Pide apoyo o revisión para un cliente, o agenda una sesión con el equipo CSS. Todo con los datos de Zoho CRM.</p>
+    <div class="hours" aria-label="Horario de atención"><span id="lunchTxt" hidden></span>
+      <span class="hchip"><svg class="ic s" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>Lun a vie · 7:30 am a 5:00 pm</span>
+      <span class="hchip" id="lunchChip"><svg class="ic s" viewBox="0 0 24 24"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg><span id="lunchChipTxt">Almuerzo · 1:00 pm a 2:00 pm</span></span>
+      <span class="hchip soft"><svg class="ic s" viewBox="0 0 24 24"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>El SLA solo corre en horario laboral, hora Colombia</span>
+    </div>
   </div>
   <img class="tag" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIj8+CjxzdmcgaWQ9IkNhcGFfMSIgZGF0YS1uYW1lPSJDYXBhIDEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgdmlld0JveD0iMCAwIDE5OC40MyA1Ni42OSI+CiAgPGRlZnM+PHN0eWxlPi5jbHMtM3tmaWxsOiM2NDY0NjR9LmNscy0xe2ZpbGw6IzAwYWZmMn0uY2xzLTJ7ZmlsbDojZmZiYjAwfTwvc3R5bGU+CiAgICAKICA8L2RlZnM+CiAgPGcgaWQ9ImRpc2XDsW8iPgogICAgPGc+CiAgICAgIDxwYXRoIGNsYXNzPSJjbHMtMyIgZD0iTTI1Ljk3LDIzLjYxaC0zLjY2bC0uOCw0aDMuMTd2Mi44NmgtMy43MmwtMS4wOCw1LjQ0aC0zLjI2bDEuMDgtNS40NGgtNC40OWwtMS4wOCw1LjQ0aC0zLjIzbDEuMDgtNS40NGgtMy4xMXYtMi44NmgzLjY2bC44LTRoLTMuMTd2LTIuODZoMy43MmwxLjA4LTUuNDRoMy4yM2wtMS4wOCw1LjQ0aDQuNDlsMS4wOC01LjQ0aDMuMjZsLTEuMDgsNS40NGgzLjExczAsMi44NiwwLDIuODZaTTE4LjI1LDI3LjYxbC44LTRoLTQuNDlsLS44LDRoNC40OVoiPjwvcGF0aD4KICAgICAgPHBhdGggY2xhc3M9ImNscy0zIiBkPSJNNDIuMzksMTQuODRoNC4zMWwtNy42LDEyLjg5djguNjRoLTMuOTd2LTguNjRsLTcuNi0xMi44OWg0LjRsNS4yMyw5LjEzczUuMjMtOS4xMyw1LjIzLTkuMTNaIj48L3BhdGg+CiAgICAgIDxwYXRoIGNsYXNzPSJjbHMtMyIgZD0iTTQ1LjcxLDI4LjIyYzAtNC45MiwzLjYtOC40LDguMzQtOC40czguMzMsMy40OCw4LjMzLDguNC0zLjYsOC40LTguMzMsOC40LTguMzQtMy40OC04LjM0LTguNFpNNTguNTYsMjguMjJjMC0zLjA4LTEuODgtNS4wNy00LjUyLTUuMDdzLTQuNTIsMi00LjUyLDUuMDcsMS44OCw1LjA3LDQuNTIsNS4wNyw0LjUyLTIsNC41Mi01LjA3WiI+PC9wYXRoPgogICAgICA8cGF0aCBjbGFzcz0iY2xzLTEiIGQ9Ik04MC4yNywxNC44NHYzLjY2aC02LjN2MTcuODdoLTR2LTE3Ljg3aC02LjI3di0zLjY2aDE2LjU4LDBaIj48L3BhdGg+CiAgICAgIDxwYXRoIGNsYXNzPSJjbHMtMSIgZD0iTTk2LjU3LDI5LjA4aC0xMi42NGMuMzQsMi45MiwyLjMxLDQuNCw0LjgzLDQuNCwxLjg4LDAsMy4zOC0uODMsNC4wMy0yLjE4aDMuNjNjLS44OSwzLjMyLTMuOTEsNS4zMi03Ljc1LDUuMzItNC45NSwwLTguNDMtMy4zMi04LjQzLTguMjdzMy42OS04LjUyLDguNDYtOC41MmM0LjQ5LDAsNy45MywzLjExLDcuOTMsNy45NywwLC40Ni0uMDMuODktLjA2LDEuMjloMFpNODQuMTIsMjYuNDFoOC43N2MtLjQtMi4zNC0yLTMuNDgtNC4xOC0zLjQ4cy0zLjk3LDEuMjMtNC41OCwzLjQ4aDBaIj48L3BhdGg+CiAgICAgIDxwYXRoIGNsYXNzPSJjbHMtMiIgZD0iTTExNS4wNSwzNi4zN2wtMS44OC01LjE3aC05LjE3bC0xLjg4LDUuMTdoLTQuMDNsOC4wMy0yMS41M2g1LjAxbDguMDMsMjEuNTNoLTQuMTIsMFpNMTA1LjIxLDI3Ljg1aDYuNzdsLTMuMzgtOS4zNS0zLjM4LDkuMzVoLS4wMVoiPjwvcGF0aD4KICAgICAgPHBhdGggY2xhc3M9ImNscy0yIiBkPSJNMTMxLjQ3LDIwLjA3aDMuOTdsLTcuMzIsMTguOTVjLTEuMDEsMi42NS0yLjYxLDMuNzUtNS40NCwzLjc1aC0yLjR2LTMuMjloMS43OGMxLjU0LDAsMi4yMS0uNDksMi43NC0xLjkxbC40My0xLjExLTYuNTItMTYuMzloNC4wM2w0LjQzLDExLjkzLDQuMzEtMTEuOTNoMFoiPjwvcGF0aD4KICAgICAgPHBhdGggY2xhc3M9ImNscy0yIiBkPSJNMTQ4LjY5LDIwLjA3aDMuNzV2MTYuM2gtMy43MnYtMi4zN2MtMS4xNCwxLjY2LTMuMTEsMi42MS01LjMyLDIuNjEtMy40MSwwLTUuNzgtMi4zMS01Ljc4LTYuMjd2LTEwLjI3aDMuNzV2OS4yNmMwLDIuNjQsMS4yOSwzLjg0LDMuMzIsMy44NCwyLjI1LDAsNC0xLjUxLDQtNC40di04LjdaIj48L3BhdGg+CiAgICAgIDxwYXRoIGNsYXNzPSJjbHMtMiIgZD0iTTE2OC40OSwxMy45MmgzLjc1djIyLjQ1aC0zLjcydi0yLjM0Yy0xLjA1LDEuNi0zLjAxLDIuNTgtNS4yOSwyLjU4LTQuMjEsMC03LjU3LTMuMzgtNy41Ny04LjRzMy4zNS04LjQsNy41Ny04LjRjMi4yNCwwLDQuMjEuOTgsNS4yNiwyLjUydi04LjQzLjAyWk0xNjguNTUsMjguMjJjMC0zLjA4LTEuODgtNS4wNy00LjUyLTUuMDdzLTQuNTUsMi00LjU1LDUuMDcsMS44OCw1LjA3LDQuNTUsNS4wNyw0LjUyLTIsNC41Mi01LjA3WiI+PC9wYXRoPgogICAgICA8cGF0aCBjbGFzcz0iY2xzLTIiIGQ9Ik0xNzUuNDQsMjguMjJjMC00LjkyLDMuNi04LjQsOC4zNC04LjRzOC4zMywzLjQ4LDguMzMsOC40LTMuNiw4LjQtOC4zMyw4LjQtOC4zNC0zLjQ4LTguMzQtOC40Wk0xODguMjksMjguMjJjMC0zLjA4LTEuODgtNS4wNy00LjUyLTUuMDdzLTQuNTIsMi00LjUyLDUuMDcsMS44OCw1LjA3LDQuNTIsNS4wNyw0LjUyLTIsNC41Mi01LjA3WiI+PC9wYXRoPgogICAgPC9nPgogIDwvZz4KPC9zdmc+" alt="#YoTeAyudo">
   <div class="kpis">
-    <div class="kpi" id="kOpenBox"><div class="chip c-b"><svg class="ic" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></div><div><b id="kOpen">—</b><span id="kOpenSub">Abiertas</span></div></div>
-    <div class="kpi" id="kLateBox"><div class="chip c-bad"><svg class="ic" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></div><div><b id="kLate">—</b><span>Fuera de SLA</span></div></div>
-    <div class="kpi"><div class="chip c-ok"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></div><div><b id="kOk">—</b><span>Resueltas a tiempo</span></div></div>
-    <div class="kpi"><div class="chip c-y"><svg class="ic" viewBox="0 0 24 24"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></svg></div><div><b id="kAvg">—</b><span>Promedio de solución (h hábiles)</span></div></div>
+    <div class="kpi" id="kOpenBox"><div class="chip c-b"><svg class="ic" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></div><div><span class="kl">Abiertas</span><b id="kOpen">—</b><span class="ks" id="kOpenSub">Ver solicitudes abiertas</span></div></div>
+    <div class="kpi" id="kLateBox"><div class="chip c-bad"><svg class="ic" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></div><div><span class="kl">Fuera de SLA</span><b id="kLate">—</b><span class="ks" id="kLateSub">Ninguna vencida</span></div></div>
+    <div class="kpi"><div class="chip c-ok"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></div><div><span class="kl">Resueltas a tiempo</span><b id="kOk">—</b><span class="ks">Dentro del SLA</span></div></div>
+    <div class="kpi"><div class="chip c-y"><svg class="ic" viewBox="0 0 24 24"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></svg></div><div><span class="kl">Promedio de solución</span><b id="kAvg">—</b><span class="ks">Horas hábiles por caso</span></div></div>
   </div>
 </div></section>
 <nav id="nav"><div class="wrap">
@@ -1227,7 +1256,7 @@ window.GV_CONFIG = {
 {
 const OFF=-5*3600e3, H=3600e3, WS=7.5*H, WE=17*H;
 const PRIO_DEF=[{nombre:"Alta",horas:4},{nombre:"Media",horas:8.5},{nombre:"Baja",horas:17}];
-const ALM_DEF={ini:"12:00",fin:"13:00"};
+const ALM_DEF={ini:"13:00",fin:"14:00"};
 const DEF={tipos:[{nombre:"Aclaración de dudas"},{nombre:"Revisión de novedades o errores"},{nombre:"Acompañamiento comercial"}],prioridades:PRIO_DEF,festivos:true,personas:(window.GV_CONFIG&&window.GV_CONFIG.personasIniciales)||[],almuerzo:ALM_DEF};
 const SEM={"":"A tiempo",warn:"Por vencer",late:"Vencido"};
 const prioH=n=>((cfg.prioridades||PRIO_DEF).find(x=>x.nombre===n)||{}).horas;
@@ -1315,16 +1344,17 @@ async function resolveNames(ids){
 function renderClock(){
   const n=Date.now(),on=inHours(n);$("#clock").className="clock"+(on?"":" off");
   $("#clockTxt").textContent=on?`En horario · reloj SLA corriendo`:atLunch(n)?`Almuerzo · el reloj sigue ${fmt(nextStart(n))}`:`Fuera de horario · el reloj sigue ${fmt(nextStart(n))}`;
-  const L=lunch();$("#lunchTxt").textContent=L?`, sin contar el almuerzo (${hhmm(cfg.almuerzo.ini)} a ${hhmm(cfg.almuerzo.fin)})`:"";$("#dayH").textContent=hrs(dayH());
+  const L=lunch();$("#lunchTxt").textContent=L?`, sin contar el almuerzo (${hhmm(cfg.almuerzo.ini)} a ${hhmm(cfg.almuerzo.fin)})`:"";
+  if($("#lunchChip")){$("#lunchChip").hidden=!L;if(L)$("#lunchChipTxt").textContent=`Almuerzo · ${hhmm(cfg.almuerzo.ini)} a ${hhmm(cfg.almuerzo.fin)}`}$("#dayH").textContent=hrs(dayH());
 }
 function renderKPIs(){
   const now=Date.now(),A=tickets.filter(t=>!isSes(t)),open=A.filter(isOpen),late=open.filter(t=>sla(t,now).late).length;
   const res=A.filter(t=>t.resolvedAt),ok=res.filter(t=>!sla(t).late).length;
   const ses=tickets.filter(t=>isSes(t)&&isOpen(t)).length;
-  const warn=open.filter(t=>sla(t,now).cls==="warn").length;$("#kOpenSub").textContent=[warn?`Abiertas · ${warn} por vencer`:"Abiertas",ses?`${ses} sesión${ses>1?"es":""} agendada${ses>1?"s":""}`:""].filter(Boolean).join(" · ");
+  const warn=open.filter(t=>sla(t,now).cls==="warn").length;$("#kOpenSub").textContent=[warn?`${warn} por vencer`:"Toca para verlas",ses?`${ses} sesión${ses>1?"es":""} agendada${ses>1?"s":""}`:""].filter(Boolean).join(" · ");
   $("#kOpen").textContent=open.length;$("#kLate").textContent=late;$("#kLateBox").classList.toggle("alert",late>0);
-  $("#kOk").textContent=res.length?Math.round(ok/res.length*100)+"%":"—";
-  $("#kAvg").textContent=res.length?hrs(res.reduce((s,t)=>s+sla(t).used,0)/res.length/H):"—";
+  $("#kOk").textContent=res.length?Math.round(ok/res.length*100)+"%":"—";if($("#kLateSub"))$("#kLateSub").textContent=late?"Toca para verlas":"Ninguna vencida";
+  $("#kAvg").textContent=res.length?hrs(res.reduce((s,t)=>s+sla(t).used,0)/res.length/H)+" h":"—";
 }
 function filtered(){
   const q=$("#fq").value.trim().toLowerCase(),e=$("#fe").value,tp=$("#ft").value,fp=$("#fp")?$("#fp").value:"";
@@ -2140,7 +2170,7 @@ setInterval(()=>{renderClock();renderKPIs();renderList();if(sel&&!typing())rende
   $("#navAjustes").hidden=!canEdit;route();
   if(canWrite===false)setMsg($("#globalMsg"),"Tienes acceso de solo lectura.");
   if(!db){setMsg($("#globalMsg"),"No se pudo leer la Mesa de Solicitudes en Zoho. Revisa tu conexión o avisa al administrador de Zoho.",true);$("#list").innerHTML="";return}
-  db.doc("config/main").onSnapshot(s=>{const d=s.exists&&s.data();cfg=d&&Array.isArray(d.tipos)&&d.tipos.length?{tipos:d.tipos,festivos:d.festivos!==false,almuerzo:d.almuerzo===null?null:d.almuerzo&&typeof d.almuerzo==="object"?d.almuerzo:ALM_DEF,personas:Array.isArray(d.personas)?d.personas:[],prioridades:Array.isArray(d.prioridades)&&d.prioridades.length===3?d.prioridades:PRIO_DEF}:DEF;renderTipos();renderKPIs();renderList();renderDetail()},()=>{});
+  db.doc("config/main").onSnapshot(s=>{const d=s.exists&&s.data();cfg=d&&Array.isArray(d.tipos)&&d.tipos.length?{tipos:d.tipos,festivos:d.festivos!==false,almuerzo:d.almuerzo===null?null:d.almuerzo&&typeof d.almuerzo==="object"&&!(d.almuerzo.ini==="12:00"&&d.almuerzo.fin==="13:00")?d.almuerzo:ALM_DEF,personas:Array.isArray(d.personas)?d.personas:[],prioridades:Array.isArray(d.prioridades)&&d.prioridades.length===3?d.prioridades:PRIO_DEF}:DEF;renderTipos();renderKPIs();renderList();renderDetail()},()=>{});
   const timer=setTimeout(()=>setMsg($("#globalMsg"),"Las solicitudes tardan en cargar; puede que lo que ves no esté actualizado.",true),10000);
   db.collection("tickets").orderBy("createdAt","desc").limit(1000).onSnapshot(s=>{
     if(!s.metadata.fromCache){clearTimeout(timer);if($("#globalMsg .err"))setMsg($("#globalMsg"),"")}

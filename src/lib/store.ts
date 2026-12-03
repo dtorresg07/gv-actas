@@ -37,6 +37,7 @@ function memory(cmd: Cmd): unknown {
     case "SADD": { const s = mem.sets.get(key) ?? new Set(); a.forEach((x) => s.add(x)); mem.sets.set(key, s); return a.length; }
     case "SREM": { const s = mem.sets.get(key); a.forEach((x) => s?.delete(x)); return a.length; }
     case "SMEMBERS": return [...(mem.sets.get(key) ?? [])];
+    case "MGET": return [key, ...a].map((x) => mem.kv.get(x) ?? null);
     default: throw new Error(`Comando no soportado: ${op}`);
   }
 }
@@ -50,4 +51,13 @@ export const store = {
   async sadd(key: string, ...members: string[]) { if (members.length) await redis(["SADD", k(key), ...members]); },
   async srem(key: string, ...members: string[]) { if (members.length) await redis(["SREM", k(key), ...members]); },
   async smembers(key: string): Promise<string[]> { return (await redis<string[]>(["SMEMBERS", k(key)])) ?? []; },
+  async mgetJSON<T>(keys: string[]): Promise<(T | null)[]> {
+    if (!keys.length) return [];
+    const out: (T | null)[] = [];
+    for (let i = 0; i < keys.length; i += 100) {
+      const vals = (await redis<(string | null)[]>(["MGET", ...keys.slice(i, i + 100).map(k)])) ?? [];
+      vals.forEach((v) => out.push(v ? (JSON.parse(v) as T) : null));
+    }
+    return out;
+  },
 };

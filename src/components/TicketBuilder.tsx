@@ -7,6 +7,7 @@ import {
 import { Send, X } from "./Icons";
 import { AccountPicker, type Account } from "./AccountPicker";
 import { connectZoho, useConnections } from "./useConnections";
+import { TicketTabs } from "./TicketTabs";
 
 const DRAFT = "gv-ticket:borrador";
 const RECENT_CC = "gv-ticket:cc";
@@ -76,7 +77,6 @@ const toBase64 = (f: File) => new Promise<string>((res, rej) => {
   r.readAsDataURL(f);
 });
 
-type Registro = { at: string; asunto: string; empresa: string; urgencia: string; cc: string[] };
 
 export function TicketBuilder({ user }: { user: { name: string; email: string } }) {
   const [t, setT] = useState<Ticket>(ticketVacio);
@@ -89,7 +89,10 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
   const [ia, setIa] = useState(false);
   const [ordering, setOrdering] = useState(false);
   const [iaErr, setIaErr] = useState<string | null>(null);
-  const [hist, setHist] = useState<Registro[]>([]);
+  const [ticketId, setTicketId] = useState<string | null>(null);
+  const [base, setBase] = useState<{ por: string; propio: boolean } | null>(null);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const conn = useConnections();
   const [manual, setManual] = useState(false);
   const [files, setFiles] = useState<Archivo[]>([]);
@@ -101,14 +104,29 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
 
   // Borrador y copias recientes de este navegador.
   useEffect(() => {
-    const d = load<{ t: Ticket; cc: string[]; copiarme: boolean } | null>(DRAFT, null);
-    if (d) { setT({ ...ticketVacio(), ...d.t }); setCc(d.cc ?? []); setCopiarme(d.copiarme ?? true); }
     setRecent(load<string[]>(RECENT_CC, []));
-    ready.current = true;
     fetch("/api/tickets/ordenar").then((r) => (r.ok ? r.json() : null)).then((d) => setIa(!!d?.ia)).catch(() => {});
-    fetch("/api/tickets", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => d && setHist(d.tickets ?? [])).catch(() => {});
+    // ?id=… abre un ticket del respaldo (el propio para seguir editándolo, o el de otra persona como base).
+    const id = new URLSearchParams(window.location.search).get("id");
+    if (id) {
+      fetch(`/api/tickets/${encodeURIComponent(id)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+        const g = d?.ticket;
+        if (g) {
+          const propio = g.creadoPor.email === user.email.toLowerCase();
+          setT({ ...ticketVacio(), ...g.ticket });
+          setCc((g.cc as string[]).filter((e) => e !== user.email.toLowerCase()));
+          setTicketId(propio ? g.id : null); setBase({ por: g.creadoPor.name, propio }); setSavedAt(propio ? g.actualizadoAt : null);
+        }
+        window.history.replaceState(null, "", "/tickets");
+      }).finally(() => { ready.current = true; });
+      return;
+    }
+    const d = load<{ t: Ticket; cc: string[]; copiarme: boolean; id?: string | null } | null>(DRAFT, null);
+    if (d) { setT({ ...ticketVacio(), ...d.t }); setCc(d.cc ?? []); setCopiarme(d.copiarme ?? true); setTicketId(d.id ?? null); }
+    ready.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => { if (ready.current) save(DRAFT, { t, cc, copiarme }); }, [t, cc, copiarme]);
+  useEffect(() => { if (ready.current) save(DRAFT, { t, cc, copiarme, id: ticketId }); }, [t, cc, copiarme, ticketId]);
 
   const set = <K extends keyof Ticket>(k: K, v: Ticket[K]) => setT((x) => ({ ...x, [k]: v }));
 
@@ -171,18 +189,27 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
 
   function show(msg: string) { setFlash(msg); setTimeout(() => setFlash(null), 2400); }
 
-  async function registrar() {
-    const rec = { asunto: subject, empresa: t.empresa.trim(), urgencia: t.urgencia, cc: ccFinal };
+  /** Respaldo: guarda el ticket completo como borrador (asunto, correo, copias, datos, quién y cuándo). */
+  async function registrar(accion = "Guardado como borrador", aviso = false) {
     const nextRecent = [...new Set([...cc, ...recent])].slice(0, 8);
     setRecent(nextRecent); save(RECENT_CC, nextRecent);
-    setHist((h) => [{ ...rec, at: new Date().toISOString() }, ...h].slice(0, 10));
-    fetch("/api/tickets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rec) }).catch(() => {});
+    setSaving(true);
+    try {
+      const r = await fetch("/api/tickets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+        id: ticketId ?? undefined, asunto: subject, cuerpo: body, cc: ccFinal, ticket: t, accion,
+        adjuntos: files.map((f) => ({ name: f.file.name, size: f.file.size })),
+      }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error ?? "No se pudo guardar el borrador.");
+      setTicketId(d.id); setSavedAt(new Date().toISOString()); setBase((b) => (b ? { ...b, propio: true } : b));
+      if (aviso) show("Borrador guardado. Lo encuentras en «Borradores».");
+    } catch (e) { if (aviso) show((e as Error).message); } finally { setSaving(false); }
   }
 
   function openOutlook(kind: "web" | "desktop") {
     const m = { subject, text: body, html: "" };
     const url = kind === "web" ? outlookWebUrl(m, toList, ccFinal) : mailtoUrl(m, toList, ccFinal);
-    registrar();
+    registrar(kind === "web" ? "Abierto en Outlook web" : "Abierto en Outlook de escritorio");
     if (kind === "web") window.open(url, "_blank", "noopener"); else window.location.href = url;
   }
 
@@ -196,7 +223,7 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
       el.href = url; el.download = `Ticket ${(t.empresa.trim() || "Soporte").replace(/[\\/:*?"<>|]/g, "")}.eml`;
       document.body.appendChild(el); el.click(); el.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
-      registrar();
+      registrar("Descargado para Outlook con adjuntos");
       show("Borrador descargado. Ábrelo: se abre en Outlook con los adjuntos, listo para enviar.");
     } catch { show("No pudimos preparar los adjuntos. Intenta de nuevo."); }
   }
@@ -246,7 +273,7 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
 
   function nuevo() {
     dict.stop();
-    setT(ticketVacio()); setCc([]); setCcInput(""); setCcErr(null);
+    setT(ticketVacio()); setCc([]); setCcInput(""); setCcErr(null); setTicketId(null); setBase(null); setSavedAt(null);
     files.forEach((f) => f.url && URL.revokeObjectURL(f.url)); setFiles([]); setFileErr(null);
     try { localStorage.removeItem(DRAFT); } catch { /* nada */ }
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -267,6 +294,12 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
         </div>
         <button className="btn btn-secondary btn-sm" onClick={nuevo}>Nuevo ticket</button>
       </div>
+      <TicketTabs active="nuevo" />
+      {base && (
+        <div className="notice" style={{ marginBottom: 14 }}>
+          {base.propio ? <>Estás editando tu borrador guardado. Los cambios se guardan en el mismo ticket.</> : <>Usas como base el ticket de <b>{base.por}</b>. Al guardar se crea un ticket nuevo a tu nombre.</>}
+        </div>
+      )}
 
       <div className="tk-grid">
         <div className="tk-form">
@@ -458,7 +491,7 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
                   <div className="tk-actions-2">
                     <button className="btn btn-secondary btn-sm" disabled={importantes.length > 0} onClick={() => openOutlook("web")}>Outlook web (adjuntar a mano)</button>
                     <button className="btn btn-secondary btn-sm" onClick={async () => show((await copy(subject)) ? "Asunto copiado." : "No se pudo copiar.")}>Copiar asunto</button>
-                    <button className="btn btn-secondary btn-sm" onClick={async () => { if (await copy(`Para: ${SOPORTE}${ccFinal.length ? `\nCC: ${ccFinal.join("; ")}` : ""}\nAsunto: ${subject}\n\n${body}`)) { registrar(); show("Correo copiado. Pégalo en Outlook y adjunta los archivos."); } else show("No se pudo copiar."); }}>Copiar todo</button>
+                    <button className="btn btn-secondary btn-sm" onClick={async () => { if (await copy(`Para: ${SOPORTE}${ccFinal.length ? `\nCC: ${ccFinal.join("; ")}` : ""}\nAsunto: ${subject}\n\n${body}`)) { registrar("Correo copiado"); show("Correo copiado. Pégalo en Outlook y adjunta los archivos."); } else show("No se pudo copiar."); }}>Copiar todo</button>
                   </div>
                 </>
               ) : (
@@ -467,24 +500,18 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
                   <div className="tk-actions-2">
                     <button className="btn btn-secondary btn-sm" disabled={importantes.length > 0} onClick={() => openOutlook("desktop")}>Outlook de escritorio</button>
                     <button className="btn btn-secondary btn-sm" onClick={async () => show((await copy(subject)) ? "Asunto copiado." : "No se pudo copiar.")}>Copiar asunto</button>
-                    <button className="btn btn-secondary btn-sm" onClick={async () => { if (await copy(`Para: ${SOPORTE}${ccFinal.length ? `\nCC: ${ccFinal.join("; ")}` : ""}\nAsunto: ${subject}\n\n${body}`)) { registrar(); show("Correo copiado. Pégalo en Outlook."); } else show("No se pudo copiar."); }}>Copiar todo</button>
+                    <button className="btn btn-secondary btn-sm" onClick={async () => { if (await copy(`Para: ${SOPORTE}${ccFinal.length ? `\nCC: ${ccFinal.join("; ")}` : ""}\nAsunto: ${subject}\n\n${body}`)) { registrar("Correo copiado"); show("Correo copiado. Pégalo en Outlook."); } else show("No se pudo copiar."); }}>Copiar todo</button>
                   </div>
                   {t.evidencia && <small className="tk-tip">📎 Recuerda adjuntar la evidencia en Outlook antes de enviar.</small>}
                 </>
               )}
               {importantes.length > 0 && <small className="muted">Completa los datos clave para abrirlo en Outlook. Igual puedes copiar el texto.</small>}
+              <button className="btn btn-ghost btn-sm" disabled={saving || !t.relato.trim()} onClick={() => registrar(ticketId ? "Borrador actualizado" : "Guardado como borrador", true)}>{saving ? "Guardando…" : ticketId ? "Guardar cambios del borrador" : "Guardar como borrador"}</button>
+              {savedAt && <small className="muted">Respaldo guardado · {new Date(savedAt).toLocaleString("es-CO", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · <a href="/tickets/borradores">Ver borradores</a></small>}
               {flash && <div className="notice ok" role="status">{flash}</div>}
             </div>
           </div>
 
-          {hist.length > 0 && (
-            <div className="card tk-hist">
-              <h4>Tus últimos tickets</h4>
-              <ul>{hist.slice(0, 5).map((h, i) => (
-                <li key={`${h.at}-${i}`}><b>{h.empresa || "Sin empresa"}</b> · {h.urgencia}<small>{new Date(h.at).toLocaleString("es-CO", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {h.asunto.replace(/^Ticket \| /, "").slice(0, 70)}</small></li>
-              ))}</ul>
-            </div>
-          )}
         </aside>
       </div>
     </>

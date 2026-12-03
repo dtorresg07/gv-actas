@@ -1,26 +1,14 @@
-import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { requireUser, errorResponse, HttpError } from "@/lib/auth";
-import { config } from "@/lib/config";
+import { AiError, aiDisponible, aiJSON } from "@/lib/ai";
 import { MODULOS, RIESGOS, TIPOS_TICKET, URGENCIAS } from "@/lib/tickets";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-/**
- * IA para redactar tickets: con clave de Anthropic, o por el AI Gateway de Vercel
- * (AI_GATEWAY_API_KEY, o TICKETS_AI_GATEWAY=on para usar el token OIDC del proyecto).
- */
-function aiClient(req: Request): { client: Anthropic; model: string } | null {
-  if (config.anthropic.apiKey) return { client: new Anthropic({ apiKey: config.anthropic.apiKey }), model: config.anthropic.model };
-  const gwKey = process.env.AI_GATEWAY_API_KEY || (process.env.TICKETS_AI_GATEWAY === "on" ? req.headers.get("x-vercel-oidc-token") ?? process.env.VERCEL_OIDC_TOKEN : undefined);
-  if (!gwKey) return null;
-  return { client: new Anthropic({ apiKey: gwKey, baseURL: "https://ai-gateway.vercel.sh" }), model: process.env.TICKETS_AI_MODEL || "anthropic/claude-haiku-4.5" };
-}
-
 /** ¿Está disponible redactar con IA? */
 export async function GET(req: Request) {
-  try { await requireUser(); return Response.json({ ia: !!aiClient(req) }); }
+  try { await requireUser(); return Response.json({ ia: aiDisponible(req) }); }
   catch (e) { return errorResponse(e); }
 }
 
@@ -29,10 +17,10 @@ const Body = z.object({ relato: z.string().trim().min(10).max(6000), empresa: z.
 const TOOL = {
   name: "ticket",
   description: "Campos del ticket de soporte, en español sencillo, sin inventar datos.",
-  input_schema: {
+  schema: {
     type: "object" as const,
     properties: {
-      resumen: { type: "string", description: "Una frase corta (máx. 70 caracteres) que diga qué pasa." },
+      resumen: { type: "string", description: "Una frase corta (máx. 70 caracteres) que diga qué pasa, sin punto final." },
       empresa: { type: "string", description: "Empresa cliente si se menciona; vacío si no." },
       tipo: { type: "string", enum: TIPOS_TICKET.map((t) => t.id) },
       modulo: { type: "string", enum: [...MODULOS, ""] },
@@ -55,21 +43,58 @@ const TOOL = {
 };
 
 /** Ordena lo que la persona contó (escrito o dictado) en los campos del ticket. Nunca inventa datos. */
+/**
+ * Instrucciones de redacción: la lógica de casos para Soporte del KAM de GeoVictoria y las reglas del
+ * "humanizer" (quitar los vicios de la escritura de IA) para que el texto suene a una persona del equipo.
+ */
+const SYSTEM = `Eres el asistente de un Key Account Manager (KAM) SMB de GeoVictoria Colombia, empresa de control de asistencia, turnos y jornadas laborales. Un colaborador te cuenta, escrito o dictado por voz (con errores de dictado, muletillas e ideas desordenadas), un caso de un cliente que debe escalar a Soporte.
+
+OBJETIVO
+No te limites a corregir el texto: entiende qué necesita el cliente y qué quiere lograr el KAM.
+- Si es un error de plataforma, estructúralo para facilitar el diagnóstico: comportamiento esperado, comportamiento actual, validaciones ya hechas, impacto y solicitud concreta.
+- Si hay una queja o molestia, identifica el riesgo con el cliente (inconforme o riesgo de cancelación) y deja la emoción fuera de la descripción técnica: va como impacto en la relación.
+- Si es una solicitud (crear usuarios, cambiar una configuración), deja claro qué se pide, para quién y con qué datos.
+- No asumas que el error es de Soporte o de la plataforma sin evidencia: pide investigar el origen. Diferencia hechos de hipótesis.
+- No inventes datos ni prometas nada en nombre de otras áreas. Si un dato no se dijo, deja el campo vacío.
+
+CÓMO ESCRIBIR (para Soporte: técnico, estructurado, preciso, pero cercano y fácil de entender)
+- Español de Colombia, con ortografía, tildes y puntuación correctas. Corrige las palabras mal transcritas por el dictado.
+- Frases cortas y claras, en orden lógico. Varía el largo: unas cortas y otras un poco más largas.
+- Conserva todos los datos que dio la persona: nombres, cifras, fechas, correos, sedes y mensajes de error (estos últimos entre comillas).
+- Usa verbos simples (es, tiene, no llega, no carga) y di quién hace qué. Evita la voz pasiva cuando esconde al actor.
+- Primera persona del plural cuando hable el equipo ("revisamos", "necesitamos").
+
+EVITA ESTOS VICIOS DE TEXTO ESCRITO POR IA
+- Contrastes de relleno: "no es X, sino Y", "no solo X, sino también Y". Di la idea directamente.
+- Frases de cierre que repiten la idea o la dramatizan ("Esto es clave.", "Así de simple.").
+- Introducciones que anuncian en vez de decir ("Cabe destacar que", "Es importante mencionar que", "A continuación").
+- Enumeraciones de tres elementos forzadas para sonar completo.
+- Rayas o guiones largos (— o –) como conectores: usa punto, coma o dos puntos.
+- Palabras infladas: crucial, fundamental, clave, vital, robusto, integral, potenciar, optimizar, garantizar, impactar de manera significativa, en el marco de, a nivel de.
+- Exageraciones, tono de venta, emojis, negritas o mayúsculas para enfatizar.
+- Muletillas del dictado: eh, bueno, pues, o sea, digamos, este, resulta que, lo que pasa es que.
+
+Antes de responder, relee cada campo y corrige cualquiera de estos vicios. El resultado debe sonar a una persona del equipo de GeoVictoria escribiendo a un compañero de Soporte.
+
+CRITERIOS DE URGENCIA
+Urgente solo si la operación está detenida (por ejemplo, nadie puede marcar). Alta si afecta a muchas personas, la nómina, una liquidación o un cierre próximo, o si hay riesgo de cancelación. Media si afecta a algunas personas. Baja si es una consulta o mejora.`;
+
 export async function POST(req: Request) {
   try {
     await requireUser();
-    const ai = aiClient(req);
-    if (!ai) throw new HttpError(501, "La redacción con IA no está activada.");
+    if (!aiDisponible(req)) throw new HttpError(501, "La redacción con IA no está activada.");
     const parsed = Body.safeParse(await req.json().catch(() => null));
     if (!parsed.success) throw new HttpError(400, "Cuéntanos un poco más para poder ordenarlo.");
-    const res = await ai.client.messages.create({
-      model: ai.model, max_tokens: 1500, temperature: 0.2,
-      system: "Eres el asistente de un Key Account Manager SMB de GeoVictoria Colombia (control de asistencia, turnos y jornadas). Te cuenta, escrito o dictado por voz, un caso de un cliente que debe escalar a Soporte. No te limites a corregir: entiende el objetivo detrás del caso. Si es un error de plataforma, estructúralo para facilitar el diagnóstico (contexto, comportamiento esperado, comportamiento actual, validaciones, impacto, solicitud). Si hay una queja, identifica el riesgo con el cliente. Redacta para Soporte: técnico, estructurado, preciso y con solicitudes concretas, en lenguaje claro y cercano, frases cortas, sin palabras rebuscadas ni repeticiones. Corrige errores de dictado y puntuación. No asumas que el error es de Soporte o de la plataforma sin evidencia: pide investigar el origen. Diferencia hechos de hipótesis. No inventes nada ni prometas en nombre de otras áreas: si un dato no se dijo, déjalo vacío. Urgencia: Urgente solo si la operación está detenida; Alta si afecta a muchas personas, nómina o un cierre; Media si afecta a algunas; Baja si es consulta o mejora.",
-      tools: [TOOL], tool_choice: { type: "tool", name: TOOL.name },
-      messages: [{ role: "user", content: `${parsed.data.empresa ? `Empresa indicada: ${parsed.data.empresa}\n` : ""}Relato del colaborador:\n${parsed.data.relato}` }],
-    });
-    const block = res.content.find((b) => b.type === "tool_use");
-    if (!block || block.type !== "tool_use") throw new HttpError(502, "No pudimos ordenar el relato. Intenta de nuevo.");
-    return Response.json({ campos: block.input });
-  } catch (e) { return errorResponse(e); }
+    const { data, model } = await aiJSON<Record<string, unknown>>({
+      system: SYSTEM, tool: { name: TOOL.name, description: TOOL.description, schema: TOOL.schema },
+      user: `${parsed.data.empresa ? `Empresa indicada: ${parsed.data.empresa}\n` : ""}Relato del colaborador (puede venir de un dictado):\n"""\n${parsed.data.relato}\n"""`,
+    }, req);
+    // Solo campos de texto conocidos; nada que no esté en el esquema.
+    const allowed = new Set(Object.keys(TOOL.schema.properties));
+    const campos = Object.fromEntries(Object.entries(data ?? {}).filter(([k, v]) => allowed.has(k) && typeof v === "string"));
+    return Response.json({ campos, model });
+  } catch (e) {
+    if (e instanceof AiError) return Response.json({ error: e.message, code: "ai_unavailable" }, { status: 503 });
+    return errorResponse(e);
+  }
 }

@@ -106,7 +106,7 @@ export const resumenDe = (t: Ticket) => clean(t.resumen) || firstSentence(t.rela
 
 export function ticketSubject(t: Ticket): string {
   const parts = [t.urgencia === "Urgente" ? "URGENTE" : "", t.tipo, clean(t.empresa) || "Empresa por indicar", t.modulo].filter(Boolean);
-  return `Ticket | ${parts.join(" | ")} – ${resumenDe(t)}`.slice(0, 200);
+  return `Ticket | ${parts.join(" | ")}: ${resumenDe(t)}`.slice(0, 200);
 }
 
 /**
@@ -147,7 +147,7 @@ export function ticketBody(t: Ticket, quien: { name: string; email: string }, ar
     clean(t.esperado),
     esError ? "Solicitamos una investigación técnica que permita identificar el origen de la novedad." : "",
     ...(pedir.length ? ["En su respuesta, por favor incluyan:", ...pedir] : []));
-  sec("PRIORIDAD", `${t.urgencia}${urg ? ` — ${urg.hint}` : ""}`, clean(t.tiempoRespuesta) ? `Tiempo de respuesta requerido: ${clean(t.tiempoRespuesta)}.` : "");
+  sec("PRIORIDAD", `${t.urgencia}${urg ? `. ${urg.hint}` : ""}`, clean(t.tiempoRespuesta) ? `Tiempo de respuesta requerido: ${clean(t.tiempoRespuesta)}.` : "");
 
   if (archivos.length) L.push("EVIDENCIA ADJUNTA", ...archivos.map((a) => `• ${a}`), "");
   else L.push("EVIDENCIA", t.evidencia ? "Adjunto capturas o videos en este correo." : "Sin evidencia adjunta por ahora. Si la necesitan, la conseguimos.", "");

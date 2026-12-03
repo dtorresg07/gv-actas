@@ -1,0 +1,65 @@
+/**
+ * IA para redactar: con clave propia de Anthropic o, en Vercel, por el AI Gateway con el token OIDC
+ * del proyecto (sin clave). Prueba varios modelos en orden y devuelve un objeto JSON validado por el llamador.
+ */
+import Anthropic from "@anthropic-ai/sdk";
+import { config } from "./config";
+
+type Schema = { type: "object"; properties: Record<string, unknown>; required?: string[] };
+export type AiRequest = { system: string; user: string; tool: { name: string; description: string; schema: Schema }; maxTokens?: number };
+
+const GATEWAY = "https://ai-gateway.vercel.sh/v1";
+// Del más capaz para redactar en español al más económico; si uno no está disponible, se prueba el siguiente.
+const MODELOS = (process.env.TICKETS_AI_MODELS || "anthropic/claude-haiku-4.5,google/gemini-2.5-flash,openai/gpt-4.1-mini,google/gemini-2.5-flash-lite").split(",").map((m) => m.trim()).filter(Boolean);
+
+function gatewayToken(req?: Request): string | undefined {
+  if (process.env.TICKETS_AI === "off") return undefined;
+  return process.env.AI_GATEWAY_API_KEY || req?.headers.get("x-vercel-oidc-token") || process.env.VERCEL_OIDC_TOKEN || undefined;
+}
+
+export function aiDisponible(req?: Request): boolean {
+  if (process.env.TICKETS_AI === "off") return false;
+  return !!config.anthropic.apiKey || !!gatewayToken(req);
+}
+
+export class AiError extends Error { constructor(msg: string, public detalle = "") { super(msg); } }
+
+/** Devuelve los argumentos que el modelo entregó a la herramienta (el JSON estructurado) y el modelo usado. */
+export async function aiJSON<T>(r: AiRequest, req?: Request): Promise<{ data: T; model: string }> {
+  if (config.anthropic.apiKey) {
+    const res = await new Anthropic({ apiKey: config.anthropic.apiKey }).messages.create({
+      model: config.anthropic.model, max_tokens: r.maxTokens ?? 2000, temperature: 0.3, system: r.system,
+      tools: [{ name: r.tool.name, description: r.tool.description, input_schema: r.tool.schema }], tool_choice: { type: "tool", name: r.tool.name },
+      messages: [{ role: "user", content: r.user }],
+    });
+    const b = res.content.find((x) => x.type === "tool_use");
+    if (!b || b.type !== "tool_use") throw new AiError("La IA no devolvió el resultado esperado.");
+    return { data: b.input as T, model: config.anthropic.model };
+  }
+  const token = gatewayToken(req);
+  if (!token) throw new AiError("La IA no está disponible.");
+  let last = "";
+  for (const model of MODELOS) {
+    try {
+      const res = await fetch(`${GATEWAY}/chat/completions`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model, temperature: 0.3, max_tokens: r.maxTokens ?? 2000,
+          messages: [{ role: "system", content: r.system }, { role: "user", content: r.user }],
+          tools: [{ type: "function", function: { name: r.tool.name, description: r.tool.description, parameters: r.tool.schema } }],
+          tool_choice: { type: "function", function: { name: r.tool.name } },
+        }),
+        signal: AbortSignal.timeout(40000),
+      });
+      const d = (await res.json().catch(() => ({}))) as { error?: { message?: string; type?: string }; choices?: { message?: { content?: string; tool_calls?: { function?: { arguments?: string } }[] } }[] };
+      if (!res.ok) { last = `${model}: ${res.status} ${d.error?.message ?? ""}`.trim(); if (res.status === 401) break; continue; }
+      const msg = d.choices?.[0]?.message;
+      const raw = msg?.tool_calls?.[0]?.function?.arguments ?? msg?.content ?? "";
+      const json = raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
+      return { data: JSON.parse(json) as T, model };
+    } catch (e) { last = `${model}: ${(e as Error).message}`; }
+  }
+  console.error("IA: sin modelo disponible.", last);
+  throw new AiError("La IA no respondió en este momento.", last.slice(0, 300));
+}

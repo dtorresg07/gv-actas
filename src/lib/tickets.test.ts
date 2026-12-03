@@ -5,13 +5,13 @@ import { faltantes, numerar, parseEmails, ticketBody, ticketSubject, ticketVacio
 const t = { ...ticketVacio(), empresa: "Bacu Foods", modulo: "Asistencia y marcaciones", urgencia: "Urgente", relato: "Desde ayer nadie en la sede Norte puede marcar. Sale un error al entrar.", pasos: "Abrir la app\n- tocar Marcar\n3) sale error", afectados: "Sede Norte, 40 personas" };
 
 test("asunto claro con urgencia, empresa y resumen", () => {
-  assert.equal(ticketSubject(t), "Ticket | URGENTE | Error o falla | Bacu Foods | Asistencia y marcaciones – Desde ayer nadie en la sede Norte puede marcar");
+  assert.equal(ticketSubject(t), "Ticket | URGENTE | Error o falla | Bacu Foods | Asistencia y marcaciones: Desde ayer nadie en la sede Norte puede marcar");
 });
 
 test("cuerpo en lenguaje sencillo con pasos numerados", () => {
   const b = ticketBody(t, { name: "Daniela", email: "d@geovictoria.com" });
   assert.match(b, /1\) Abrir la app\n2\) tocar Marcar\n3\) sale error/);
-  assert.match(b, /PRIORIDAD\nUrgente — La operación está detenida/);
+  assert.match(b, /PRIORIDAD\nUrgente\. La operación está detenida/);
   assert.match(b, /\d\. COMPORTAMIENTO ACTUAL/);
   assert.match(b, /Solicitamos una investigación técnica que permita identificar el origen/);
   assert.match(b, /Quien reporta: Daniela \(d@geovictoria.com\)/);

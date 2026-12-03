@@ -1,13 +1,32 @@
 import { store, storeReady } from "@/lib/store";
+import { AiError, aiDisponible, aiJSON } from "@/lib/ai";
 
 export const dynamic = "force-dynamic";
 
-/** Estado público mínimo (sin datos): versión desplegada y si la base de datos responde. */
-export async function GET() {
+/**
+ * Estado público mínimo (sin datos): versión desplegada, base de datos y, con ?ia=1, si la IA de
+ * redacción responde (una prueba mínima, como máximo una vez por minuto).
+ */
+export async function GET(req: Request) {
   let db: "ok" | "sin configurar" | "error" = storeReady() ? "ok" : "sin configurar";
   if (db === "ok") {
     try { await store.setJSON("health", { at: new Date().toISOString() }); if (!(await store.getJSON("health"))) db = "error"; }
     catch (e) { console.error("Health: base de datos", (e as Error).message); db = "error"; }
   }
-  return Response.json({ db, version: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "local" });
+  const out: Record<string, unknown> = { db, version: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "local", ia: aiDisponible(req) ? "configurada" : "no" };
+  if (new URL(req.url).searchParams.get("ia") === "1" && out.ia === "configurada" && db === "ok") {
+    const last = await store.getJSON<{ at: number; r: unknown }>("health:ia").catch(() => null);
+    if (last && Date.now() - last.at < 60000) out.prueba = last.r;
+    else {
+      let r: unknown;
+      try {
+        const { data, model } = await aiJSON<{ ok?: string }>({ system: "Responde solo con la herramienta.", user: "Di 'listo'.", maxTokens: 50,
+          tool: { name: "respuesta", description: "Respuesta corta", schema: { type: "object", properties: { ok: { type: "string" } }, required: ["ok"] } } }, req);
+        r = { estado: "ok", model, respuesta: data.ok };
+      } catch (e) { r = { estado: "error", detalle: e instanceof AiError && e.detalle ? e.detalle : (e as Error).message }; }
+      await store.setJSON("health:ia", { at: Date.now(), r }).catch(() => {});
+      out.prueba = r;
+    }
+  }
+  return Response.json(out);
 }

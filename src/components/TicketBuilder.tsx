@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { outlookWebUrl, mailtoUrl } from "@/lib/acta/messages";
 import {
-  MODULOS, SOPORTE, TIPOS_TICKET, URGENCIAS, buildEml, mejorarRelato, faltantes, isEmail, parseEmails, ticketBody, ticketSubject, ticketVacio, type Ticket,
+  MODULOS, PEDIR, RIESGOS, SOPORTE, TIPOS_TICKET, URGENCIAS, buildEml, mejorarRelato, pedirSugerido, siguientePaso, faltantes, isEmail, parseEmails, ticketBody, ticketSubject, ticketVacio, type Ticket,
 } from "@/lib/tickets";
 import { Send, X } from "./Icons";
 import { AccountPicker, type Account } from "./AccountPicker";
@@ -94,6 +94,7 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const conn = useConnections();
+  const pedirTocado = useRef(false);
   const [manual, setManual] = useState(false);
   const [files, setFiles] = useState<Archivo[]>([]);
   const [drag, setDrag] = useState(false);
@@ -127,6 +128,13 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => { if (ready.current) save(DRAFT, { t, cc, copiarme, id: ticketId }); }, [t, cc, copiarme, ticketId]);
+  // Qué pedirle a Soporte: se sugiere según el tipo de caso hasta que la persona lo ajuste.
+  useEffect(() => {
+    if (pedirTocado.current) return;
+    const sug = pedirSugerido(t);
+    if (sug.join() !== (t.pedir ?? []).join()) setT((x) => ({ ...x, pedir: sug }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t.tipo, t.relato]);
 
   const set = <K extends keyof Ticket>(k: K, v: Ticket[K]) => setT((x) => ({ ...x, [k]: v }));
 
@@ -174,6 +182,7 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
   const subject = ticketSubject(t);
   const body = ticketBody(t, user, files.map((f) => f.file.name));
   const totalSize = files.reduce((n, a) => n + a.file.size, 0);
+  const sp = siguientePaso(t);
   const falta = faltantes(t);
   const importantes = falta.filter((f) => f.importante);
   const total = 7;
@@ -273,7 +282,7 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
 
   function nuevo() {
     dict.stop();
-    setT(ticketVacio()); setCc([]); setCcInput(""); setCcErr(null); setTicketId(null); setBase(null); setSavedAt(null);
+    setT(ticketVacio()); setCc([]); setCcInput(""); setCcErr(null); setTicketId(null); setBase(null); setSavedAt(null); pedirTocado.current = false;
     files.forEach((f) => f.url && URL.revokeObjectURL(f.url)); setFiles([]); setFileErr(null);
     try { localStorage.removeItem(DRAFT); } catch { /* nada */ }
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -320,13 +329,19 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
               <div className="tk-proposal" role="region" aria-label="Propuesta de redacción">
                 <div className="tk-proposal-head"><b>Así queda más claro</b><small className="muted">{propuesta.fuente === "ia" ? "Redactado con IA" : "Ordenado automáticamente"}</small></div>
                 <p className="tk-proposal-text">{propuesta.campos.relato ?? t.relato}</p>
-                {(propuesta.campos.esperado || propuesta.campos.desde || propuesta.campos.afectados || propuesta.campos.urgencia || propuesta.campos.pasos) && (
+                {Object.keys(propuesta.campos).some((k) => k !== "relato") && (
                   <dl className="tk-proposal-data">
                     {propuesta.campos.esperado && <><dt>Lo que necesitas de Soporte</dt><dd>{propuesta.campos.esperado}</dd></>}
                     {propuesta.campos.desde && <><dt>Desde cuándo</dt><dd>{propuesta.campos.desde}</dd></>}
                     {propuesta.campos.afectados && <><dt>A quién afecta</dt><dd>{propuesta.campos.afectados}</dd></>}
                     {propuesta.campos.urgencia && <><dt>Urgencia sugerida</dt><dd>{propuesta.campos.urgencia}</dd></>}
                     {propuesta.campos.pasos && <><dt>Pasos</dt><dd style={{ whiteSpace: "pre-line" }}>{propuesta.campos.pasos}</dd></>}
+                    {propuesta.campos.comportamientoEsperado && <><dt>Cómo debería funcionar</dt><dd>{propuesta.campos.comportamientoEsperado}</dd></>}
+                    {propuesta.campos.validaciones && <><dt>Lo que ya revisaste</dt><dd>{propuesta.campos.validaciones}</dd></>}
+                    {propuesta.campos.antecedentes && <><dt>Antecedentes</dt><dd>{propuesta.campos.antecedentes}</dd></>}
+                    {propuesta.campos.impacto && <><dt>Impacto</dt><dd>{propuesta.campos.impacto}</dd></>}
+                    {propuesta.campos.riesgo && <><dt>Relación con el cliente</dt><dd>{propuesta.campos.riesgo}</dd></>}
+                    {propuesta.campos.tipo && <><dt>Tipo de solicitud</dt><dd>{propuesta.campos.tipo}</dd></>}
                   </dl>
                 )}
                 <ul className="tk-proposal-list">{propuesta.cambios.map((c) => <li key={c}>{c}</li>)}</ul>
@@ -385,6 +400,14 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
               </div>
               <small className="muted">{URGENCIAS.find((u) => u.id === t.urgencia)?.hint}</small>
             </div>
+            <div className="tk-field"><span>¿Cómo está la relación con el cliente?</span>
+              <div className="tk-chips" role="radiogroup" aria-label="Riesgo de la cuenta">
+                {RIESGOS.map((r) => (
+                  <button key={r.id} type="button" role="radio" aria-checked={t.riesgo === r.id} className={`tk-chip ${r.id === "Riesgo de cancelación" ? "u-urgente" : r.id === "Cliente inconforme" ? "u-alta" : ""} ${t.riesgo === r.id ? "on" : ""}`} onClick={() => set("riesgo", r.id)}>{r.id}</button>
+                ))}
+              </div>
+              <small className="muted">{RIESGOS.find((r) => r.id === t.riesgo)?.hint}</small>
+            </div>
             <div className="tk-two">
               <label className="tk-field"><span>¿A quién afecta?</span>
                 <input ref={reg("afectados")} className="f" value={t.afectados} onChange={(e) => set("afectados", e.target.value)} placeholder="Una persona, una sede, toda la empresa…" /></label>
@@ -393,17 +416,39 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
             </div>
           </section>
 
-          {/* 3. Detalle */}
+          {/* 3. Detalle para el diagnóstico */}
           <section className="card tk-step">
-            <h3><span className="tk-n">3</span> Más detalle <em className="muted">(ayuda a resolver más rápido)</em></h3>
-            <label className="tk-field"><span>Pasos para ver el problema <em>(uno por línea)</em></span>
-              <textarea ref={reg("pasos")} className="f" rows={4} value={t.pasos} onChange={(e) => set("pasos", e.target.value)} placeholder={"Entrar a la app\nTocar Marcar\nAparece el error \"Sin conexión\""} /></label>
+            <h3><span className="tk-n">3</span> Detalle para el diagnóstico <em className="muted">(ayuda a resolver más rápido)</em></h3>
+            {t.tipo === "Error o falla" && (
+              <label className="tk-field"><span>¿Cómo debería funcionar? <em>(comportamiento esperado)</em></span>
+                <textarea ref={reg("comportamientoEsperado")} className="f" rows={2} value={t.comportamientoEsperado} onChange={(e) => set("comportamientoEsperado", e.target.value)} placeholder="Ej.: al tocar Marcar, la marca debería quedar registrada y verse en el reporte de asistencia." /></label>
+            )}
+            <label className="tk-field"><span>Pasos para verlo <em>(uno por línea)</em></span>
+              <textarea ref={reg("pasos")} className="f" rows={3} value={t.pasos} onChange={(e) => set("pasos", e.target.value)} placeholder={"Entrar a la app\nTocar Marcar\nAparece el error \"Sin conexión\""} /></label>
             {interimFor("pasos")}
             <div className="tk-row">{micFor("pasos", "Dictar pasos")}</div>
-            <label className="tk-field"><span>¿Qué necesitas que haga Soporte?</span>
-              <textarea ref={reg("esperado")} className="f" rows={3} value={t.esperado} onChange={(e) => set("esperado", e.target.value)} placeholder="Ej.: que los colaboradores puedan volver a marcar y recuperar las marcas de hoy." /></label>
+            <label className="tk-field"><span>¿Qué ya revisaste? <em>(validaciones y hallazgos)</em></span>
+              <textarea ref={reg("validaciones")} className="f" rows={2} value={t.validaciones} onChange={(e) => set("validaciones", e.target.value)} placeholder="Ej.: confirmamos que el internet funciona y que el colaborador está activo y con turno asignado." /></label>
+            {interimFor("validaciones")}
+            <div className="tk-row">{micFor("validaciones", "Dictar")}</div>
+            <label className="tk-field"><span>Antecedentes <em>(tickets anteriores, configuraciones o acuerdos; opcional)</em></span>
+              <textarea ref={reg("antecedentes")} className="f" rows={2} value={t.antecedentes} onChange={(e) => set("antecedentes", e.target.value)} placeholder="Ej.: en octubre se reportó algo parecido (ticket #1234) y se solucionó actualizando la app." /></label>
+            <label className="tk-field"><span>¿Cómo afecta al cliente? <em>(impacto)</em></span>
+              <textarea ref={reg("impacto")} className="f" rows={2} value={t.impacto} onChange={(e) => set("impacto", e.target.value)} placeholder="Ej.: sin las marcas no pueden liquidar la nómina del viernes." /></label>
+            <label className="tk-field"><span>¿Qué necesitas que haga Soporte? <em>(solicitud)</em></span>
+              <textarea ref={reg("esperado")} className="f" rows={2} value={t.esperado} onChange={(e) => set("esperado", e.target.value)} placeholder="Ej.: revisar por qué no se registran las marcas y recuperar las de hoy." /></label>
             {interimFor("esperado")}
             <div className="tk-row">{micFor("esperado", "Dictar")}</div>
+            <div className="tk-field"><span>Pide a Soporte que incluya en su respuesta</span>
+              <div className="tk-checks">
+                {PEDIR.map((p) => (
+                  <label key={p.id} className="check"><input type="checkbox" checked={t.pedir.includes(p.id)} onChange={(e) => { pedirTocado.current = true; set("pedir", e.target.checked ? [...t.pedir, p.id] : t.pedir.filter((x) => x !== p.id)); }} /> {p.label}</label>
+                ))}
+              </div>
+              <small className="muted">Las marcamos según el caso; ajústalas si hace falta.</small>
+            </div>
+            <label className="tk-field"><span>Tiempo de respuesta requerido <em>(opcional)</em></span>
+              <input className="f" value={t.tiempoRespuesta} onChange={(e) => set("tiempoRespuesta", e.target.value)} placeholder="Ej.: antes del jueves a las 12 m. por el cierre de nómina" /></label>
             <div className="tk-two">
               <label className="tk-field"><span>Contacto del cliente <em>(opcional)</em></span>
                 <input className="f" value={t.contactoNombre} onChange={(e) => set("contactoNombre", e.target.value)} placeholder="Nombre y cargo" /></label>
@@ -464,6 +509,17 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
 
         {/* Vista previa y envío */}
         <aside className="tk-side">
+          {sp && (
+            <div className={`card tk-next ${t.riesgo === "Riesgo de cancelación" ? "risk" : t.riesgo === "Cliente inconforme" ? "warn" : ""}`}>
+              <h4>{sp.titulo}</h4>
+              <ul>{sp.acciones.map((a) => <li key={a}>{a}</li>)}</ul>
+              <details>
+                <summary>Mensaje para el cliente <small className="muted">(WhatsApp o correo)</small></summary>
+                <pre className="tk-body tk-msg">{sp.mensaje}</pre>
+                <button className="btn btn-secondary btn-sm" onClick={async () => show((await copy(sp.mensaje)) ? "Mensaje para el cliente copiado." : "No se pudo copiar.")}>Copiar mensaje</button>
+              </details>
+            </div>
+          )}
           <div className="card tk-preview">
             <div className="tk-meter">
               <div className="tk-meter-top">

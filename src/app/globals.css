@@ -598,3 +598,13 @@ body:has(.sidenav) .topbar { margin-left: -232px; }
 .td-hist ul { margin: 8px 0 0; padding-left: 18px; font-size: 13px; }
 @media (max-width: 1000px) { .td-grid { grid-template-columns: 1fr; } .td-detail { position: static; } }
 @media (max-width: 640px) { .td-table thead { display: none; } .td-table tr { display: grid; grid-template-columns: 1fr auto; } .td-table td { border-bottom: 0; padding: 6px 14px; } .td-table tr { border-bottom: 1px solid var(--border); padding: 6px 0; } .td-table td:first-child { grid-column: 1 / -1; } }
+.tk-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+.tk-checks .check { font-size: 13px; }
+.tk-next { gap: 10px; border-left: 4px solid var(--gv-blue); animation: rise var(--t) var(--ease); }
+.tk-next.warn { border-left-color: var(--gv-yellow); background: #fffdf5; }
+.tk-next.risk { border-left-color: var(--err-fg); background: #fff8f7; }
+.tk-next h4 { margin: 0; font-size: 15px; }
+.tk-next ul { margin: 0; padding-left: 18px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
+.tk-next details summary { cursor: pointer; font-weight: 700; font-size: 14px; }
+.tk-msg { border: 1px solid var(--border); border-radius: var(--r-md); margin: 8px 0; max-height: 220px; }
+@media (max-width: 560px) { .tk-checks { grid-template-columns: 1fr; } }

@@ -10,8 +10,10 @@ test("asunto claro con urgencia, empresa y resumen", () => {
 
 test("cuerpo en lenguaje sencillo con pasos numerados", () => {
   const b = ticketBody(t, { name: "Daniela", email: "d@geovictoria.com" });
-  assert.match(b, /1\. Abrir la app\n2\. tocar Marcar\n3\. sale error/);
-  assert.match(b, /Urgencia: Urgente — La operación está detenida/);
+  assert.match(b, /1\) Abrir la app\n2\) tocar Marcar\n3\) sale error/);
+  assert.match(b, /PRIORIDAD\nUrgente — La operación está detenida/);
+  assert.match(b, /\d\. COMPORTAMIENTO ACTUAL/);
+  assert.match(b, /Solicitamos una investigación técnica que permita identificar el origen/);
   assert.match(b, /Quien reporta: Daniela \(d@geovictoria.com\)/);
 });
 
@@ -23,7 +25,7 @@ test("numerar y correos", () => {
 test("faltantes señala lo importante", () => {
   const f = faltantes(ticketVacio());
   assert.ok(f.some((x) => x.campo === "empresa" && x.importante));
-  assert.equal(faltantes({ ...t, desde: "ayer", esperado: "que puedan marcar" }).length, 0);
+  assert.equal(faltantes({ ...t, desde: "ayer", esperado: "que puedan marcar", comportamientoEsperado: "marcar", validaciones: "internet ok", impacto: "nómina" }).length, 0);
 });
 
 import { buildEml } from "./tickets.ts";
@@ -47,4 +49,20 @@ test("ordena un dictado largo y detecta datos", () => {
   assert.equal(m.esperado, "Necesitamos que lo revisen porque mañana es el cierre de nómina.");
   assert.equal(m.afectados, "Sede norte, unas 40 personas");
   assert.equal(m.urgencia, "Urgente");
+});
+
+import { siguientePaso, pedirSugerido } from "./tickets.ts";
+test("detecta queja con riesgo y separa validaciones e impacto", () => {
+  const m = mejorarRelato("el cliente está muy molesto porque otra vez no le llega el reporte de horas extras y dice que si sigue así va a cancelar. Ya revisamos la configuración del envío y está activa. Lo usan para pagar la nómina", ticketVacio());
+  assert.equal(m.riesgo, "Riesgo de cancelación");
+  assert.match(m.validaciones ?? "", /Ya revisamos la configuración/);
+  assert.match(m.impacto ?? "", /nómina/);
+  assert.equal(m.urgencia, "Alta");
+  const sp = siguientePaso({ ...ticketVacio(), riesgo: "Riesgo de cancelación", modulo: "Reportes" });
+  assert.ok(sp && sp.acciones.some((a) => /líder/.test(a)));
+  assert.match(sp!.mensaje, /escalamos el caso/);
+});
+test("qué pedir a soporte según el caso", () => {
+  assert.deepEqual(pedirSugerido({ tipo: "Error o falla", relato: "se cambiaron los turnos solos" }), ["origen", "plan", "tiempo", "trazabilidad", "usuario", "fecha", "historico"]);
+  assert.deepEqual(pedirSugerido({ tipo: "Consulta", relato: "x" }), []);
 });

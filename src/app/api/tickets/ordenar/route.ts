@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { requireUser, errorResponse, HttpError } from "@/lib/auth";
 import { config } from "@/lib/config";
-import { MODULOS, TIPOS_TICKET, URGENCIAS } from "@/lib/tickets";
+import { MODULOS, RIESGOS, TIPOS_TICKET, URGENCIAS } from "@/lib/tickets";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -41,7 +41,12 @@ const TOOL = {
       afectados: { type: "string", description: "A quién afecta, si se dijo; vacío si no." },
       desde: { type: "string", description: "Desde cuándo pasa, si se dijo; vacío si no." },
       pasos: { type: "string", description: "Pasos para ver el problema, uno por línea, si se dijeron; vacío si no." },
-      esperado: { type: "string", description: "Qué necesita la persona o qué debería pasar; vacío si no se dijo." },
+      esperado: { type: "string", description: "Solicitud concreta a Soporte: qué debe revisar, corregir o confirmar. Vacío si no se dijo." },
+      comportamientoEsperado: { type: "string", description: "Cómo debería funcionar la plataforma, si se dijo; vacío si no." },
+      validaciones: { type: "string", description: "Qué ya revisó el colaborador y qué encontró, si se dijo; vacío si no." },
+      antecedentes: { type: "string", description: "Tickets, configuraciones o acuerdos previos mencionados; vacío si no." },
+      impacto: { type: "string", description: "Cómo afecta al cliente: procesos, usuarios, reportes, nómina o liquidaciones. Vacío si no se dijo." },
+      riesgo: { type: "string", enum: RIESGOS.map((r) => r.id), description: "Relación con el cliente: inconforme si hay queja o molestia; riesgo de cancelación si mencionó irse, cancelar o no renovar." },
       contactoNombre: { type: "string", description: "Nombre del contacto del cliente si se dijo; vacío si no." },
       contactoDato: { type: "string", description: "Correo o teléfono del contacto si se dijo; vacío si no." },
     },
@@ -59,7 +64,7 @@ export async function POST(req: Request) {
     if (!parsed.success) throw new HttpError(400, "Cuéntanos un poco más para poder ordenarlo.");
     const res = await ai.client.messages.create({
       model: ai.model, max_tokens: 1500, temperature: 0.2,
-      system: "Eres parte del equipo de GeoVictoria (control de asistencia y turnos). Un colaborador te cuenta, escrito o dictado por voz, un problema o solicitud de un cliente. Organiza sus ideas y mejora la redacción para que Soporte lo entienda a la primera: lenguaje cercano, amable y fácil de entender, frases cortas, sin tecnicismos innecesarios. Corrige errores de dictado y puntuación. No inventes nada: si un dato no se dijo, déjalo vacío. Urgencia: Urgente solo si la operación está detenida; Alta si afecta a muchas personas, nómina o un cierre; Media si afecta a algunas; Baja si es consulta o mejora.",
+      system: "Eres el asistente de un Key Account Manager SMB de GeoVictoria Colombia (control de asistencia, turnos y jornadas). Te cuenta, escrito o dictado por voz, un caso de un cliente que debe escalar a Soporte. No te limites a corregir: entiende el objetivo detrás del caso. Si es un error de plataforma, estructúralo para facilitar el diagnóstico (contexto, comportamiento esperado, comportamiento actual, validaciones, impacto, solicitud). Si hay una queja, identifica el riesgo con el cliente. Redacta para Soporte: técnico, estructurado, preciso y con solicitudes concretas, en lenguaje claro y cercano, frases cortas, sin palabras rebuscadas ni repeticiones. Corrige errores de dictado y puntuación. No asumas que el error es de Soporte o de la plataforma sin evidencia: pide investigar el origen. Diferencia hechos de hipótesis. No inventes nada ni prometas en nombre de otras áreas: si un dato no se dijo, déjalo vacío. Urgencia: Urgente solo si la operación está detenida; Alta si afecta a muchas personas, nómina o un cierre; Media si afecta a algunas; Baja si es consulta o mejora.",
       tools: [TOOL], tool_choice: { type: "tool", name: TOOL.name },
       messages: [{ role: "user", content: `${parsed.data.empresa ? `Empresa indicada: ${parsed.data.empresa}\n` : ""}Relato del colaborador:\n${parsed.data.relato}` }],
     });

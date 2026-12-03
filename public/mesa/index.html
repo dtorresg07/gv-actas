@@ -558,7 +558,8 @@ body.gated #clock,body.gated #whoBox{display:none}
               <div class="bkhead"><span class="bkhead-ic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg></span><span><b>Agenda del equipo CSS</b><small>Horario de Colombia · confirmación inmediata</small></span><span class="bkdur" id="bkDurTag"></span></div>
               <ul class="bkchips" id="bkChips"></ul>
               <div class="bkframe" id="bkFrameBox"><iframe id="bkFrame" title="Agendar sesión con CSS" loading="lazy" allow="clipboard-write"></iframe></div>
-              <div class="line"><a class="btn outline sm" id="bkOpen" href="#" target="_blank" rel="noopener">Abrir calendario en otra pestaña</a><button type="button" class="linkbtn" id="bkManual" style="font-size:14px">Ya la agendé</button></div>
+              <div class="line"><a class="btn outline sm" id="bkOpen" href="#" target="_blank" rel="noopener">Abrir calendario en otra pestaña</a></div>
+              <div class="line" style="margin-top:8px;gap:8px;flex-wrap:wrap"><label class="hint" for="bkWhenIn" style="margin:0">¿Ya la agendaste por otro lado? Indica la fecha y hora:</label><input type="datetime-local" id="bkWhenIn" style="max-width:220px"><button type="button" class="btn outline sm" id="bkManual">Ya la agendé</button></div>
             </div>
           </div>
         </section>
@@ -763,7 +764,7 @@ window.GV_CONFIG = {
     if (!q.get("booking_id")) return;
     const params = {}; q.forEach((v, k) => { if (k && k.length < 60) params[k] = String(v).slice(0, 300); });
     if (window.parent && window.parent !== window) {
-      try { window.parent.postMessage({ type: "gv-booking", params }, location.origin); } catch (e) {}
+      ["https://gv-actas.vercel.app", "https://dtorresg07.github.io", location.origin].forEach(o => { try { window.parent.postMessage({ type: "gv-booking", params }, o); } catch (e) {} });
       document.documentElement.innerHTML = "<body style='margin:0;font-family:system-ui;color:#1f7a3f;background:#e9f7ef;display:grid;place-items:center;height:100vh;font-size:18px;font-weight:700'>✓ Sesión agendada. Ya puedes crear la solicitud.</body>";
       throw new Error("booking-return");
     }
@@ -1601,6 +1602,7 @@ function reunionRecord(d){
     `Solicitado por: ${per.nombre||""}${per.correo?" <"+per.correo+">":""}`,
     d.contacto?`Contacto: ${d.contacto.name||""}${d.contacto.email?" · "+d.contacto.email:""}${d.contacto.phone?" · "+d.contacto.phone:""}`:"",
     a.duracion?`Duración: ${a.duracion}`:"",
+    (()=>{const l=Object.values(a).map(String).find(v=>/^https:\/\/[^ ]*(teams\.microsoft|teams\.live|meeting\.zoho|zoom\.us)/i.test(v));return l?`Enlace de la reunión: ${l}`:""})(),
     d.cssTarea&&d.cssTarea.url?`Tarea en CSS Tareas: ${d.cssTarea.url}`:""].filter(Boolean).join("\n");
   const r={Event_Title:`Sesión CSS · ${d.empresa.name}${d.asunto&&d.asunto!=="Sesión con el equipo CSS"?" · "+d.asunto:""}`.slice(0,250),
     Start_DateTime:isoBog(ms),End_DateTime:isoBog(fin),Meeting_Venue__s:"Online",Rol_que_gestiona_en_reuni_n:"CSS",Description:desc.slice(0,30000)};
@@ -2092,7 +2094,7 @@ const BK=(window.GV_CONFIG&&window.GV_CONFIG.bookings)||{};
 let booking=null,bkSrc="",bkT=null,bkTouched=false;
 const canFrame=!window.claude;
 function bkWhen(a){
-  if(!a)return"";if(a.manual)return"Agendada (confirmada por quien solicitó)";
+  if(!a)return"";if(a.manual&&!a.start_time)return"Agendada (confirmada por quien solicitó)";if(a.manual){const ms=Date.parse(a.start_time);return (isNaN(ms)?a.start_time:new Date(ms).toLocaleString("es-CO",{timeZone:"America/Bogota",dateStyle:"medium",timeStyle:"short"}))+" (confirmada por quien solicitó)"}
   const when=a.start_time||a.appointment_start_time||a.booking_start_time||a.start_date_time||a.booking_date||a.date||"";
   const who=a.staff_name||a.assigned_to||a.staff||"";
   return [when,who&&"con "+who,a.booking_id&&"Reserva "+a.booking_id].filter(Boolean).join(" · ")||"Agendada";
@@ -2137,13 +2139,14 @@ function bkRender(){
 }
 function bkReset(){booking=null;bkSrc="";bkTouched=false;const f=$("#bkFrame");if(f)f.removeAttribute("src");bkAuto();bkRender()}
 function bkAuto(){$("#bkOn").checked=fMode==="sesion";}
-window.addEventListener("message",e=>{if(e.origin!==location.origin||!e.data||e.data.type!=="gv-booking")return;booking=Object.assign({},e.data.params,{at:Date.now()});setMsg($("#nMsg"),"");bkRender();if(fMode==="sesion")setTimeout(()=>$("#fNew").requestSubmit(),400)});
+const BK_ORIG=[location.origin,"https://gv-actas.vercel.app","https://dtorresg07.github.io"];
+window.addEventListener("message",e=>{if(!BK_ORIG.includes(e.origin)||!e.data||e.data.type!=="gv-booking")return;booking=Object.assign({},e.data.params,{at:Date.now()});setMsg($("#nMsg"),"");bkRender();if(fMode==="sesion")setTimeout(()=>$("#fNew").requestSubmit(),400)});
 $("#bkOn").addEventListener("change",()=>{bkTouched=true;bkRender()});
 $("#nTipo").addEventListener("change",()=>{bkAuto();bkRender()});
 
 $("#nCon").addEventListener("change",()=>{const ci=$("#nCon").value,c=ci!==""&&contacts[+ci]?contacts[+ci]:null;$("#nTel").value=c&&c.phone?c.phone:"";bkRender()});
 $("#nTel").addEventListener("input",bkRender);
-$("#bkManual").addEventListener("click",()=>{booking={manual:true,at:Date.now()};setMsg($("#nMsg"),"");bkRender();if(fMode==="sesion")setTimeout(()=>$("#fNew").requestSubmit(),300)});
+$("#bkManual").addEventListener("click",()=>{const w=$("#bkWhenIn").value;if(!w){setMsg($("#nMsg"),"Indica la fecha y hora de la sesión que agendaste, así queda la reunión en Zoho CRM.","err");$("#bkWhenIn").focus();return}booking={manual:true,start_time:w+":00-05:00",duracion:bkDur||"",at:Date.now()};setMsg($("#nMsg"),"");bkRender();if(fMode==="sesion")setTimeout(()=>$("#fNew").requestSubmit(),300)});
 $("#bkBox").addEventListener("click",e=>{if(e.target.closest("#bkRedo")){booking=null;bkSrc="";bkRender()}});
 try{const last=JSON.parse(sessionStorage.getItem("gv_booking_last")||"null");if(last){booking=Object.assign({},last,{at:Date.now()});sessionStorage.removeItem("gv_booking_last")}}catch(e){}
 

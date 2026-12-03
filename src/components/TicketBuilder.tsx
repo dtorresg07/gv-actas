@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { outlookWebUrl, mailtoUrl } from "@/lib/acta/messages";
 import {
-  MODULOS, SOPORTE, TIPOS_TICKET, URGENCIAS, buildEml, faltantes, isEmail, parseEmails, ticketBody, ticketSubject, ticketVacio, type Ticket,
+  MODULOS, SOPORTE, TIPOS_TICKET, URGENCIAS, buildEml, mejorarRelato, faltantes, isEmail, parseEmails, ticketBody, ticketSubject, ticketVacio, type Ticket,
 } from "@/lib/tickets";
 import { Send, X } from "./Icons";
 import { AccountPicker, type Account } from "./AccountPicker";
@@ -201,25 +201,47 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
     } catch { show("No pudimos preparar los adjuntos. Intenta de nuevo."); }
   }
 
-  async function ordenar() {
+  /** Propuesta de redacción: se muestra antes de aplicarla, para que la persona decida. */
+  type Propuesta = { campos: Partial<Ticket>; cambios: string[]; fuente: "ia" | "reglas" };
+  const [propuesta, setPropuesta] = useState<Propuesta | null>(null);
+  const [antes, setAntes] = useState<Ticket | null>(null);
+
+  async function mejorar() {
+    dict.stop();
     setOrdering(true); setIaErr(null);
+    const local = (): Propuesta => {
+      const m = mejorarRelato(t.relato, t);
+      const { cambios, ...campos } = m;
+      return { campos: Object.fromEntries(Object.entries(campos).filter(([, v]) => typeof v === "string" && v.trim())) as Partial<Ticket>, cambios, fuente: "reglas" };
+    };
     try {
+      if (!ia) { setPropuesta(local()); return; }
       const r = await fetch("/api/tickets/ordenar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ relato: t.relato, empresa: t.empresa || undefined }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.error ?? "No pudimos ordenar el relato.");
+      if (!r.ok) throw new Error(d.error ?? "IA no disponible");
       const c = d.campos as Partial<Ticket>;
-      // Solo se llenan los campos vacíos: lo que la persona ya escribió manda.
-      setT((x) => {
-        const n = { ...x };
-        (Object.keys(c) as (keyof Ticket)[]).forEach((k) => {
-          const v = c[k];
-          if (typeof v !== "string" || !v.trim()) return;
-          if (k === "relato" || k === "tipo" || k === "urgencia" || !String(x[k] ?? "").trim()) (n as Record<string, unknown>)[k] = v.trim();
-        });
-        return n;
+      const campos: Partial<Ticket> = {};
+      const cambios = ["Reescribimos tu relato en lenguaje claro y cercano."];
+      (Object.keys(c) as (keyof Ticket)[]).forEach((k) => {
+        const v = c[k];
+        if (typeof v !== "string" || !v.trim()) return;
+        if (k === "relato" || k === "tipo" || k === "urgencia" ? v.trim() !== String(t[k]).trim() : !String(t[k] ?? "").trim()) (campos as Record<string, unknown>)[k] = v.trim();
       });
-      show("Listo: ordenamos tu relato. Revisa los datos antes de enviar.");
-    } catch (e) { setIaErr((e as Error).message); } finally { setOrdering(false); }
+      if (campos.esperado) cambios.push("Separamos lo que necesitas de Soporte.");
+      if (campos.desde || campos.afectados) cambios.push("Completamos desde cuándo pasa y a quién afecta.");
+      if (campos.urgencia) cambios.push(`Sugerimos urgencia ${campos.urgencia}. Cámbiala si no corresponde.`);
+      setPropuesta({ campos, cambios, fuente: "ia" });
+    } catch {
+      setPropuesta(local()); // si la IA falla, igual ordenamos con las reglas
+    } finally { setOrdering(false); }
+  }
+
+  function aplicar() {
+    if (!propuesta) return;
+    setAntes(t);
+    setT((x) => ({ ...x, ...propuesta.campos }));
+    setPropuesta(null);
+    show("Listo: tu relato quedó más claro. Revísalo antes de enviar.");
   }
 
   function nuevo() {
@@ -257,8 +279,30 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
             {interimFor("relato")}
             <div className="tk-row">
               {micFor("relato", "Dictar por voz")}
-              {ia && <button type="button" className="btn btn-secondary btn-sm" disabled={ordering || t.relato.trim().length < 10} onClick={ordenar}>{ordering ? "Ordenando…" : "Ordenar mi relato con IA"}</button>}
+              <button type="button" className="btn btn-blue btn-sm tk-magic" disabled={ordering || t.relato.trim().length < 15} onClick={mejorar}
+                title="Ordena tus ideas, corrige el dictado y deja el texto claro y cercano">{ordering ? "Organizando…" : "✨ Organizar y mejorar redacción"}</button>
+              {antes && !propuesta && <button type="button" className="link-btn small" onClick={() => { setT(antes); setAntes(null); }}>Deshacer</button>}
             </div>
+            {propuesta && (
+              <div className="tk-proposal" role="region" aria-label="Propuesta de redacción">
+                <div className="tk-proposal-head"><b>Así queda más claro</b><small className="muted">{propuesta.fuente === "ia" ? "Redactado con IA" : "Ordenado automáticamente"}</small></div>
+                <p className="tk-proposal-text">{propuesta.campos.relato ?? t.relato}</p>
+                {(propuesta.campos.esperado || propuesta.campos.desde || propuesta.campos.afectados || propuesta.campos.urgencia || propuesta.campos.pasos) && (
+                  <dl className="tk-proposal-data">
+                    {propuesta.campos.esperado && <><dt>Lo que necesitas de Soporte</dt><dd>{propuesta.campos.esperado}</dd></>}
+                    {propuesta.campos.desde && <><dt>Desde cuándo</dt><dd>{propuesta.campos.desde}</dd></>}
+                    {propuesta.campos.afectados && <><dt>A quién afecta</dt><dd>{propuesta.campos.afectados}</dd></>}
+                    {propuesta.campos.urgencia && <><dt>Urgencia sugerida</dt><dd>{propuesta.campos.urgencia}</dd></>}
+                    {propuesta.campos.pasos && <><dt>Pasos</dt><dd style={{ whiteSpace: "pre-line" }}>{propuesta.campos.pasos}</dd></>}
+                  </dl>
+                )}
+                <ul className="tk-proposal-list">{propuesta.cambios.map((c) => <li key={c}>{c}</li>)}</ul>
+                <div className="tk-row">
+                  <button type="button" className="btn btn-primary btn-sm" onClick={aplicar}>Usar esta versión</button>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPropuesta(null)}>Seguir con la mía</button>
+                </div>
+              </div>
+            )}
             {!dict.supported && <small className="muted">Tu navegador no permite dictar aquí. En Windows puedes dictar en cualquier campo con la tecla Windows + H; en Mac, presiona dos veces la tecla Fn.</small>}
             {dict.err && <small className="tk-err">{dict.err}</small>}
             {iaErr && <small className="tk-err">{iaErr}</small>}

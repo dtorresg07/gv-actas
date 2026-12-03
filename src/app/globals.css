@@ -555,3 +555,12 @@ body:has(.sidenav) .topbar { margin-left: -232px; }
 .hero-robot { box-shadow: 0 10px 28px rgba(255,170,0,.45), 0 0 0 6px rgba(255,187,0,.15); }
 .hero-robot:hover .robot-wave { animation: robotWave 1.4s ease-in-out 1; }
 @media (max-width: 560px) { .hero-robot { width: 84px; height: 84px; } .hero-robot .robot { width: 74px; height: 74px; } .hero-main { align-items: flex-start; } }
+.tk-magic { box-shadow: 0 4px 14px rgba(0,175,242,.25); }
+.tk-proposal { border: 1px solid #b3e5fb; background: #f2fbff; border-radius: var(--r-md); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; animation: rise var(--t) var(--ease); }
+.tk-proposal-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.tk-proposal-text { margin: 0; background: #fff; border: 1px solid var(--border); border-radius: var(--r-md); padding: 12px 14px; font-size: 15px; line-height: 1.55; color: var(--text); }
+.tk-proposal-data { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 14px; }
+.tk-proposal-data dt { color: var(--text-muted); }
+.tk-proposal-data dd { margin: 0; color: var(--text); font-weight: 600; }
+.tk-proposal-list { margin: 0; padding-left: 18px; font-size: 13px; color: var(--text-muted); }
+@media (max-width: 560px) { .tk-proposal-data { grid-template-columns: 1fr; } .tk-proposal-data dd { margin-bottom: 6px; } }

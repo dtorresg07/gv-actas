@@ -34,3 +34,17 @@ test("borrador .eml sin enviar con adjunto y asunto con tildes", () => {
   assert.ok(eml.endsWith("--B--\r\n"));
   assert.equal(Buffer.from(eml.split("\r\n\r\n")[2].split("\r\n--B")[0].replace(/\r\n/g, ""), "base64").toString(), "Hola\r\nequipo");
 });
+
+import { mejorarRelato, limpiarTexto } from "./tickets.ts";
+test("limpia muletillas y repeticiones del dictado", () => {
+  assert.equal(limpiarTexto("eh bueno, que que los colaboradores no pueden marcar en geovictoria ,"), "que los colaboradores no pueden marcar en GeoVictoria,");
+});
+test("ordena un dictado largo y detecta datos", () => {
+  const dictado = "bueno, resulta que desde ayer en la tarde los colaboradores de la sede norte no pueden marcar en la app y entonces les sale un error que dice sin conexión pero el internet sí funciona y son como 40 personas y necesitamos que lo revisen porque mañana es el cierre de nómina";
+  const m = mejorarRelato(dictado);
+  assert.equal(m.relato, "Desde ayer en la tarde los colaboradores de la sede norte no pueden marcar en la app. Les sale un error que dice sin conexión, pero el internet sí funciona. Son como 40 personas.");
+  assert.equal(m.desde, "Desde ayer en la tarde");
+  assert.equal(m.esperado, "Necesitamos que lo revisen porque mañana es el cierre de nómina.");
+  assert.equal(m.afectados, "Sede norte, unas 40 personas");
+  assert.equal(m.urgencia, "Urgente");
+});

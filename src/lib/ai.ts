@@ -12,6 +12,10 @@ const GATEWAY = "https://ai-gateway.vercel.sh/v1";
 // Del más capaz para redactar en español al más económico; si uno no está disponible, se prueba el siguiente.
 const MODELOS = (process.env.TICKETS_AI_MODELS || "anthropic/claude-haiku-4.5,google/gemini-2.5-flash,openai/gpt-4.1-mini,google/gemini-2.5-flash-lite").split(",").map((m) => m.trim()).filter(Boolean);
 
+// Groq: gratis con límites de uso y sin guardar los datos por defecto. Se activa con GROQ_API_KEY.
+const GROQ = "https://api.groq.com/openai/v1";
+const GROQ_MODELOS = (process.env.GROQ_MODELS || "openai/gpt-oss-120b,llama-3.3-70b-versatile,openai/gpt-oss-20b").split(",").map((m) => m.trim()).filter(Boolean);
+
 function gatewayToken(req?: Request): string | undefined {
   if (process.env.TICKETS_AI === "off") return undefined;
   return process.env.AI_GATEWAY_API_KEY || req?.headers.get("x-vercel-oidc-token") || process.env.VERCEL_OIDC_TOKEN || undefined;
@@ -19,7 +23,7 @@ function gatewayToken(req?: Request): string | undefined {
 
 export function aiDisponible(req?: Request): boolean {
   if (process.env.TICKETS_AI === "off") return false;
-  return !!config.anthropic.apiKey || !!gatewayToken(req);
+  return !!config.anthropic.apiKey || !!process.env.GROQ_API_KEY || !!gatewayToken(req);
 }
 
 export class AiError extends Error { constructor(msg: string, public detalle = "") { super(msg); } }
@@ -36,12 +40,14 @@ export async function aiJSON<T>(r: AiRequest, req?: Request): Promise<{ data: T;
     if (!b || b.type !== "tool_use") throw new AiError("La IA no devolvió el resultado esperado.");
     return { data: b.input as T, model: config.anthropic.model };
   }
-  const token = gatewayToken(req);
+  const groq = process.env.GROQ_API_KEY;
+  const token = groq || gatewayToken(req);
   if (!token) throw new AiError("La IA no está disponible.");
+  const base = groq ? GROQ : GATEWAY;
   let last = "";
-  for (const model of MODELOS) {
+  for (const model of groq ? GROQ_MODELOS : MODELOS) {
     try {
-      const res = await fetch(`${GATEWAY}/chat/completions`, {
+      const res = await fetch(`${base}/chat/completions`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify({

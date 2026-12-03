@@ -319,6 +319,46 @@ body.gated #clock,body.gated #whoBox{display:none}
 .row .meta{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:13px;color:var(--g5)}
 .row .meta b{color:var(--g6);font-weight:700}
 .row .sit{display:inline-block;margin-top:6px;font-size:12.5px;font-weight:700;color:#8a6400;background:var(--y0);border-radius:8px;padding:2px 8px}
+
+/* ---------- Mejoras visuales: más clara e intuitiva ---------- */
+.hero .wrap{padding-top:22px;padding-bottom:22px}
+.hero h1{font-size:clamp(24px,2.8vw,32px)}
+.lede{font-size:15.5px}
+.kpi.click{cursor:pointer;transition:transform .15s var(--ease),box-shadow .15s var(--ease),border-color .15s}
+.kpi.click:hover{transform:translateY(-2px);box-shadow:var(--sh-md);border-color:var(--b2)}
+.kpi.click:focus-visible{box-shadow:0 0 0 3px rgba(0,175,242,.3)}
+.seg{display:flex;gap:6px;padding:14px 16px 0;overflow-x:auto}
+.seg button{flex:none;display:inline-flex;align-items:center;gap:8px;border:1px solid var(--g2);background:#fff;color:var(--g5);font:700 14px var(--ui);padding:8px 14px;border-radius:999px;cursor:pointer;transition:all .15s var(--ease);min-height:38px}
+.seg button span{min-width:22px;padding:1px 7px;border-radius:999px;background:var(--g1);color:var(--g6);font-size:12px;text-align:center;font-variant-numeric:tabular-nums}
+.seg button:hover{border-color:var(--g3);color:var(--g6)}
+.seg button[aria-selected="true"]{background:var(--g6);border-color:var(--g6);color:#fff}
+.seg button[aria-selected="true"] span{background:rgba(255,255,255,.2);color:#fff}
+.seg button.bad span{background:var(--bad-bg);color:var(--bad)}
+.seg button.bad[aria-selected="true"]{background:var(--bad);border-color:var(--bad)}
+.row{border-left:4px solid transparent;padding-left:14px}
+.row.st-ok{border-left-color:#2fa35a}.row.st-warn{border-left-color:var(--y)}.row.st-late{border-left-color:var(--bad)}.row.st-ses{border-left-color:var(--b)}.row.st-done{border-left-color:var(--g3)}
+.row .t{font-size:16.5px}
+.row.sel{background:var(--b0);box-shadow:inset 0 0 0 1px var(--b2)}
+.det-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:36px 20px}
+.det-empty b{color:var(--g6);font-size:17px}
+.det-empty span{max-width:40ch;font-size:14px}
+.det-empty ul{display:flex;gap:14px;list-style:none;padding:0;margin:10px 0 0;font-size:13px;font-weight:700}
+.det-empty li{display:inline-flex;align-items:center;gap:6px}
+.lg{width:10px;height:10px;border-radius:3px;display:inline-block}.lg.ok{background:#2fa35a}.lg.warn{background:var(--y)}.lg.late{background:var(--bad)}
+.seg-sec{background:var(--g0);border:1px solid var(--g2);border-radius:14px;padding:16px;margin-top:20px}
+.seg-sec h3{justify-content:flex-start}
+.crm-tag{margin-left:auto;font:700 11.5px var(--ui);color:#0081b3;background:var(--b0);border-radius:999px;padding:3px 10px}
+.crm-ok{font-size:11px;font-weight:800;color:var(--ok);background:var(--ok-bg);border-radius:999px;padding:1px 8px;margin-left:4px}
+.tpl{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.tpl button{border:1px dashed var(--g3);background:#fff;color:var(--g5);font:600 12.5px var(--ui);border-radius:999px;padding:4px 10px;cursor:pointer}
+.tpl button:hover{border-color:var(--b);color:var(--g6);border-style:solid}
+.seg-sec textarea{background:#fff}
+.notes .who{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.av{width:22px;height:22px;border-radius:50%;background:var(--y1);color:var(--g6);font:800 10px var(--ui);display:inline-grid;place-items:center}
+.notes li{padding-left:0}.notes li::before,.notes li::after{display:none}
+.notes li{background:#fff;border:1px solid var(--g2);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.notes li.hint{background:none;border:0;padding:0}
+@media(max-width:640px){.seg{padding:12px 12px 0}.det-empty ul{flex-wrap:wrap;justify-content:center}}
 </style>
 </head>
 <body>
@@ -337,7 +377,7 @@ body.gated #clock,body.gated #whoBox{display:none}
   </div>
   <img class="tag" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIj8+CjxzdmcgaWQ9IkNhcGFfMSIgZGF0YS1uYW1lPSJDYXBhIDEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgdmlld0JveD0iMCAwIDE5OC40MyA1Ni42OSI+CiAgPGRlZnM+PHN0eWxlPi5jbHMtM3tmaWxsOiM2NDY0NjR9LmNscy0xe2ZpbGw6IzAwYWZmMn0uY2xzLTJ7ZmlsbDojZmZiYjAwfTwvc3R5bGU+CiAgICAKICA8L2RlZnM+CiAgPGcgaWQ9ImRpc2XDsW8iPgogICAgPGc+CiAgICAgIDxwYXRoIGNsYXNzPSJjbHMtMyIgZD0iTTI1Ljk3LDIzLjYxaC0zLjY2bC0uOCw0aDMuMTd2Mi44NmgtMy43MmwtMS4wOCw1LjQ0aC0zLjI2bDEuMDgtNS40NGgtNC40OWwtMS4wOCw1LjQ0aC0zLjIzbDEuMDgtNS40NGgtMy4xMXYtMi44NmgzLjY2bC44LTRoLTMuMTd2LTIuODZoMy43MmwxLjA4LTUuNDRoMy4yM2wtMS4wOCw1LjQ0aDQuNDlsMS4wOC01LjQ0aDMuMjZsLTEuMDgsNS40NGgzLjExczAsMi44NiwwLDIuODZaTTE4LjI1LDI3LjYxbC44LTRoLTQuNDlsLS44LDRoNC40OVoiPjwvcGF0aD4KICAgICAgPHBhdGggY2xhc3M9ImNscy0zIiBkPSJNNDIuMzksMTQuODRoNC4zMWwtNy42LDEyLjg5djguNjRoLTMuOTd2LTguNjRsLTcuNi0xMi44OWg0LjRsNS4yMyw5LjEzczUuMjMtOS4xMyw1LjIzLTkuMTNaIj48L3BhdGg+CiAgICAgIDxwYXRoIGNsYXNzPSJjbHMtMyIgZD0iTTQ1LjcxLDI4LjIyYzAtNC45MiwzLjYtOC40LDguMzQtOC40czguMzMsMy40OCw4LjMzLDguNC0zLjYsOC40LTguMzMsOC40LTguMzQtMy40OC04LjM0LTguNFpNNTguNTYsMjguMjJjMC0zLjA4LTEuODgtNS4wNy00LjUyLTUuMDdzLTQuNTIsMi00LjUyLDUuMDcsMS44OCw1LjA3LDQuNTIsNS4wNyw0LjUyLTIsNC41Mi01LjA3WiI+PC9wYXRoPgogICAgICA8cGF0aCBjbGFzcz0iY2xzLTEiIGQ9Ik04MC4yNywxNC44NHYzLjY2aC02LjN2MTcuODdoLTR2LTE3Ljg3aC02LjI3di0zLjY2aDE2LjU4LDBaIj48L3BhdGg+CiAgICAgIDxwYXRoIGNsYXNzPSJjbHMtMSIgZD0iTTk2LjU3LDI5LjA4aC0xMi42NGMuMzQsMi45MiwyLjMxLDQuNCw0LjgzLDQuNCwxLjg4LDAsMy4zOC0uODMsNC4wMy0yLjE4aDMuNjNjLS44OSwzLjMyLTMuOTEsNS4zMi03Ljc1LDUuMzItNC45NSwwLTguNDMtMy4zMi04LjQzLTguMjdzMy42OS04LjUyLDguNDYtOC41MmM0LjQ5LDAsNy45MywzLjExLDcuOTMsNy45NywwLC40Ni0uMDMuODktLjA2LDEuMjloMFpNODQuMTIsMjYuNDFoOC43N2MtLjQtMi4zNC0yLTMuNDgtNC4xOC0zLjQ4cy0zLjk3LDEuMjMtNC41OCwzLjQ4aDBaIj48L3BhdGg+CiAgICAgIDxwYXRoIGNsYXNzPSJjbHMtMiIgZD0iTTExNS4wNSwzNi4zN2wtMS44OC01LjE3aC05LjE3bC0xLjg4LDUuMTdoLTQuMDNsOC4wMy0yMS41M2g1LjAxbDguMDMsMjEuNTNoLTQuMTIsMFpNMTA1LjIxLDI3Ljg1aDYuNzdsLTMuMzgtOS4zNS0zLjM4LDkuMzVoLS4wMVoiPjwvcGF0aD4KICAgICAgPHBhdGggY2xhc3M9ImNscy0yIiBkPSJNMTMxLjQ3LDIwLjA3aDMuOTdsLTcuMzIsMTguOTVjLTEuMDEsMi42NS0yLjYxLDMuNzUtNS40NCwzLjc1aC0yLjR2LTMuMjloMS43OGMxLjU0LDAsMi4yMS0uNDksMi43NC0xLjkxbC40My0xLjExLTYuNTItMTYuMzloNC4wM2w0LjQzLDExLjkzLDQuMzEtMTEuOTNoMFoiPjwvcGF0aD4KICAgICAgPHBhdGggY2xhc3M9ImNscy0yIiBkPSJNMTQ4LjY5LDIwLjA3aDMuNzV2MTYuM2gtMy43MnYtMi4zN2MtMS4xNCwxLjY2LTMuMTEsMi42MS01LjMyLDIuNjEtMy40MSwwLTUuNzgtMi4zMS01Ljc4LTYuMjd2LTEwLjI3aDMuNzV2OS4yNmMwLDIuNjQsMS4yOSwzLjg0LDMuMzIsMy44NCwyLjI1LDAsNC0xLjUxLDQtNC40di04LjdaIj48L3BhdGg+CiAgICAgIDxwYXRoIGNsYXNzPSJjbHMtMiIgZD0iTTE2OC40OSwxMy45MmgzLjc1djIyLjQ1aC0zLjcydi0yLjM0Yy0xLjA1LDEuNi0zLjAxLDIuNTgtNS4yOSwyLjU4LTQuMjEsMC03LjU3LTMuMzgtNy41Ny04LjRzMy4zNS04LjQsNy41Ny04LjRjMi4yNCwwLDQuMjEuOTgsNS4yNiwyLjUydi04LjQzLjAyWk0xNjguNTUsMjguMjJjMC0zLjA4LTEuODgtNS4wNy00LjUyLTUuMDdzLTQuNTUsMi00LjU1LDUuMDcsMS44OCw1LjA3LDQuNTUsNS4wNyw0LjUyLTIsNC41Mi01LjA3WiI+PC9wYXRoPgogICAgICA8cGF0aCBjbGFzcz0iY2xzLTIiIGQ9Ik0xNzUuNDQsMjguMjJjMC00LjkyLDMuNi04LjQsOC4zNC04LjRzOC4zMywzLjQ4LDguMzMsOC40LTMuNiw4LjQtOC4zMyw4LjQtOC4zNC0zLjQ4LTguMzQtOC40Wk0xODguMjksMjguMjJjMC0zLjA4LTEuODgtNS4wNy00LjUyLTUuMDdzLTQuNTIsMi00LjUyLDUuMDcsMS44OCw1LjA3LDQuNTIsNS4wNyw0LjUyLTIsNC41Mi01LjA3WiI+PC9wYXRoPgogICAgPC9nPgogIDwvZz4KPC9zdmc+" alt="#YoTeAyudo">
   <div class="kpis">
-    <div class="kpi"><div class="chip c-b"><svg class="ic" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></div><div><b id="kOpen">—</b><span id="kOpenSub">Abiertas</span></div></div>
+    <div class="kpi" id="kOpenBox"><div class="chip c-b"><svg class="ic" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></div><div><b id="kOpen">—</b><span id="kOpenSub">Abiertas</span></div></div>
     <div class="kpi" id="kLateBox"><div class="chip c-bad"><svg class="ic" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></div><div><b id="kLate">—</b><span>Fuera de SLA</span></div></div>
     <div class="kpi"><div class="chip c-ok"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></div><div><b id="kOk">—</b><span>Resueltas a tiempo</span></div></div>
     <div class="kpi"><div class="chip c-y"><svg class="ic" viewBox="0 0 24 24"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></svg></div><div><b id="kAvg">—</b><span>Promedio de solución (h hábiles)</span></div></div>
@@ -382,9 +422,15 @@ body.gated #clock,body.gated #whoBox{display:none}
   <section class="view" id="v-tickets">
     <div class="board" id="board">
       <div class="listcol card">
+        <div class="seg" id="fseg" role="tablist" aria-label="Estado de las solicitudes">
+          <button type="button" role="tab" data-v="open" aria-selected="true">Abiertas <span id="cOpen"></span></button>
+          <button type="button" role="tab" data-v="late" aria-selected="false">Fuera de SLA <span id="cLate"></span></button>
+          <button type="button" role="tab" data-v="done" aria-selected="false">Resueltas y cerradas <span id="cDone"></span></button>
+          <button type="button" role="tab" data-v="all" aria-selected="false">Todas <span id="cAll"></span></button>
+        </div>
         <div class="filters">
           <div class="search"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="fq" type="search" placeholder="Buscar empresa, asunto o código" aria-label="Buscar"></div>
-          <select id="fe" aria-label="Estado"><option value="open">Abiertas</option><option value="done">Resueltas y cerradas</option><option value="all">Todas</option></select>
+          <select id="fe" aria-label="Estado" hidden><option value="open">Abiertas</option><option value="done">Resueltas y cerradas</option><option value="all">Todas</option><option value="late">Fuera de SLA</option></select>
           <select id="ft" aria-label="Tipo"><option value="">Todos los tipos</option></select>
           <select id="fp" aria-label="Prioridad"><option value="">Todas las prioridades</option><option>Alta</option><option>Media</option><option>Baja</option></select>
         </div>
@@ -956,6 +1002,17 @@ window.GV_CONFIG = {
       }
       return { id, url: tareaUrl(id) };
     },
+    // Notas legibles de la tarea (las que se ven en "Notas" del registro en Zoho CRM)
+    async notas(id) {
+      if (DEMO || !id) return [];
+      const r = await zapi(`/${CT.modulo}/${id}/Notes?fields=Note_Title,Note_Content&per_page=200`);
+      return (r.data || []).filter(n => n.Note_Title !== "MESAGV-DATOS");
+    },
+    async nota(id, titulo, contenido) {
+      if (DEMO || !id) return null;
+      const r = await zapi(`/${CT.modulo}/${id}/Notes`, { method: "POST", json: { data: [{ Note_Title: titulo.slice(0, 120), Note_Content: contenido }] } });
+      const d = (r.data || [])[0]; return d && d.details ? d.details.id : null;
+    },
     async update(id, fields) {
       if (DEMO || !id) return;
       await zapi(`/${CT.modulo}`, { method: "PUT", json: { data: [Object.assign({ id }, fields)], trigger: ["workflow"] } });
@@ -1248,6 +1305,7 @@ const isOpen=t=>t.estado==="abierto"||t.estado==="en_progreso";
 
 /* ---------- Render ---------- */
 function setMsg(el,txt,err){el.innerHTML=txt?`<div class="msg${err?" err":""}">${esc(txt)}</div>`:""}
+function initials(n){return String(n||"?").split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"?"}
 function nameOf(id){if(!id)return"Alguien";if(id===me)return"Tú";return names[id]||"Alguien"}
 async function resolveNames(ids){
   if(!U||!U.profiles)return;const need=[...new Set(ids)].filter(i=>i&&!asked.has(i));if(!need.length)return;
@@ -1271,23 +1329,29 @@ function renderKPIs(){
 function filtered(){
   const q=$("#fq").value.trim().toLowerCase(),e=$("#fe").value,tp=$("#ft").value,fp=$("#fp")?$("#fp").value:"";
   const cssName=t=>t.css?(t.css.nombre||t.css.valor||""):"";
-  const r=tickets.filter(t=>(e==="all"||(e==="open"?isOpen(t):!isOpen(t)))&&(!tp||t.tipo===tp)&&(!fp||t.prioridad===fp)&&
+  const now0=Date.now();
+  const r=tickets.filter(t=>(e==="all"||(e==="late"?(isOpen(t)&&!isSes(t)&&sla(t,now0).late):e==="open"?isOpen(t):!isOpen(t)))&&(!tp||t.tipo===tp)&&(!fp||t.prioridad===fp)&&
     (fCss==="all"||(fCss==="mine"?((t.css&&t.css.correo&&me&&t.css.correo.toLowerCase()===String(me).toLowerCase())||(t.solicitante&&me&&String(t.solicitante.correo).toLowerCase()===String(me).toLowerCase())):cssName(t)===fCss))&&
     (!q||[t.code,t.asunto,t.prioridad,t.empresa&&t.empresa.name,t.contacto&&t.contacto.name,t.solicitante&&t.solicitante.nombre,t.solicitante&&t.solicitante.area].join(" ").toLowerCase().includes(q)));
-  if(e==="open"){const now=Date.now();r.sort((a,b)=>sla(a,now).left-sla(b,now).left)}
+  if(e==="open"||e==="late"){const now=Date.now();r.sort((a,b)=>sla(a,now).left-sla(b,now).left)}
   return r;
 }
 let fCss="all",lastLoad=0;
 function renderChips(){const b=$("#fcss");if(!b)return;const R=(((window.GV_CONFIG||{}).cssTareas)||{}).responsables||[];
   const opts=[["all","Todas"],["mine","Mías"]].concat(R.map(x=>[x.nombre,x.nombre]));
   b.innerHTML=opts.map(([v,l])=>`<button type="button" data-v="${esc(v)}" aria-pressed="${fCss===v}">${esc(l)}</button>`).join("")}
+function renderEstados(){
+  const now=Date.now(),e=$("#fe").value,c={open:tickets.filter(isOpen).length,late:tickets.filter(t=>isOpen(t)&&!isSes(t)&&sla(t,now).late).length,done:tickets.filter(t=>!isOpen(t)).length,all:tickets.length};
+  document.querySelectorAll("#fseg button").forEach(b=>{b.setAttribute("aria-selected",String(b.dataset.v===e));b.classList.toggle("bad",b.dataset.v==="late"&&c.late>0)});
+  $("#cOpen").textContent=c.open;$("#cLate").textContent=c.late;$("#cDone").textContent=c.done;$("#cAll").textContent=c.all;
+}
 function renderList(){
-  renderChips();
+  renderChips();renderEstados();
   const L=filtered(),now=Date.now();
   if($("#fCount"))$("#fCount").textContent=tickets.length?`${L.length} de ${tickets.length}${lastLoad?" · actualizado "+new Date(lastLoad).toLocaleTimeString("es-CO",{hour:"2-digit",minute:"2-digit",timeZone:"America/Bogota"}):""}`:"";
   if(!tickets.length){$("#list").innerHTML=`<div class="empty">${IC.inbox}Aún no hay solicitudes. <a href="#nueva">Crea la primera</a>.</div>`;return}
   if(!L.length){$("#list").innerHTML=`<div class="empty">Ninguna solicitud coincide con el filtro.</div>`;return}
-  $("#list").innerHTML=L.map(t=>{const s=sla(t,now);return `<div class="row${sel===t.code?" sel":""}" role="button" tabindex="0" data-id="${esc(t.code)}">
+  $("#list").innerHTML=L.map(t=>{const s=sla(t,now);return `<div class="row st-${s.ses?"ses":s.done?"done":(s.cls||"ok")}${sel===t.code?" sel":""}" role="button" tabindex="0" data-id="${esc(t.code)}">
     <div><span class="code">${esc(t.code)}</span> ${isSes(t)?"":`<span class="pp ${esc(t.prioridad||"Media")}">${esc(t.prioridad||"Media")}</span> `}<span class="pill ${esc(t.estado)}">${esc(estLbl(t))}</span> <span class="pill tipo">${esc(t.tipo)}</span>
     <div class="t">${esc(t.empresa&&t.empresa.name)}</div><div class="s">${esc(t.asunto)}</div>
     <div class="meta">${t.css?`<span>Para <b>${esc(t.css.nombre||t.css.valor)}</b></span>`:""}${t.solicitante?`<span>De <b>${esc(t.solicitante.nombre)}</b></span>`:""}<span>${esc(fmt(t.createdAt))}</span>${t.adjuntos&&t.adjuntos.length?`<span style="white-space:nowrap">${IC.clip} ${t.adjuntos.length}</span>`:""}${(t.cambiosCategoria||[]).length?`<span>Recategorizada</span>`:""}</div>
@@ -1296,7 +1360,7 @@ function renderList(){
 }
 function renderDetail(){
   const D=$("#detail"),t=tickets.find(x=>x.code===sel);$("#board").classList.toggle("det",!!t);
-  if(!t){D.innerHTML=`<p class="empty">${IC.click}Selecciona una solicitud para ver su SLA, plan de acción y seguimiento.</p>`;return}
+  if(!t){D.innerHTML=`<div class="empty det-empty">${IC.click}<b>Elige una solicitud de la lista</b><span>Verás su tiempo de respuesta (SLA), el plan de acción y el seguimiento. Cada seguimiento que agregues queda también en las notas de la tarea en Zoho CRM.</span><ul><li><i class="lg ok"></i>A tiempo</li><li><i class="lg warn"></i>Por vencer</li><li><i class="lg late"></i>Fuera de SLA</li></ul></div>`;return}
   const s=sla(t),now=Date.now(),cal=(t.resolvedAt||now)-t.createdAt,myCss=!!(t.css&&t.css.correo&&me&&String(t.css.correo).toLowerCase()===String(me).toLowerCase())||(((window.GV_CONFIG||{}).cssTareas||{}).responsables||[]).some(x=>x.correo&&me&&x.correo.toLowerCase()===String(me).toLowerCase()),ed=canEdit||myCss;
   const running=!s.done&&inHours(now);
   D.innerHTML=`<button class="btn outline back" id="back">← Volver</button>
@@ -1320,6 +1384,12 @@ function renderDetail(){
   </dl>
   ${t.descripcion&&t.descripcion!==t.asunto?`<p style="white-space:pre-wrap;overflow-wrap:anywhere;margin:0">${esc(t.descripcion)}</p>`:""}
   ${t.empresa&&!t.empresa.id?`<div class="msg err">Empresa escrita a mano: no se verificó en Zoho.</div>`:""}
+  <div class="sec seg-sec"><h3>${IC.msg}Seguimiento${t.cssTarea&&t.cssTarea.id?`<span class="crm-tag" title="Cada seguimiento se registra como nota de la tarea en Zoho CRM">Se registra en CRM</span>`:""}</h3>
+    <div class="tpl" role="group" aria-label="Plantillas rápidas">${PLANTILLAS.map(p=>`<button type="button" data-tpl="${esc(p)}">${esc(p.replace(/[: ]+$/,""))}</button>`).join("")}</div>
+    <textarea id="dNote" placeholder="¿Qué pasó? Una llamada, un acuerdo, un hallazgo o el siguiente paso"></textarea>
+    <div class="line"><button class="btn secondary" id="dNoteAdd">Agregar seguimiento</button><span class="hint" id="dNoteMsg"></span></div>
+    <ul class="notes">${notes.length?notes.map(n=>`<li><div class="who"><span class="av">${esc(initials(n.autorNombre||nameOf(n.autor)))}</span>${esc(n.autorNombre||nameOf(n.autor))} · ${esc(fmt(n.at))}${t.cssTarea&&crmOk[t.cssTarea.id]&&crmOk[t.cssTarea.id].has(n.at)?` <span class="crm-ok" title="Registrado en las notas de la tarea en CRM">✓ CRM</span>`:""}</div><p>${esc(n.texto)}</p></li>`).join(""):`<li class="hint">Sin seguimientos todavía. Registra aquí cada avance: queda en la mesa y en las notas de la tarea en CRM.</li>`}</ul>
+  </div>
   <div class="sec"><h3>${IC.clip}Adjuntos${(t.adjuntos||[]).length?` (${t.adjuntos.length})`:""}</h3>
     ${(t.adjuntos||[]).length?`<ul class="files">${t.adjuntos.map((a,i)=>attRow(a,i)).join("")}</ul>`:`<p class="hint" style="margin:0">Sin documentos adjuntos.</p>`}
     ${AS?`<div class="line"><input type="file" id="dFiles" multiple hidden><button type="button" class="btn outline" id="dAdd">${IC.clip}Adjuntar archivo</button><span class="hint" id="dAttMsg"></span></div>`:""}
@@ -1340,10 +1410,6 @@ function renderDetail(){
     ${ed?`<textarea id="dPlan" placeholder="Pasos acordados, responsables y entregables">${esc(t.plan||"")}</textarea><div class="line"><button class="btn secondary" id="dPlanSave">Guardar plan</button><span class="hint" id="dPlanMsg">${t.planAt?"Actualizado "+esc(fmt(t.planAt)):""}</span></div>`
       :`<p style="white-space:pre-wrap;margin:0">${esc(t.plan||"Aún sin plan de acción.")}</p>`}
   </div>
-  <div class="sec"><h3>${IC.msg}Seguimiento</h3>
-    <textarea id="dNote" placeholder="Agrega una actualización, llamada, acuerdo o hallazgo"></textarea>
-    <div class="line"><button class="btn secondary" id="dNoteAdd">Agregar seguimiento</button><span class="hint" id="dNoteMsg"></span></div>
-    <ul class="notes">${notes.length?notes.map(n=>`<li><div class="who">${esc(nameOf(n.autor))} · ${esc(fmt(n.at))}</div><p>${esc(n.texto)}</p></li>`).join(""):`<li class="hint">Sin seguimientos todavía.</li>`}</ul>
   </div>`;
   resolveNames([t.createdBy,...notes.map(n=>n.autor)]);
 }
@@ -1377,12 +1443,35 @@ function route(){
   $("#ctaNew").hidden=v==="nueva";if(v==="ajustes")renderAjustes();if(v==="nueva")slaHint();
 }
 
+/* ---------- Seguimiento → Notas de la tarea en Zoho CRM ---------- */
+// Cada seguimiento queda también como una nota legible de la tarea en CSS Tareas. La marca [seg:…]
+// evita duplicados: antes de crear, se revisan las notas que ya tiene la tarea.
+const crmOk={},syncing={};
+const segRef=n=>`[seg:${n.at}]`;
+async function syncSeguimientos(t,list){
+  if(!t||!t.cssTarea||!t.cssTarea.id||!window.GV_RT||!GV_RT.cssTarea||!GV_RT.cssTarea.nota||GV_DEMO)return;
+  const id=t.cssTarea.id;if(syncing[id])return;syncing[id]=true;
+  try{
+    const ya=await GV_RT.cssTarea.notas(id),txt=ya.map(n=>String(n.Note_Content||"")).join("\n");
+    crmOk[id]=crmOk[id]||new Set();
+    for(const n of list.slice().sort((a,b)=>a.at-b.at)){
+      const ref=segRef(n);
+      if(txt.includes(ref)){crmOk[id].add(n.at);continue}
+      const quien=n.autorNombre||nameOf(n.autor);
+      await GV_RT.cssTarea.nota(id,`Seguimiento Mesa · ${quien}`,`${n.texto}\n\n${quien} · ${fmt(n.at)} · Mesa de solicitudes ${t.code} ${ref}`);
+      crmOk[id].add(n.at);
+    }
+  }catch(e){}finally{syncing[id]=false;if(sel===t.code)renderDetail()}
+}
+const PLANTILLAS=["Llamé al cliente y ","Escalado a Soporte: ","Esperando respuesta del cliente sobre ","Acordamos con el cliente ","Solucionado: "];
+
 /* ---------- Selección y notas ---------- */
 function select(code){
   if(sel===code){renderDetail();return}
   sel=code;notes=[];if(unNotes){unNotes();unNotes=null}
   renderList();renderDetail();
-  if(db&&code){unNotes=db.collection(`tickets/${code}/notas`).orderBy("at","desc").limit(200).onSnapshot(s=>{notes=s.docs.map(d=>d.data());renderDetail()},()=>{})}
+  if(db&&code){let first=true;unNotes=db.collection(`tickets/${code}/notas`).orderBy("at","desc").limit(200).onSnapshot(s=>{notes=s.docs.map(d=>d.data());renderDetail();
+    if(first&&notes.length){first=false;const t=tickets.find(x=>x.code===code);syncSeguimientos(t,notes)}},()=>{})}
 }
 
 /* ---------- CSS Tareas (Zoho CRM) ---------- */
@@ -1526,6 +1615,11 @@ function clearEmp(){empSel=null;contacts=[];$("#conAddBtn").hidden=true;$("#conA
 /* ---------- Eventos ---------- */
 window.addEventListener("hashchange",route);
 ["#fq","#fe","#ft","#fp"].forEach(s=>$(s).addEventListener("input",renderList));
+$("#fseg").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(!b)return;$("#fe").value=b.dataset.v;renderList()});
+// Las tarjetas de arriba también filtran: "Abiertas" y "Fuera de SLA"
+[["kLateBox","late"],["kOpenBox","open"]].forEach(([id,v])=>{const k=document.getElementById(id);if(!k)return;k.classList.add("click");k.tabIndex=0;k.setAttribute("role","button");
+  const go=()=>{location.hash="#tickets";$("#fe").value=v;renderList();$("#board").scrollIntoView({behavior:"smooth",block:"start"})};
+  k.addEventListener("click",go);k.addEventListener("keydown",ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();go()}})});
 $("#fcss").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(!b)return;fCss=b.dataset.v;renderList()});
 $("#fRef").addEventListener("click",async e=>{e.target.disabled=true;e.target.textContent="Actualizando…";try{await window.GV_RT.refresh()}catch(x){}e.target.disabled=false;e.target.textContent="↻ Actualizar"});
 $("#list").addEventListener("click",e=>{const r=e.target.closest(".row");if(r)select(r.dataset.id)});
@@ -1596,6 +1690,8 @@ $("#detail").addEventListener("click",async e=>{
   const t=tickets.find(x=>x.code===sel);const id=e.target.id;
   if(id==="back"){sel=null;if(unNotes){unNotes();unNotes=null}renderList();renderDetail();return}
   if(!t)return;
+  const tpl=e.target.closest&&e.target.closest("[data-tpl]");
+  if(tpl){const ta=$("#dNote");ta.value=tpl.dataset.tpl+(ta.value&&!ta.value.startsWith(tpl.dataset.tpl)?ta.value:"");ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);return}
   if(id==="dCatCancel"){$("#dPrio").value=t.prioridad;$("#catBox").hidden=true;return}
   if(id==="dCatSave"){const v=$("#dPrio").value,why=$("#dCatWhy").value.trim(),h=prioH(v);
     if(why.length<5){$("#dCatMsg").textContent="Escribe el motivo del cambio.";$("#dCatWhy").focus();return}
@@ -1609,7 +1705,10 @@ $("#detail").addEventListener("click",async e=>{
   if(id==="dResSave"){const ms=fromLocalInput($("#dRes").value);if(!ms||ms<t.createdAt){$("#dRes").setCustomValidity("Debe ser posterior a la creación");$("#dRes").reportValidity();return}
     $("#dRes").setCustomValidity("");await upd(t.code,{resolvedAt:ms})}
   if(id==="dNoteAdd"){const v=$("#dNote").value.trim();if(!v)return;e.target.disabled=true;
-    try{await db.collection(`tickets/${t.code}/notas`).add({texto:v,autor:me,at:Date.now()});$("#dNote").value="";
+    try{const n={texto:v,autor:me,at:Date.now()};if(conn&&conn.ms&&conn.ms.name)n.autorNombre=conn.ms.name;
+      await db.collection(`tickets/${t.code}/notas`).add(n);$("#dNote").value="";
+      if(t.cssTarea&&t.cssTarea.id&&!GV_DEMO){$("#dNoteMsg").textContent="Guardado. Registrando en las notas de la tarea en CRM…";
+        syncSeguimientos(t,[n].concat(notes)).then(()=>{const m=$("#dNoteMsg");if(m)m.textContent=crmOk[t.cssTarea.id]&&crmOk[t.cssTarea.id].has(n.at)?"✓ Registrado en las notas de la tarea en CRM":"Guardado en la mesa. No se pudo registrar en CRM; se reintentará al abrir la solicitud."})}
       if(canEdit&&!t.primeraRespuestaAt)await upd(t.code,{primeraRespuestaAt:Date.now()})}
     catch(err){$("#dNoteMsg").textContent=err&&err.code==="invalid_argument"?"Sin permiso para escribir.":"No se pudo guardar."}
     e.target.disabled=false}

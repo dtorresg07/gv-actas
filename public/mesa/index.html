@@ -193,6 +193,10 @@ body{background:#f7f8fa}
 .mode{border-width:2px;padding:20px;position:relative}
 .mode .mi{width:52px;height:52px;border-radius:14px}
 .mode .mi .ic{width:26px;height:26px}
+.kindseg{display:flex;gap:6px;flex-wrap:wrap;padding:14px 16px 4px}
+.kindseg button{border:1px solid var(--line,#e3e3e3);background:#fff;border-radius:999px;padding:7px 14px;font:inherit;font-size:14px;font-weight:600;color:#646464;cursor:pointer}
+.kindseg button span{font-weight:700;color:#00aff2;margin-left:4px}
+.kindseg button[aria-pressed="true"]{background:#e6f7fe;border-color:#00aff2;color:#0081b3}
 .mode[data-mode=apoyo] .mi{background:var(--b0);color:#0081b3}
 .mode[data-mode=sesion] .mi{background:var(--y1);color:#8a6400}
 .mode[aria-checked=true]::after{content:"✓";position:absolute;top:12px;right:14px;width:24px;height:24px;border-radius:50%;background:var(--b);color:#fff;font:700 14px/24px var(--ui);text-align:center}
@@ -397,7 +401,7 @@ body.gated #clock,body.gated #whoBox{display:none}
   <div>
     <div class="eyebrow">Acompañamiento y revisión</div>
     <h1>Pide ayuda para tu cliente y sigue cada caso en un solo lugar</h1>
-    <p class="lede">Pide apoyo o revisión para un cliente, o agenda una sesión con el equipo CSS. Todo con los datos de Zoho CRM.</p>
+    <p class="lede">Crea una solicitud de revisión para un cliente o agenda una sesión con el equipo CSS. Todo con los datos de Zoho CRM.</p>
     <div class="hours" aria-label="Horario de atención"><span id="lunchTxt" hidden></span>
       <span class="hchip"><svg class="ic s" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>Lun a vie · 7:30 am a 5:00 pm</span>
       <span class="hchip" id="lunchChip"><svg class="ic s" viewBox="0 0 24 24"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg><span id="lunchChipTxt">Almuerzo · 1:00 pm a 2:00 pm</span></span>
@@ -441,7 +445,7 @@ body.gated #clock,body.gated #whoBox{display:none}
     <div class="gw-or"><span>¿Trabajas en GeoVictoria?</span></div>
     <div class="gw-card gw-team">
       <div class="gw-top"><span class="gw-ic b"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
-        <div><span class="gw-tag b">Soy colaborador</span><h3>Entra con tu Zoho CRM</h3><p>Usa tu usuario de Zoho CRM (@geovictoria.com o @geovictoria.pro) para pedir apoyo o revisión, agendar sesiones y seguir cada caso.</p></div></div>
+        <div><span class="gw-tag b">Soy colaborador</span><h3>Entra con tu Zoho CRM</h3><p>Usa tu usuario de Zoho CRM (@geovictoria.com o @geovictoria.pro) para crear solicitudes de revisión, agendar sesiones y seguir cada caso.</p></div></div>
       <div class="steps"><div class="step" id="stZoho"></div><div class="step" id="stMs"></div></div>
       <div class="line"><button type="button" class="btn secondary" id="gateGo" disabled>Entrar a la mesa de solicitudes</button><button type="button" class="linkbtn" id="gateSkip" style="font-size:14px">Omitir por ahora</button></div>
     </div>
@@ -451,6 +455,11 @@ body.gated #clock,body.gated #whoBox{display:none}
   <section class="view" id="v-tickets">
     <div class="board" id="board">
       <div class="listcol card">
+        <div class="kindseg" id="fk" role="group" aria-label="Qué quieres ver">
+          <button type="button" data-v="" aria-pressed="true">Todo el historial <span id="kAll"></span></button>
+          <button type="button" data-v="sesion" aria-pressed="false">Reuniones agendadas <span id="kSes"></span></button>
+          <button type="button" data-v="apoyo" aria-pressed="false">Solicitudes de revisión <span id="kApo"></span></button>
+        </div>
         <div class="seg" id="fseg" role="tablist" aria-label="Estado de las solicitudes">
           <button type="button" role="tab" data-v="open" aria-selected="true">Abiertas <span id="cOpen"></span></button>
           <button type="button" role="tab" data-v="late" aria-selected="false">Fuera de SLA <span id="cLate"></span></button>
@@ -480,7 +489,7 @@ body.gated #clock,body.gated #whoBox{display:none}
         <div class="modes" role="radiogroup" aria-label="Tipo de solicitud">
           <button type="button" class="mode" data-mode="apoyo" role="radio" aria-checked="false">
             <span class="mi c-b"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span>
-            <span><b>Pedir apoyo o revisión</b><small>Novedades, errores o dudas de un cliente. Puedes dejar observaciones y adjuntos. Te respondemos según la prioridad.</small></span>
+            <span><b>Solicitud de revisión</b><small>Novedades, errores o dudas de un cliente. Puedes dejar observaciones y adjuntos. Te respondemos según la prioridad.</small></span>
           </button>
           <button type="button" class="mode" data-mode="sesion" role="radio" aria-checked="false">
             <span class="mi c-y"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></svg></span>
@@ -530,7 +539,7 @@ body.gated #clock,body.gated #whoBox{display:none}
           <label id="lCss">CSS responsable</label>
           <div class="seg" data-for="nCss" role="radiogroup" aria-labelledby="lCss"></div>
           <select id="nCss" class="vh" tabindex="-1" aria-hidden="true"></select>
-          <label id="lTipo">Tipo de apoyo</label>
+          <label id="lTipo">Tipo de revisión</label>
           <div class="seg" data-for="nTipo" role="radiogroup" aria-labelledby="lTipo"></div>
           <select id="nTipo" class="vh" required tabindex="-1" aria-hidden="true"></select>
           <label for="nSit">Situación del cliente</label>
@@ -597,7 +606,7 @@ body.gated #clock,body.gated #whoBox{display:none}
       <h3 style="margin-top:20px">Tiempo de respuesta por prioridad</h3>
       <p class="hint">El semáforo pasa a amarillo cuando se ha usado el 75 % del tiempo y a rojo al vencer. Aplica a solicitudes nuevas.</p>
       <div class="prios" id="prios"></div>
-      <h3 style="margin-top:24px">Tipos de apoyo</h3>
+      <h3 style="margin-top:24px">Tipos de revisión</h3>
       <div class="tipos" id="tipos"></div>
       <div class="line"><button type="button" class="btn outline" id="addTipo">Agregar tipo</button></div>
       <h3 style="margin-top:24px">Personas que pueden solicitar</h3>
@@ -1386,19 +1395,20 @@ function filtered(){
   const q=$("#fq").value.trim().toLowerCase(),e=$("#fe").value,tp=$("#ft").value,fp=$("#fp")?$("#fp").value:"";
   const cssName=t=>t.css?(t.css.nombre||t.css.valor||""):"";
   const now0=Date.now();
-  const r=tickets.filter(t=>(e==="all"||(e==="late"?(isOpen(t)&&!isSes(t)&&sla(t,now0).late):e==="open"?isOpen(t):!isOpen(t)))&&(!tp||t.tipo===tp)&&(!fp||t.prioridad===fp)&&
+  const r=tickets.filter(t=>(!fKind||(fKind==="sesion")===!!isSes(t))&&(e==="all"||(e==="late"?(isOpen(t)&&!isSes(t)&&sla(t,now0).late):e==="open"?isOpen(t):!isOpen(t)))&&(!tp||t.tipo===tp)&&(!fp||t.prioridad===fp)&&
     (fCss==="all"||(fCss==="mine"?((t.css&&t.css.correo&&me&&t.css.correo.toLowerCase()===String(me).toLowerCase())||(t.solicitante&&me&&String(t.solicitante.correo).toLowerCase()===String(me).toLowerCase())):cssName(t)===fCss))&&
     (!q||[t.code,t.asunto,t.prioridad,t.empresa&&t.empresa.name,t.contacto&&t.contacto.name,t.solicitante&&t.solicitante.nombre,t.solicitante&&t.solicitante.area].join(" ").toLowerCase().includes(q)));
   if(e==="open"||e==="late"){const now=Date.now();r.sort((a,b)=>sla(a,now).left-sla(b,now).left)}
   return r;
 }
-let fCss="all",lastLoad=0;
+let fCss="all",lastLoad=0,fKind="";
 function renderChips(){const b=$("#fcss");if(!b)return;const R=(((window.GV_CONFIG||{}).cssTareas)||{}).responsables||[];
   const opts=[["all","Todas"],["mine","Mías"]].concat(R.map(x=>[x.nombre,x.nombre]));
   b.innerHTML=opts.map(([v,l])=>`<button type="button" data-v="${esc(v)}" aria-pressed="${fCss===v}">${esc(l)}</button>`).join("")}
 function renderEstados(){
   const now=Date.now(),e=$("#fe").value,c={open:tickets.filter(isOpen).length,late:tickets.filter(t=>isOpen(t)&&!isSes(t)&&sla(t,now).late).length,done:tickets.filter(t=>!isOpen(t)).length,all:tickets.length};
   document.querySelectorAll("#fseg button").forEach(b=>{b.setAttribute("aria-selected",String(b.dataset.v===e));b.classList.toggle("bad",b.dataset.v==="late"&&c.late>0)});
+  {const k=$("#fk");if(k){k.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===fKind)));const ns=tickets.filter(isSes).length;$("#kAll").textContent=tickets.length;$("#kSes").textContent=ns;$("#kApo").textContent=tickets.length-ns}}
   $("#cOpen").textContent=c.open;$("#cLate").textContent=c.late;$("#cDone").textContent=c.done;$("#cAll").textContent=c.all;
 }
 function renderList(){
@@ -1703,6 +1713,7 @@ function clearEmp(){empSel=null;contacts=[];$("#conAddBtn").hidden=true;$("#conA
 /* ---------- Eventos ---------- */
 window.addEventListener("hashchange",route);
 ["#fq","#fe","#ft","#fp"].forEach(s=>$(s).addEventListener("input",renderList));
+$("#fk").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(!b)return;fKind=b.dataset.v;$("#fe").value="all";renderList()});
 $("#fseg").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(!b)return;$("#fe").value=b.dataset.v;renderList()});
 // Las tarjetas de arriba también filtran: "Abiertas" y "Fuera de SLA"
 [["kLateBox","late"],["kOpenBox","open"]].forEach(([id,v])=>{const k=document.getElementById(id);if(!k)return;k.classList.add("click");k.tabIndex=0;k.setAttribute("role","button");
@@ -1726,7 +1737,7 @@ $("#fNew").addEventListener("submit",async e=>{
   if(!empSel){setMsg(M,"Elige la empresa de Zoho CRM.",true);$("#nEmp").focus();return}
   if(conn.ms.state!=="ok"||conn.zoho.state!=="ok"){setMsg(M,"Conecta tu Zoho CRM con tu cuenta corporativa (@"+DOMAIN+") para crear solicitudes.",true);openGate();return}
   const per=curPer();if(!per){setMsg(M,"Conecta tu Zoho CRM para identificarte como solicitante.",true);openGate();return}
-  if(!fMode){setMsg(M,"Elige si necesitas apoyo o agendar una sesión.",true);return}
+  if(!fMode){setMsg(M,"Elige si es una solicitud de revisión o una sesión.",true);return}
   if(fMode==="apoyo"&&!$("#nSit").value){setMsg(M,"Elige la situación del cliente (paso 2).",true);$("#nSit").focus();return}
   if(fMode==="apoyo")prioApply();
   if(fMode==="apoyo"&&!$("#nCss").value){setMsg(M,"Elige el CSS responsable (paso 2).",true);document.querySelector('.seg[data-for="nCss"] button')?.focus();return}
@@ -2030,7 +2041,7 @@ async function checkMs(){
 function applyIdentity(){fillPer();if(typeof bkRender==="function")bkRender()}
 const HERO0={};
 function heroSet(h,l,e){const H=document.querySelector(".hero h1"),L=document.querySelector(".hero .lede"),E=document.querySelector(".hero .eyebrow");if(!H)return;if(!HERO0.h){HERO0.h=H.textContent;HERO0.l=L.textContent;HERO0.e=E.textContent}H.textContent=h;L.textContent=l;E.textContent=e}
-function openGate(){heroSet("Mesa de solicitudes GeoVictoria","Clientes: agenda una sesión con tu CSS en pocos pasos. Equipo GeoVictoria: pide apoyo o revisión para tus clientes y sigue cada caso.","Acompañamiento a clientes");document.body.classList.add("gated");$("#gate").hidden=false;renderConn();window.scrollTo({top:0})}
+function openGate(){heroSet("Mesa de solicitudes GeoVictoria","Clientes: agenda una sesión con tu CSS en pocos pasos. Equipo GeoVictoria: crea solicitudes de revisión para tus clientes y sigue cada caso.","Acompañamiento a clientes");document.body.classList.add("gated");$("#gate").hidden=false;renderConn();window.scrollTo({top:0})}
 function closeGate(){if(HERO0.h&&!GUEST)heroSet(HERO0.h,HERO0.l,HERO0.e);document.body.classList.remove("gated");$("#gate").hidden=true;route()}
 function enterGuest(g){
   GUEST=g;try{sessionStorage.setItem("gv_guest",JSON.stringify(g))}catch(e){}
@@ -2097,7 +2108,8 @@ function bkWhen(a){
   if(!a)return"";if(a.manual&&!a.start_time)return"Agendada (confirmada por quien solicitó)";if(a.manual){const ms=Date.parse(a.start_time);return (isNaN(ms)?a.start_time:new Date(ms).toLocaleString("es-CO",{timeZone:"America/Bogota",dateStyle:"medium",timeStyle:"short"}))+" (confirmada por quien solicitó)"}
   const when=a.start_time||a.appointment_start_time||a.booking_start_time||a.start_date_time||a.booking_date||a.date||"";
   const who=a.staff_name||a.assigned_to||a.staff||"";
-  return [when,who&&"con "+who,a.booking_id&&"Reserva "+a.booking_id].filter(Boolean).join(" · ")||"Agendada";
+  const wm=/\d{4}-\d{2}-\d{2}T/.test(when)?Date.parse(when):NaN;
+  return [isNaN(wm)?when:new Date(wm).toLocaleString("es-CO",{timeZone:"America/Bogota",dateStyle:"medium",timeStyle:"short"}),who&&"con "+who,a.booking_id&&"Reserva "+a.booking_id].filter(Boolean).join(" · ")||"Agendada";
 }
 function bkData(){const per=curPer(),ci=$("#nCon").value,c=ci!==""&&contacts[+ci]?contacts[+ci]:null;
   if(GUEST){const a=cssAgenda(GUEST.css);return{kam:GUEST.cssCorreo||(a&&a.correo)||"",empresa:GUEST.empresa||"",contacto:GUEST.contacto||"",telefono:String(GUEST.telefono||"").replace(/[^\d+]/g,"").replace(/^\+?57(?=\d{10}$)/,"")}}
@@ -2269,8 +2281,8 @@ body.gv-has-rail header.top{margin-left:-232px}
     var nav = document.createElement("aside");
     nav.className = "gv-rail"; nav.setAttribute("aria-label", "Herramientas");
     nav.innerHTML = '<span class="t">Herramientas</span>'
-      + '<a href="/"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg><span>Generador de actas</span></a>'
       + '<a href="/mesa" class="on" aria-current="page"><svg viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span>Mesa de solicitudes</span></a>'
+      + '<a href="/"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg><span>Generador de actas</span></a>'
       + '<a href="/tickets"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4z"/><path d="M13 5v2M13 11v2M13 17v2"/></svg><span>Generar tickets</span></a>'
       + '<div class="f"><span style="color:#646464">#Yo</span><span style="color:#00aff2">Te</span><span style="color:#ffbb00">Ayudo</span></div>';
     var head = document.querySelector("header.top");

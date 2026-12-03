@@ -387,6 +387,43 @@ body.gated #clock,body.gated #whoBox{display:none}
 .hero .kpi.alert .ks{color:var(--bad)}
 @media(max-width:900px){.hero .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.hero .kpis{grid-template-columns:1fr 1fr;gap:10px}.hero .kpi{padding:12px}.hero .kpi .chip{display:none}.hchip.soft{display:none}}
+
+/* Encabezado igual al del Generador de actas */
+.hero,.hero{background:transparent!important;border:0!important}
+.hero::before,.hero::after{display:none!important}
+.hero .wrap{display:block!important;padding-top:24px!important;padding-bottom:4px!important}
+.hcard{position:relative;overflow:hidden;background:#fffaeb;border:1px solid #fff1c2;border-radius:20px;padding:28px 32px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px 24px;animation:rise .5s cubic-bezier(.2,.8,.2,1) both}
+.hcard>*:not(.pins){position:relative}
+.hcard .pins{position:absolute;right:-10px;top:-14px;width:180px;height:120px;pointer-events:none;opacity:.9}
+.hero-main{display:flex;align-items:center;gap:18px;min-width:0;flex:1 1 420px}
+.hero-robot{flex:none;width:120px;height:120px;border-radius:50%;background:radial-gradient(120% 120% at 25% 20%,#ffd75e 0%,#ffbb00 50%,#ffa800 100%);display:flex;align-items:center;justify-content:center;box-shadow:0 10px 28px rgba(255,170,0,.45),0 0 0 6px rgba(255,187,0,.15)}
+.hero-robot .robot{margin-top:-4px;overflow:visible;filter:drop-shadow(0 10px 18px rgba(150,90,0,.35))}
+.hero .eyebrow{display:block!important;background:none!important;box-shadow:none!important;padding:0!important;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#646464!important;font-weight:600}
+.hero h1{margin:6px 0 4px!important;font-size:30px!important;line-height:1.15;color:#3c3c3c!important;max-width:none!important}
+.hero .lede{margin:0!important;font-size:16px!important;color:#646464!important}
+.hcard .hours{margin-top:0;flex:0 1 auto}
+.hcard .hchip{background:#fff;border:1px solid #ffe28a;box-shadow:none}
+.hero .tag{display:none!important}
+.hero .kpis{margin-top:16px!important}
+.robot-float{animation:robotFloat 3s ease-in-out infinite;transform-origin:70px 70px}
+.robot-wave{transform-origin:98px 103px;animation:robotWave 1.2s ease-in-out 400ms 4 both}
+.hero-robot:hover .robot-wave{animation:robotWave 1.4s ease-in-out 1}
+.robot-eyes{transform-origin:70px 59px;animation:robotBlink 4s infinite}
+.robot-bulb{animation:robotBulb 1.4s ease-in-out infinite}
+.robot-heart{transform-origin:70px 111px;animation:robotHeart 1.6s ease-in-out infinite}
+.robot-halo{transform-origin:70px 72px;animation:robotHalo 2.8s ease-in-out infinite}
+.robot-sparks .sp{transform-box:fill-box;transform-origin:center;animation:twinkle 2.2s ease-in-out infinite}
+.robot-sparks .b{animation-delay:.5s}.robot-sparks .c{animation-delay:1s}.robot-sparks .d{animation-delay:1.5s}
+@keyframes robotFloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-7px) rotate(-2deg)}}
+@keyframes robotWave{0%,100%{transform:rotate(0)}25%{transform:rotate(-26deg)}75%{transform:rotate(16deg)}}
+@keyframes robotBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes robotBulb{0%,100%{fill:#00aff2}50%{fill:#fff}}
+@keyframes robotHeart{0%,100%{transform:scale(1)}15%{transform:scale(1.25)}30%{transform:scale(1)}45%{transform:scale(1.18)}}
+@keyframes robotHalo{0%,100%{transform:scale(.92);opacity:.75}50%{transform:scale(1.06);opacity:1}}
+@keyframes twinkle{0%,100%{transform:scale(.4) rotate(0);opacity:.2}50%{transform:scale(1.15) rotate(45deg);opacity:1}}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(max-width:560px){.hcard{padding:22px 20px}.hero-robot{width:84px;height:84px}.hero-robot .robot{width:74px;height:74px}.hero-main{align-items:flex-start}.hero h1{font-size:24px!important}}
+@media(prefers-reduced-motion:reduce){.robot-float,.robot-wave,.robot-eyes,.robot-bulb,.robot-heart,.robot-halo,.robot-sparks .sp,.hcard{animation:none}}
 </style>
 </head>
 <body>
@@ -398,10 +435,13 @@ body.gated #clock,body.gated #whoBox{display:none}
   <a class="btn primary" href="#nueva" id="ctaNew"><svg class="ic s" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Nueva solicitud</a>
 </div></header>
 <section class="hero"><div class="wrap">
+  <div class="hcard"><svg class="pins" viewBox="0 0 180 120" aria-hidden="true"><g fill="none" stroke-width="2"><circle cx="140" cy="40" r="34" stroke="#ffbb00" opacity=".35"><animate attributeName="r" values="34;38;34" dur="6s" repeatCount="indefinite"/></circle><circle cx="96" cy="78" r="16" stroke="#00aff2" opacity=".35"><animate attributeName="cy" values="78;72;78" dur="5s" repeatCount="indefinite"/></circle><circle cx="160" cy="96" r="8" fill="#ffbb00" stroke="none" opacity=".5"><animate attributeName="cy" values="96;90;96" dur="4s" repeatCount="indefinite"/></circle></g></svg>
+  <div class="hero-main"><div class="hero-robot"><svg class="robot" width="104" height="104" viewBox="0 0 140 140" aria-hidden="true"><defs><radialGradient id="rb-halo" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff" stop-opacity=".95"/><stop offset="55%" stop-color="#fff" stop-opacity=".35"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient><linearGradient id="rb-body" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#eef9ff"/></linearGradient><linearGradient id="rb-screen" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0a2540"/><stop offset="100%" stop-color="#123a5e"/></linearGradient></defs><circle class="robot-halo" cx="70" cy="72" r="66" fill="url(#rb-halo)"/><g class="robot-sparks" fill="#fff"><path class="sp a" d="M18 30l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/><path class="sp b" d="M120 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path class="sp c" d="M124 104l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5z"/><circle class="sp d" cx="14" cy="98" r="3"/></g><g class="robot-float"><line x1="70" y1="20" x2="70" y2="34" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle class="robot-bulb" cx="70" cy="15" r="8" fill="#00aff2" stroke="#fff" stroke-width="3.5"/><rect x="20" y="50" width="12" height="22" rx="6" fill="#00aff2" stroke="#fff" stroke-width="3"/><rect x="108" y="50" width="12" height="22" rx="6" fill="#00aff2" stroke="#fff" stroke-width="3"/><rect x="30" y="32" width="80" height="58" rx="22" fill="url(#rb-body)" stroke="#fff" stroke-width="2"/><rect x="40" y="43" width="60" height="36" rx="15" fill="url(#rb-screen)"/><g class="robot-eyes"><ellipse cx="57" cy="59" rx="6.5" ry="7.5" fill="#3fd3ff"/><ellipse cx="83" cy="59" rx="6.5" ry="7.5" fill="#3fd3ff"/><circle cx="59.5" cy="56" r="2.2" fill="#fff"/><circle cx="85.5" cy="56" r="2.2" fill="#fff"/></g><path d="M60 70 q10 7 20 0" fill="none" stroke="#ffbb00" stroke-width="3.5" stroke-linecap="round"/><circle cx="47" cy="69" r="3.5" fill="#ff8fb1" opacity=".85"/><circle cx="93" cy="69" r="3.5" fill="#ff8fb1" opacity=".85"/><rect x="44" y="94" width="52" height="34" rx="14" fill="url(#rb-body)" stroke="#fff" stroke-width="2"/><circle class="robot-heart" cx="70" cy="111" r="8" fill="#ffbb00" stroke="#fff" stroke-width="2.5"/><g class="robot-wave"><path d="M96 103 q17 -7 21 -26" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/><circle cx="117" cy="74" r="8.5" fill="#fff"/></g><path d="M44 103 q-12 7 -14 19" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/></g></svg></div>
   <div>
-    <div class="eyebrow">Acompañamiento y revisión</div>
-    <h1>Pide ayuda para tu cliente y sigue cada caso en un solo lugar</h1>
-    <p class="lede">Crea una solicitud de revisión para un cliente o agenda una sesión con el equipo CSS. Todo con los datos de Zoho CRM.</p>
+    <div class="eyebrow">Mesa de solicitudes</div>
+    <h1>¿En qué te ayudamos hoy?</h1>
+    <p class="lede">Crea una solicitud de revisión o agenda una sesión con el equipo CSS. Todo con los datos de Zoho CRM.</p>
+  </div></div>
     <div class="hours" aria-label="Horario de atención"><span id="lunchTxt" hidden></span>
       <span class="hchip"><svg class="ic s" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>Lun a vie · 7:30 am a 5:00 pm</span>
       <span class="hchip" id="lunchChip"><svg class="ic s" viewBox="0 0 24 24"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg><span id="lunchChipTxt">Almuerzo · 1:00 pm a 2:00 pm</span></span>

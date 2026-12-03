@@ -18,7 +18,7 @@ const GROQ_MODELOS = (process.env.GROQ_MODELS || "openai/gpt-oss-120b,llama-3.3-
 
 // Gemini (Google AI Studio): plan gratis con clave GEMINI_API_KEY, por su endpoint compatible con OpenAI.
 const GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai";
-const GEMINI_MODELOS = (process.env.GEMINI_MODELS || "gemini-flash-latest,gemini-3.8-flash,gemini-3.5-flash,gemini-flash-lite-latest").split(",").map((m) => m.trim()).filter(Boolean);
+const GEMINI_MODELOS = (process.env.GEMINI_MODELS || "gemini-flash-latest,gemini-3.5-flash,gemini-3.8-flash,gemini-flash-lite-latest,gemini-3.5-flash-lite").split(",").map((m) => m.trim()).filter(Boolean);
 
 function gatewayToken(req?: Request): string | undefined {
   if (process.env.TICKETS_AI === "off") return undefined;
@@ -68,6 +68,7 @@ export async function aiJSON<T>(r: AiRequest, req?: Request): Promise<{ data: T;
         signal: AbortSignal.timeout(r.timeoutMs ?? 25000),
       });
       const d = (await res.json().catch(() => ({}))) as { error?: { message?: string; type?: string }; choices?: { message?: { content?: string; tool_calls?: { function?: { arguments?: string } }[] } }[] };
+      if ((res.status === 503 || res.status === 429) && !r.modelos) { /* saturado: pasa al siguiente modelo */ }
       if (!res.ok) { last += `${model}: ${res.status} ${(d.error?.message ?? JSON.stringify(d).slice(0, 160))}`.trim() + " | "; if (res.status === 401) break; continue; }
       const msg = d.choices?.[0]?.message;
       const raw = msg?.tool_calls?.[0]?.function?.arguments ?? msg?.content ?? "";

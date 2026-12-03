@@ -1248,7 +1248,32 @@ window.GV_CONFIG = {
     return v ? { ok: true, empresa: v.e || "", css: v.c || "", nit: dg } : { ok: false };
   }
 
-  window.GV_RT = { guestLookup, use: async name => (name in caps ? caps[name] : null), openAttachment, autoConnect, cssTarea, createContact, refresh: () => refresh() };
+  // Reuniones (módulo Events de Zoho CRM): cada sesión agendada queda también como reunión.
+  const reunion = {
+    async create(rec) {
+      if (DEMO) return { id: "demo-reunion-" + Date.now(), url: "" };
+      const post = async r => {
+        const res = await zapi(`/Events`, { method: "POST", json: { data: [r], trigger: ["workflow"] } });
+        const d = (res.data || [])[0];
+        if (!d || d.status !== "success") throw err("invalid_argument", (d && (d.message + (d.details && d.details.api_name ? " (" + d.details.api_name + ")" : ""))) || "Zoho no creó la reunión");
+        return d.details.id;
+      };
+      let id;
+      try { id = await post(rec); }
+      catch (e) { // si el propietario o el contacto no se aceptan, reintenta sin ellos
+        if (rec.Owner || rec.Who_Id) { const r2 = Object.assign({}, rec); delete r2.Owner; delete r2.Who_Id; id = await post(r2); } else throw e;
+      }
+      return { id, url: `https://crm.zoho.com/crm/org685875245/tab/Events/${id}` };
+    },
+    /** ¿Ya hay una reunión con esta referencia? (evita duplicar al registrar sesiones anteriores) */
+    async buscar(code) {
+      if (DEMO) return null;
+      const r = await zapi(`/Events/search?word=${encodeURIComponent(code)}&fields=Event_Title,Description`).catch(() => ({ data: [] }));
+      const x = (r.data || []).find(e => String(e.Description || "").includes("Ref: " + code));
+      return x ? { id: x.id, url: `https://crm.zoho.com/crm/org685875245/tab/Events/${x.id}` } : null;
+    }
+  };
+  window.GV_RT = { guestLookup, use: async name => (name in caps ? caps[name] : null), openAttachment, autoConnect, cssTarea, reunion, createContact, refresh: () => refresh() };
 })();
 
 </script>
@@ -1409,6 +1434,7 @@ function renderDetail(){
     <div><dt>${IC.user}Contacto</dt><dd>${esc(t.contacto&&t.contacto.name||"—")}${t.contacto&&t.contacto.email?"<br>"+esc(t.contacto.email):""}</dd></div>
     <div><dt>${IC.users}Solicitado por</dt><dd>${t.solicitante?esc(t.solicitante.nombre)+"<br><span style='font-weight:400'>"+esc(t.solicitante.cargo)+" · "+esc(t.solicitante.area)+"<br>"+esc(t.solicitante.correo)+"</span>":esc(nameOf(t.createdBy))+(t.area?" · "+esc(t.area):"")}</dd></div>
     <div><dt>${IC.cal}Creado</dt><dd>${esc(fmt(t.createdAt))}</dd></div>
+    ${t.reunion&&t.reunion.id?`<div><dt>${IC.cal}Reunión en CRM</dt><dd>${t.reunion.url?`<a href="${esc(t.reunion.url)}" target="_blank" rel="noopener">Abrir en Zoho</a>`:"Registrada"}</dd></div>`:t.reunionError&&isSes(t)?`<div><dt>${IC.cal}Reunión en CRM</dt><dd style="color:var(--bad)">No registrada (${esc(t.reunionError)})</dd></div>`:""}
     ${t.agenda&&!isSes(t)?`<div><dt>${IC.clock}Sesión con CSS</dt><dd>${esc(bkWhen(t.agenda))}</dd></div>`:""}
     ${isSes(t)?"":`<div><dt>${IC.clock}Primera respuesta</dt><dd>${t.primeraRespuestaAt?esc(fmt(t.primeraRespuestaAt))+" ("+esc(dur(biz(t.createdAt,t.primeraRespuestaAt)))+" hábiles)":"Pendiente"}</dd></div>`}
   </dl>
@@ -1495,11 +1521,22 @@ async function syncSeguimientos(t,list){
 }
 const PLANTILLAS=["Llamé al cliente y ","Escalado a Soporte: ","Esperando respuesta del cliente sobre ","Acordamos con el cliente ","Solucionado: "];
 
+/* Sesiones creadas antes de este cambio: al abrirlas se registran como reunión en CRM (una sola vez). */
+const reunionTry={};
+async function syncReunion(t){
+  if(!t||!isSes(t)||t.reunion||reunionTry[t.code]||GV_DEMO||!window.GV_RT||!GV_RT.reunion)return;
+  reunionTry[t.code]=true;
+  try{let r=await GV_RT.reunion.buscar(t.code);
+    if(!r){const rec=reunionRecord(t);if(!rec)return;r=await GV_RT.reunion.create(rec)}
+    await upd(t.code,{reunion:r,reunionError:null})}catch(e){}
+}
+
 /* ---------- Selección y notas ---------- */
 function select(code){
   if(sel===code){renderDetail();return}
   sel=code;notes=[];if(unNotes){unNotes();unNotes=null}
   renderList();renderDetail();
+  syncReunion(tickets.find(x=>x.code===code));
   if(db&&code){let first=true;unNotes=db.collection(`tickets/${code}/notas`).orderBy("at","desc").limit(200).onSnapshot(s=>{notes=s.docs.map(d=>d.data());renderDetail();
     if(first&&notes.length){first=false;const t=tickets.find(x=>x.code===code);syncSeguimientos(t,notes)}},()=>{})}
 }
@@ -1551,6 +1588,25 @@ function sesionRecord(d){
   if(d.contacto&&d.contacto.phone)r.Tel_fono_contacto=String(d.contacto.phone).slice(0,30);
   if(/^(Enterprise|SMB)$/i.test(per.area||""))r.Segmento_de_gesti_n=/smb/i.test(per.area)?"SMB":"Enterprise";
   if(R){r.CSS_Responsable=R.valor||R.nombre;if(R.usuarioId)r.Owner={id:R.usuarioId};d.css=Object.assign({},R)}
+  return r;
+}
+/** Duración de la sesión en minutos a partir de su nombre ("30 min", "1 hora", "1,5 h"). */
+function durMin(txt){const t=String(txt||"").toLowerCase();const h=t.match(/(\d+(?:[.,]\d+)?)\s*(?:h|hora)/),m=t.match(/(\d+)\s*min/);
+  const v=(h?parseFloat(h[1].replace(",","."))*60:0)+(m?+m[1]:0);return v>0?Math.round(v):60}
+/** Reunión en Zoho CRM (Events) para una sesión agendada: empresa, contacto, CSS y enlace a la tarea. */
+function reunionRecord(d){
+  const a=d.agenda||{},ms=sesionWhenMs(a);if(!ms)return null;
+  const per=d.solicitante||{},fin=ms+durMin(a.duracion)*60000;
+  const desc=[`Sesión agendada desde la Mesa de Solicitudes · Ref: ${d.code}`,`Tema: ${d.asunto}`,
+    `Solicitado por: ${per.nombre||""}${per.correo?" <"+per.correo+">":""}`,
+    d.contacto?`Contacto: ${d.contacto.name||""}${d.contacto.email?" · "+d.contacto.email:""}${d.contacto.phone?" · "+d.contacto.phone:""}`:"",
+    a.duracion?`Duración: ${a.duracion}`:"",
+    d.cssTarea&&d.cssTarea.url?`Tarea en CSS Tareas: ${d.cssTarea.url}`:""].filter(Boolean).join("\n");
+  const r={Event_Title:`Sesión CSS · ${d.empresa.name}${d.asunto&&d.asunto!=="Sesión con el equipo CSS"?" · "+d.asunto:""}`.slice(0,250),
+    Start_DateTime:isoBog(ms),End_DateTime:isoBog(fin),Meeting_Venue__s:"Online",Rol_que_gestiona_en_reuni_n:"CSS",Description:desc.slice(0,30000)};
+  if(d.empresa.id){r.What_Id={id:d.empresa.id};r.$se_module="Accounts";r.Nombre_Empresa=d.empresa.name}
+  if(d.contacto&&d.contacto.id&&/^\d{10,}$/.test(String(d.contacto.id)))r.Who_Id={id:d.contacto.id};
+  if(d.css&&d.css.usuarioId)r.Owner={id:d.css.usuarioId};
   return r;
 }
 function tareaSync(t){
@@ -1694,11 +1750,16 @@ $("#fNew").addEventListener("submit",async e=>{
     setMsg(M,ses?"Registrando la sesión en CSS Tareas…":"Creando la tarea en CSS Tareas…");
     try{const rec=ses?sesionRecord(doc):tareaRecord(doc);doc._base=rec.Comentarios;tarea=await GV_RT.cssTarea.create(rec,(doc.adjuntos||[]).map(a=>a.id));doc.cssTarea=tarea}
     catch(err){setMsg(M,"No se pudo crear la tarea en CSS Tareas"+(err&&err.message?": "+err.message:"")+". Revisa tu permiso en ese módulo e intenta de nuevo.",true);$("#nSubmit").disabled=false;return}
+    // La sesión también queda como reunión en Zoho CRM (módulo Reuniones)
+    if(ses&&GV_RT.reunion){const rr=reunionRecord(doc);
+      if(rr){setMsg(M,"Registrando la reunión en Zoho CRM…");
+        try{doc.reunion=await GV_RT.reunion.create(rr)}catch(err){doc.reunionError=(err&&err.message)||"error"}}
+      else doc.reunionError="sin fecha";}
   }
   const done=()=>{$("#fNew").reset();clearEmp();renderTipos();fillPer();if(typeof renderSeg==="function")renderSeg("nCss");if($("#prioAuto"))$("#prioAuto").innerHTML="";pending=[];if(GUEST)setTimeout(()=>enterGuest(GUEST),0);renderFiles();bkReset();setMode("")};
   try{await db.doc("tickets/"+code).set(doc);
     $("#fNew").reset();clearEmp();renderTipos();fillPer();if(typeof renderSeg==="function")renderSeg("nCss");if($("#prioAuto"))$("#prioAuto").innerHTML="";pending=[];if(GUEST)setTimeout(()=>enterGuest(GUEST),0);renderFiles();bkReset();
-    setMsg(M,ses?`Sesión ${code} registrada: ${bkWhen(doc.agenda)}.`:`Solicitud ${code} creada${tarea?" y registrada en CSS Tareas":""}. ${inHours(now)?"El reloj SLA ya está corriendo.":"El reloj SLA empezará "+fmt(nextStart(now))+"."}`);setMode("");
+    setMsg(M,ses?`Sesión ${code} registrada: ${bkWhen(doc.agenda)}.${doc.reunion?" Quedó como reunión en Zoho CRM.":doc.reunionError==="sin fecha"?" No se creó la reunión en CRM porque falta la fecha de la sesión.":doc.reunionError?" No se pudo crear la reunión en CRM: "+doc.reunionError+".":""}`:`Solicitud ${code} creada${tarea?" y registrada en CSS Tareas":""}. ${inHours(now)?"El reloj SLA ya está corriendo.":"El reloj SLA empezará "+fmt(nextStart(now))+"."}`);setMode("");
     location.hash="#tickets";select(code)}
   catch(err){
     if(tarea){done();M.innerHTML=`<div class="msg">Tarea creada en CSS Tareas (${esc(code)}). El reloj SLA corre desde ahora${tarea.url?` · <a href="${esc(tarea.url)}" target="_blank" rel="noopener">Abrir en Zoho CRM</a>`:""}.</div>`;$("#nSubmit").disabled=false;return}

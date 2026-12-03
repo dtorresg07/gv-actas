@@ -68,15 +68,15 @@ export async function aiJSON<T>(r: AiRequest, req?: Request): Promise<{ data: T;
         signal: AbortSignal.timeout(40000),
       });
       const d = (await res.json().catch(() => ({}))) as { error?: { message?: string; type?: string }; choices?: { message?: { content?: string; tool_calls?: { function?: { arguments?: string } }[] } }[] };
-      if (!res.ok) { last = `${model}: ${res.status} ${d.error?.message ?? ""}`.trim(); if (res.status === 401) break; continue; }
+      if (!res.ok) { last += `${model}: ${res.status} ${(d.error?.message ?? JSON.stringify(d).slice(0, 160))}`.trim() + " | "; if (res.status === 401) break; continue; }
       const msg = d.choices?.[0]?.message;
       const raw = msg?.tool_calls?.[0]?.function?.arguments ?? msg?.content ?? "";
       const json = raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
       return { data: JSON.parse(json) as T, model };
-    } catch (e) { last = `${model}: ${(e as Error).message}`; }
+    } catch (e) { last += `${model}: ${(e as Error).message} | `; }
   }
   console.error("IA: sin modelo disponible.", last);
-  throw new AiError("La IA no respondió en este momento.", last.slice(0, 300));
+  throw new AiError("La IA no respondió en este momento.", last.slice(0, 900));
 }
 
 /**
@@ -89,4 +89,13 @@ export function ocultarDatos(texto: string): { texto: string; restaurar: (s: str
   let out = texto.replace(/[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[a-z]{2,}/gi, (m) => { const k = `[CORREO_${++nc}]`; mapa.set(k, m); return k; });
   out = out.replace(/(?:\+?\d[\d\s().-]{6,}\d)/g, (m) => { if (m.replace(/\D/g, "").length < 7) return m; const k = `[NUMERO_${++nt}]`; mapa.set(k, m.trim()); return k; });
   return { texto: out, restaurar: (s: string) => s.replace(/\[(?:CORREO|NUMERO)_\d+\]/g, (k) => mapa.get(k) ?? k) };
+}
+
+/** Modelos de Gemini disponibles para la clave configurada (diagnóstico). */
+export async function geminiModelos(): Promise<string[]> {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return [];
+  const res = await fetch(`${GEMINI}/models`, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(10000) });
+  const d = (await res.json().catch(() => ({}))) as { data?: { id: string }[] };
+  return (d.data ?? []).map((m) => m.id.replace(/^models\//, "")).filter((id) => /flash|pro/.test(id) && !/image|tts|audio|live|embedding/.test(id));
 }

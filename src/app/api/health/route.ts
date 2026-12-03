@@ -1,5 +1,5 @@
 import { store, storeReady } from "@/lib/store";
-import { AiError, aiDisponible, aiJSON } from "@/lib/ai";
+import { AiError, aiDisponible, aiJSON, geminiModelos } from "@/lib/ai";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +24,7 @@ export async function GET(req: Request) {
           tool: { name: "respuesta", description: "Respuesta corta", schema: { type: "object", properties: { ok: { type: "string" } }, required: ["ok"] } } }, req);
         r = { estado: "ok", model, respuesta: data.ok };
       } catch (e) { r = { estado: "error", detalle: e instanceof AiError && e.detalle ? e.detalle : (e as Error).message }; }
+      if ((r as { estado: string }).estado === "error") (r as Record<string, unknown>).modelos = await geminiModelos().catch((e) => [`error: ${(e as Error).message}`]);
       await store.setJSON("health:ia", { at: Date.now(), r }).catch(() => {});
       out.prueba = r;
     }

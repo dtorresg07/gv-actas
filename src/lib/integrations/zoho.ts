@@ -34,7 +34,10 @@ export type CrmTask = {
 export function toCrmTasks(acta: Acta, tasks: Acuerdo[] = acta.acuerdos): CrmTask[] {
   return tasks.map((t) => {
     const internal = !!t.responsableEmail && isAllowedEmail(t.responsableEmail);
-    const d = parseDMY(t.fecha);
+    let d = parseDMY(t.fecha);
+    // "enero" dicho en diciembre: si la fecha quedó muy atrás de la reunión, es del año siguiente.
+    const base = parseDMY(acta.fecha)?.getTime() ?? Date.parse(acta.fecha);
+    if (d && !isNaN(base) && d.getTime() < base - 60 * 86400000) { const n = new Date(d); n.setUTCFullYear(n.getUTCFullYear() + 1); d = n; }
     return {
       externalId: `${acta.meetingId}:${t.id}`,
       subject: t.compromiso.slice(0, 255),

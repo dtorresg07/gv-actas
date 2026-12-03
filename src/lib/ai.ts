@@ -6,7 +6,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { config } from "./config";
 
 type Schema = { type: "object"; properties: Record<string, unknown>; required?: string[] };
-export type AiRequest = { system: string; user: string; tool: { name: string; description: string; schema: Schema }; maxTokens?: number };
+export type AiRequest = { system: string; user: string; tool: { name: string; description: string; schema: Schema }; maxTokens?: number; modelos?: string[]; timeoutMs?: number };
 
 const GATEWAY = "https://ai-gateway.vercel.sh/v1";
 // Del más capaz para redactar en español al más económico; si uno no está disponible, se prueba el siguiente.
@@ -53,7 +53,7 @@ export async function aiJSON<T>(r: AiRequest, req?: Request): Promise<{ data: T;
   if (!token) throw new AiError("La IA no está disponible.");
   const base = gemini ? GEMINI : groq ? GROQ : GATEWAY;
   let last = "";
-  for (const model of gemini ? GEMINI_MODELOS : groq ? GROQ_MODELOS : MODELOS) {
+  for (const model of r.modelos ?? (gemini ? GEMINI_MODELOS : groq ? GROQ_MODELOS : MODELOS)) {
     try {
       const res = await fetch(`${base}/chat/completions`, {
         method: "POST",
@@ -65,7 +65,7 @@ export async function aiJSON<T>(r: AiRequest, req?: Request): Promise<{ data: T;
           // Gemini acepta "required" (obliga a usar una herramienta); los demás, la herramienta por nombre.
           tool_choice: gemini ? "required" : { type: "function", function: { name: r.tool.name } },
         }),
-        signal: AbortSignal.timeout(40000),
+        signal: AbortSignal.timeout(r.timeoutMs ?? 25000),
       });
       const d = (await res.json().catch(() => ({}))) as { error?: { message?: string; type?: string }; choices?: { message?: { content?: string; tool_calls?: { function?: { arguments?: string } }[] } }[] };
       if (!res.ok) { last += `${model}: ${res.status} ${(d.error?.message ?? JSON.stringify(d).slice(0, 160))}`.trim() + " | "; if (res.status === 401) break; continue; }

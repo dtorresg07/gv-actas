@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { requireUser, errorResponse, HttpError } from "@/lib/auth";
-import { AiError, aiDisponible, aiJSON } from "@/lib/ai";
+import { AiError, aiDisponible, aiJSON, ocultarDatos } from "@/lib/ai";
 import { MODULOS, RIESGOS, TIPOS_TICKET, URGENCIAS } from "@/lib/tickets";
 
 export const dynamic = "force-dynamic";
@@ -85,13 +85,15 @@ export async function POST(req: Request) {
     if (!aiDisponible(req)) throw new HttpError(501, "La redacción con IA no está activada.");
     const parsed = Body.safeParse(await req.json().catch(() => null));
     if (!parsed.success) throw new HttpError(400, "Cuéntanos un poco más para poder ordenarlo.");
+    // Correos y teléfonos no salen de la app: se reemplazan por marcadores y se restauran en la respuesta.
+    const oculto = ocultarDatos(parsed.data.relato);
     const { data, model } = await aiJSON<Record<string, unknown>>({
       system: SYSTEM, tool: { name: TOOL.name, description: TOOL.description, schema: TOOL.schema },
-      user: `${parsed.data.empresa ? `Empresa indicada: ${parsed.data.empresa}\n` : ""}Relato del colaborador (puede venir de un dictado):\n"""\n${parsed.data.relato}\n"""`,
+      user: `${parsed.data.empresa ? `Empresa indicada: ${parsed.data.empresa}\n` : ""}Relato del colaborador (puede venir de un dictado). Los marcadores como [CORREO_1] o [NUMERO_1] son datos reales ocultos: cópialos tal cual donde correspondan.\n"""\n${oculto.texto}\n"""`,
     }, req);
     // Solo campos de texto conocidos; nada que no esté en el esquema.
     const allowed = new Set(Object.keys(TOOL.schema.properties));
-    const campos = Object.fromEntries(Object.entries(data ?? {}).filter(([k, v]) => allowed.has(k) && typeof v === "string"));
+    const campos = Object.fromEntries(Object.entries(data ?? {}).filter(([k, v]) => allowed.has(k) && typeof v === "string").map(([k, v]) => [k, oculto.restaurar(v as string)]));
     return Response.json({ campos, model });
   } catch (e) {
     if (e instanceof AiError) return Response.json({ error: e.message, code: "ai_unavailable" }, { status: 503 });

@@ -60,10 +60,10 @@ type Raw = Record<string, unknown> & { booking_id?: string; customer_email?: str
 const dig = (s: unknown) => String(s ?? "").replace(/\D/g, "").replace(/^57(?=\d{10}$)/, "");
 
 /** Citas próximas del cliente (por correo o teléfono) en los próximos 120 días. null = Bookings no conectado. */
-export async function citasDelCliente(q: { email: string; telefono?: string }): Promise<Cita[] | null> {
+export async function citasDelCliente(q: { email: string; emails?: string[]; telefono?: string }): Promise<Cita[] | null> {
   const a = await auth();
   if (!a) return null;
-  const email = q.email.trim().toLowerCase();
+  const emails = new Set([q.email, ...(q.emails ?? [])].map((e) => String(e ?? "").trim().toLowerCase()).filter(Boolean));
   const tel = dig(q.telefono);
   const now = Date.now();
   const out: Cita[] = [];
@@ -77,7 +77,7 @@ export async function citasDelCliente(q: { email: string; telefono?: string }): 
     const j = (await r.json().catch(() => ({}))) as { response?: { returnvalue?: { response?: Raw[]; next_page_available?: boolean }; status?: string } };
     const list = j.response?.returnvalue?.response ?? [];
     for (const x of list) {
-      const okMail = email && String(x.customer_email ?? "").trim().toLowerCase() === email;
+      const okMail = emails.has(String(x.customer_email ?? "").trim().toLowerCase());
       const okTel = tel.length >= 7 && dig(x.customer_contact_no).endsWith(tel.slice(-10));
       if (!okMail && !okTel) continue;
       if (/cancel/i.test(String(x.status ?? ""))) continue;

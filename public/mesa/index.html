@@ -1837,6 +1837,8 @@ $("#fNew").addEventListener("submit",async e=>{
   const guestThanks=GUEST&&ses?{nombre:(GUEST.contacto||"").split(" ")[0],css:(cssAgenda(GUEST.css)||{}).nombre||GUEST.css||"tu CSS",cuando:bkWhen(doc.agenda)}:null;
   try{await db.doc("tickets/"+code).set(doc);
     if(guestThanks)setTimeout(()=>showGracias(guestThanks),300);
+    else if(ses&&doc.agenda){const ms=sesionWhenMs(doc.agenda);const t=ms?new Date(ms).toLocaleString("es-CO",{timeZone:"America/Bogota",weekday:"long",day:"numeric",month:"long",hour:"numeric",minute:"2-digit"}):bkWhen(doc.agenda);
+      setTimeout(()=>showGracias({nombre:(per.nombre||"").split(" ")[0],css:(doc.agenda.staff_name||"el equipo CSS")+" · "+doc.empresa.name,cuando:t.charAt(0).toUpperCase()+t.slice(1)+(doc.agenda.duracion?" · "+doc.agenda.duracion:""),colab:{code,reunion:!!doc.reunion}}),300)}
     $("#fNew").reset();clearEmp();renderTipos();fillPer();if(typeof renderSeg==="function")renderSeg("nCss");if($("#prioAuto"))$("#prioAuto").innerHTML="";pending=[];if(GUEST)setTimeout(()=>enterGuest(GUEST),0);renderFiles();bkReset();
     setMsg(M,ses?`Sesión ${code} registrada: ${bkWhen(doc.agenda)}.${doc.reunion?" Quedó como reunión en Zoho CRM.":doc.reunionError==="sin fecha"?" No se creó la reunión en CRM porque falta la fecha de la sesión.":doc.reunionError?" No se pudo crear la reunión en CRM: "+doc.reunionError+".":""}`:`Solicitud ${code} creada${tarea?" y registrada en CSS Tareas":""}. ${inHours(now)?"El reloj SLA ya está corriendo.":"El reloj SLA empezará "+fmt(nextStart(now))+"."}`);setMode("");
     location.hash="#tickets";select(code)}
@@ -1921,27 +1923,39 @@ function prioApply(){
 const nName=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ").trim().toLowerCase();
 const GRACIAS=["Gracias por confiar en nosotros: cada sesión es una oportunidad para que tu equipo trabaje más tranquilo.","Nos encanta acompañarte. Prepararemos la sesión con el mismo cariño con el que tú cuidas a tu equipo.","Gracias por reservar. Juntos vamos a hacer que lo complejo se vea sencillo.","Tu tiempo vale mucho: gracias por compartirlo con nosotros. ¡Nos vemos pronto!","Gracias por darnos la oportunidad de ayudarte. Así se construyen las buenas relaciones: una sesión a la vez.","Qué bueno que reservaste. Llegaremos listos para escucharte y resolver contigo."];
 // Lee las citas del cliente en Zoho Bookings: cuando aparece una nueva, la Mesa toma su fecha y hora sola.
-let citasBase=null,citasT=null,citasHasta=0;
+let citasBase=null,citasT=null,citasHasta=0,citasKey="";
+// Quién se busca en Bookings: el invitado (con su pase) o el contacto que el colaborador está agendando.
+function citasQuien(){
+  if(GUEST)return GUEST.pase?{url:"/api/publico/clientes/citas",body:{pase:GUEST.pase},key:"g:"+GUEST.email}:null;
+  if(!document.body.classList.contains("colab"))return null;
+  const ci=$("#nCon")?$("#nCon").value:"",c=ci!==""&&contacts[+ci]?contacts[+ci]:null,tel=($("#nTel")&&$("#nTel").value)||"";
+  if(!c&&!tel)return null;
+  return{url:"/api/mesa/citas",body:{emails:[c&&c.email].filter(Boolean),telefono:tel},key:"c:"+((c&&c.email)||"")+"|"+tel.replace(/\D/g,"")};
+}
+function onBookingFound(b){
+  booking=Object.assign({},b,{at:Date.now()});setMsg($("#nMsg"),"");bkRender();
+  if(GUEST){guestGracias();return}
+  if(fMode==="sesion")setTimeout(()=>$("#fNew").requestSubmit(),400);
+}
 async function citasPoll(){
-  if(!GUEST||!GUEST.pase||booking)return;
-  try{const r=await fetch("/api/publico/clientes/citas",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pase:GUEST.pase}),cache:"no-store"});
+  const q=citasQuien();if(!q||booking||q.key!==citasKey)return;
+  try{const r=await fetch(q.url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(q.body),cache:"no-store",credentials:"same-origin"});
     const j=await r.json().catch(()=>({}));
-    if(r.status===401||j.activo===false){citasHasta=0;return}
+    if(r.status===401||r.status===403||j.activo===false){citasHasta=0;return}
     const cs=Array.isArray(j.citas)?j.citas:[];
     if(citasBase===null){citasBase=new Set(cs.map(c=>c.booking_id));return}
     const nueva=cs.find(c=>!citasBase.has(c.booking_id));
-    if(nueva&&!booking){booking={booking_id:nueva.booking_id,start_time:nueva.inicio||nueva.start_time,staff_name:nueva.staff_name||"",service_name:nueva.service_name||"",duracion:nueva.duracion||bkDur||"",fuente:"bookings",at:Date.now()};
-      setMsg($("#nMsg"),"");bkRender();guestGracias()}
+    if(nueva&&!booking)onBookingFound({booking_id:nueva.booking_id,start_time:nueva.inicio||nueva.start_time,staff_name:nueva.staff_name||"",service_name:nueva.service_name||"",duracion:nueva.duracion||bkDur||"",fuente:"bookings"});
   }catch(e){}
   finally{if(!booking&&Date.now()<citasHasta)citasT=setTimeout(citasPoll,document.hidden?15000:6000)}
 }
-function citasWatch(){clearTimeout(citasT);citasBase=null;if(!GUEST||!GUEST.pase)return;citasHasta=Date.now()+45*60000;citasPoll()}
+function citasWatch(){const q=citasQuien();if(!q){clearTimeout(citasT);citasKey="";return}if(q.key===citasKey&&Date.now()<citasHasta)return;clearTimeout(citasT);citasKey=q.key;citasBase=null;citasHasta=Date.now()+45*60000;citasPoll()}
 function guestGracias(){if(!GUEST||!booking)return;showGracias({nombre:(GUEST.contacto||"").split(" ")[0],css:(cssAgenda(GUEST.css)||{}).nombre||GUEST.css||"tu CSS",cuando:(()=>{const ms=sesionWhenMs(booking);if(ms){const t=new Date(ms).toLocaleString("es-CO",{timeZone:"America/Bogota",weekday:"long",day:"numeric",month:"long",hour:"numeric",minute:"2-digit"});return t.charAt(0).toUpperCase()+t.slice(1)+(bkDur?" · "+bkDur:"")}return bkWhen(booking).split(" · ")[0]})()})}
 function showGracias(g){
   const old=$("#graciasOv");if(old)old.remove();
   const bot=(document.querySelector(".hero-robot")||{}).innerHTML||"";
   const ov=document.createElement("div");ov.id="graciasOv";ov.className="gr-ov";ov.setAttribute("role","dialog");ov.setAttribute("aria-modal","true");ov.setAttribute("aria-labelledby","grT");
-  ov.innerHTML=`<div class="gr-card"><span class="gr-conf" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><div class="gr-bot">${bot}</div><span class="gr-bub">¡Gracias por reservar!</span><h3 id="grT">¡Listo${g.nombre?", "+esc(g.nombre):""}! Tu sesión quedó agendada</h3><p class="gr-lbl">Fecha y hora de tu sesión</p><p class="gr-when">${IC.cal}<span>${esc(g.cuando||"")}<small>con ${esc(g.css)}</small></span></p><p class="gr-frase">“${esc(GRACIAS[Math.floor(Math.random()*GRACIAS.length)])}”</p><p class="hint">Te llegará la confirmación y el enlace de la reunión a tu correo.</p><button type="button" class="btn primary" id="grOk">${GUEST?"¡Perfecto! Volver al inicio":"¡Perfecto!"}</button></div>`;
+  ov.innerHTML=`<div class="gr-card"><span class="gr-conf" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><div class="gr-bot">${bot}</div><span class="gr-bub">¡Gracias por reservar!</span><h3 id="grT">¡Listo${g.nombre?", "+esc(g.nombre):""}! Tu sesión quedó agendada</h3><p class="gr-lbl">Fecha y hora de tu sesión</p><p class="gr-when">${IC.cal}<span>${esc(g.cuando||"")}<small>con ${esc(g.css)}</small></span></p><p class="gr-frase">“${esc(GRACIAS[Math.floor(Math.random()*GRACIAS.length)])}”</p><p class="hint">${g.colab?`Quedó registrada como ${esc(g.colab.code)} en la Mesa${g.colab.reunion?" y como reunión en Zoho CRM":""}.`:"Te llegará la confirmación y el enlace de la reunión a tu correo."}</p><button type="button" class="btn primary" id="grOk">${GUEST?"¡Perfecto! Volver al inicio":"¡Perfecto!"}</button></div>`;
   document.body.appendChild(ov);const b=$("#grOk");b.focus();
   const close=()=>{if(GUEST){try{sessionStorage.removeItem("gv_guest")}catch(x){}location.href="/login";return}ov.remove()};b.addEventListener("click",close);ov.addEventListener("click",e=>{if(e.target===ov&&!GUEST)close()});document.addEventListener("keydown",function k(e){if(e.key==="Escape"){close();document.removeEventListener("keydown",k)}});
 }
@@ -2224,7 +2238,9 @@ function renderDur(){const box=$("#durSeg");if(!box)return;const ds=bkDs();if(bk
 function bkUrl(d,embed){
   const f=BK.campos||{},parts=[];let all=true;
   ["kam","empresa","contacto","telefono"].forEach(k=>{if(!f[k])return;if(d[k])parts.push(encodeURIComponent(f[k])+"="+encodeURIComponent(d[k]));else all=false});
-  if(GUEST){[["name",GUEST.contacto],["email",GUEST.email],["phone",String(GUEST.telefono||"").replace(/[^\d+]/g,"")]].forEach(([k,v])=>{if(v)parts.push(k+"="+encodeURIComponent(v))})}
+  {const ci=$("#nCon")?$("#nCon").value:"",c=!GUEST&&ci!==""&&contacts[+ci]?contacts[+ci]:null;
+   const who=GUEST?[GUEST.contacto,GUEST.email,GUEST.telefono]:c?[c.name,c.email,$("#nTel").value||c.phone]:[];
+   [["name",who[0]],["email",who[1]],["phone",String(who[2]||"").replace(/[^\d+]/g,"")]].forEach(([k,v])=>{if(v)parts.push(k+"="+encodeURIComponent(v))})}
   parts.push("timezone="+encodeURIComponent("America/Bogota"));
   if(all)parts.push("directBooknow=true");
   const base=bkBase().replace(/[#?].*$/,"").replace(/\/$/,""),qs=parts.join("&");
@@ -2248,11 +2264,12 @@ function bkRender(){
   $("#bkMiss").innerHTML=miss.length?`<div class="msg">Completa ${esc(miss.join(", "))} arriba y el calendario los tomará solo. Si no, Zoho Bookings te los pedirá.</div>`:`<p class="hint" style="margin:0 0 8px">Datos listos: solo elige ${GUEST?"":"el CSS, "}el día y la hora. La cita se confirma al instante.</p>`;
   if(!canFrame){$("#bkFrameBox").innerHTML=`<div class="empty" style="padding:24px">El calendario se muestra dentro de la página cuando está publicada. Aquí puedes abrirlo con tus datos en otra pestaña.</div>`;return}
   if(url!==bkSrc){clearTimeout(bkT);bkT=setTimeout(()=>{bkSrc=url;$("#bkFrame").src=url},700)}
+  if(!GUEST)citasWatch();
 }
 function bkReset(){booking=null;bkSrc="";bkTouched=false;const f=$("#bkFrame");if(f)f.removeAttribute("src");bkAuto();bkRender()}
 function bkAuto(){$("#bkOn").checked=fMode==="sesion";}
 const BK_ORIG=[location.origin,"https://gv-actas.vercel.app","https://dtorresg07.github.io"];
-window.addEventListener("message",e=>{if(!BK_ORIG.includes(e.origin)||!e.data||e.data.type!=="gv-booking")return;booking=Object.assign({},e.data.params,{at:Date.now()});setMsg($("#nMsg"),"");bkRender();if(GUEST){guestGracias();return}if(fMode==="sesion")setTimeout(()=>$("#fNew").requestSubmit(),400)});
+window.addEventListener("message",e=>{if(!BK_ORIG.includes(e.origin)||!e.data||e.data.type!=="gv-booking")return;onBookingFound(e.data.params)});
 $("#bkOn").addEventListener("change",()=>{bkTouched=true;bkRender()});
 $("#nTipo").addEventListener("change",()=>{bkAuto();bkRender()});
 

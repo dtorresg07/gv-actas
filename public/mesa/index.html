@@ -246,7 +246,7 @@ body{background:#f7f8fa}
 @media(max-width:700px){.gb-data .grid3{grid-template-columns:1fr}}
 body.guest #nav,body.guest #ctaNew,body.guest #clock,body.guest .clock,body.guest .hero .kpis,body.guest .modes,body.guest .nf-head .hint,body.guest .reqby,body.guest #empClear,body.guest #conAddBtn,body.guest #conNew,body.guest #navAjustes,body.guest #empHint,body.guest #bkOpen{display:none!important}
 body.guest #nTel{background:var(--g1)}
-body.guest #sesCssWrap{display:none!important}
+body.guest #sesCssWrap,body.guest label[for="nTema"],body.guest #nTema{display:none!important}
 .gcard{display:flex;align-items:center;gap:14px;margin-top:4px;padding:14px 18px;background:#fff;border:1px solid var(--g2);border-left:4px solid var(--y);border-radius:14px;box-shadow:var(--sh-sm)}
 .gcard b{display:block;font:700 17px/1.25 var(--disp);color:var(--g6)}.gcard small{display:block;color:var(--g5);font-size:14px}
 .gcard .gav{width:44px;height:44px;border-radius:50%;background:var(--y);color:#3d3d3d;display:grid;place-items:center;font:700 16px var(--disp);flex:none}
@@ -439,6 +439,7 @@ body.gated #clock,body.gated #whoBox{display:none}
 .gr-when{display:inline-flex;align-items:center;gap:10px;background:#fffaeb;border:1px solid #fff1c2;border-radius:14px;padding:10px 16px;margin:0 0 12px;text-align:left;font-weight:700}
 .gr-when .ic{width:22px;height:22px;color:#b38000;flex:none}
 .gr-when small{display:block;font-weight:600;color:#646464}
+.gr-lbl{margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#646464}
 .gr-frase{font-size:16px;line-height:1.5;color:#4e4e4e;margin:4px 6px 8px;font-style:italic}
 .gr-card .btn{margin-top:8px;min-width:160px}
 .gr-conf i{position:absolute;top:-10px;width:8px;height:14px;border-radius:2px;opacity:0;animation:conf 2.4s ease-in 1}
@@ -1924,9 +1925,9 @@ function showGracias(g){
   const old=$("#graciasOv");if(old)old.remove();
   const bot=(document.querySelector(".hero-robot")||{}).innerHTML||"";
   const ov=document.createElement("div");ov.id="graciasOv";ov.className="gr-ov";ov.setAttribute("role","dialog");ov.setAttribute("aria-modal","true");ov.setAttribute("aria-labelledby","grT");
-  ov.innerHTML=`<div class="gr-card"><span class="gr-conf" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><div class="gr-bot">${bot}</div><span class="gr-bub">¡Gracias por reservar!</span><h3 id="grT">¡Listo${g.nombre?", "+esc(g.nombre):""}! Tu sesión quedó agendada</h3><p class="gr-when">${IC.cal}<span>${esc(g.cuando||"")}<small>con ${esc(g.css)}</small></span></p><p class="gr-frase">“${esc(GRACIAS[Math.floor(Math.random()*GRACIAS.length)])}”</p><p class="hint">Te llegará la confirmación y el enlace de la reunión a tu correo.</p><button type="button" class="btn primary" id="grOk">¡Perfecto!</button></div>`;
+  ov.innerHTML=`<div class="gr-card"><span class="gr-conf" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><div class="gr-bot">${bot}</div><span class="gr-bub">¡Gracias por reservar!</span><h3 id="grT">¡Listo${g.nombre?", "+esc(g.nombre):""}! Tu sesión quedó agendada</h3><p class="gr-lbl">Fecha y hora de tu sesión</p><p class="gr-when">${IC.cal}<span>${esc(g.cuando||"")}<small>con ${esc(g.css)}</small></span></p><p class="gr-frase">“${esc(GRACIAS[Math.floor(Math.random()*GRACIAS.length)])}”</p><p class="hint">Te llegará la confirmación y el enlace de la reunión a tu correo.</p><button type="button" class="btn primary" id="grOk">${GUEST?"¡Perfecto! Volver al inicio":"¡Perfecto!"}</button></div>`;
   document.body.appendChild(ov);const b=$("#grOk");b.focus();
-  const close=()=>ov.remove();b.addEventListener("click",close);ov.addEventListener("click",e=>{if(e.target===ov)close()});document.addEventListener("keydown",function k(e){if(e.key==="Escape"){close();document.removeEventListener("keydown",k)}});
+  const close=()=>{if(GUEST){try{sessionStorage.removeItem("gv_guest")}catch(x){}location.href="/login";return}ov.remove()};b.addEventListener("click",close);ov.addEventListener("click",e=>{if(e.target===ov&&!GUEST)close()});document.addEventListener("keydown",function k(e){if(e.key==="Escape"){close();document.removeEventListener("keydown",k)}});
 }
 function cssAgenda(name){const m=((window.GV_CONFIG||{}).bookings||{}).porCss||{};const k=Object.keys(m).find(k=>nName(k)===nName(name));return k?Object.assign({nombre:k},m[k]):null}
 const maskTel=t=>{const d=String(t||"").replace(/\D/g,"");return d.length>4?"••• ••• "+d.slice(-4):d};
@@ -2276,9 +2277,8 @@ function updSummary(){
     ["Empresa",f.empresa?empSel.name:"Falta elegirla",f.empresa?"ok":"todo"],
     ["Contacto",f.c?f.c.name+($("#nTel").value?" · "+$("#nTel").value:""):f.contacto?"Sin contactos en Zoho":"Falta elegirlo",f.c?"ok":f.contacto?"opt":"todo"],
     ["Solicita",f.per?[f.perObj.nombre,f.perObj.cargo].filter(Boolean).join(" · "):"Conecta tu Zoho",f.per?"ok":"todo"]];
-  const items=fMode==="sesion"?base.concat([
-    ["Tema",$("#nTema").value.trim()||"Sin tema (opcional)",$("#nTema").value.trim()?"ok":"opt"],
-    ["Duración",bkDur||"—","ok"],["Día y hora",f.booked?bkWhen(booking):"Falta elegir en el calendario",f.booked?"ok":"todo"]]):base.concat([
+  const items=fMode==="sesion"?base.concat((GUEST?[]:[["Tema",$("#nTema").value.trim()||"Sin tema (opcional)",$("#nTema").value.trim()?"ok":"opt"]]).concat([
+    ["Duración",bkDur||"—","ok"],["Día y hora",f.booked?bkWhen(booking):"Falta elegir en el calendario",f.booked?"ok":"todo"]])):base.concat([
     ["CSS responsable",$("#nCss").value||"Falta elegirlo",$("#nCss").value?"ok":"todo"],
     ["Tipo y prioridad",$("#nSit").value?$("#nTipo").value+" · "+$("#nPrio").value:"Falta la situación del cliente",$("#nSit").value?"ok":"todo"],
     ["Asunto y observaciones",f.asunto&&f.desc?$("#nAsunto").value.trim():"Falta "+[!f.asunto&&"asunto",!f.desc&&"observaciones"].filter(Boolean).join(" y "),f.asunto&&f.desc?"ok":"todo"],

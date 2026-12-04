@@ -2081,7 +2081,7 @@ async function checkMs(){
 function applyIdentity(){fillPer();if(typeof bkRender==="function")bkRender()}
 const HERO0={};
 function heroSet(h,l,e){const H=document.querySelector(".hero h1"),L=document.querySelector(".hero .lede"),E=document.querySelector(".hero .eyebrow");if(!H)return;if(!HERO0.h){HERO0.h=H.textContent;HERO0.l=L.textContent;HERO0.e=E.textContent}H.textContent=h;L.textContent=l;E.textContent=e}
-function openGate(){heroSet("Mesa de solicitudes GeoVictoria","Clientes: agenda una sesión con tu CSS en pocos pasos. Equipo GeoVictoria: crea solicitudes de revisión para tus clientes y sigue cada caso.","Acompañamiento a clientes");document.body.classList.add("gated");$("#gate").hidden=false;renderConn();window.scrollTo({top:0})}
+function openGate(){const cb=document.body.classList.contains("colab");heroSet("Mesa de solicitudes GeoVictoria",cb?"Conecta tu Zoho CRM para crear solicitudes de revisión, agendar sesiones y seguir cada caso.":"Clientes: agenda una sesión con tu CSS en pocos pasos. Equipo GeoVictoria: crea solicitudes de revisión para tus clientes y sigue cada caso.","Acompañamiento a clientes");document.body.classList.add("gated");$("#gate").hidden=false;renderConn();window.scrollTo({top:0})}
 function closeGate(){if(HERO0.h&&!GUEST)heroSet(HERO0.h,HERO0.l,HERO0.e);document.body.classList.remove("gated");$("#gate").hidden=true;route()}
 function enterGuest(g){
   GUEST=g;try{sessionStorage.setItem("gv_guest",JSON.stringify(g))}catch(e){}
@@ -2122,6 +2122,9 @@ $("#guestData").addEventListener("submit",e=>{
 });
 async function initConn(){
   try{const g=JSON.parse(sessionStorage.getItem("gv_guest")||"null");if(g&&g.email){enterGuest(g);return}}catch(e){}
+  // Colaborador con sesión en la app (correo corporativo): no se muestra la opción "Soy cliente".
+  try{const r=await fetch("/api/auth/session",{cache:"no-store",credentials:"same-origin"});const j=r.ok?await r.json():null;
+    if(j&&j.user&&j.user.email){document.body.classList.add("colab");const gb=$("#guestBox"),go=document.querySelector(".gw-or");if(gb)gb.hidden=true;if(go)go.hidden=true;}}catch(e){}
   renderConn();
   if(!mcp){openGate();return}
   try{if(window.GV_RT.autoConnect&&await window.GV_RT.autoConnect()){await Promise.all([checkZoho(),checkMs()]);if(conn.zoho.state==="ok"&&conn.ms.state==="ok"){closeGate();return}}}catch(e){}

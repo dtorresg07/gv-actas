@@ -46,6 +46,14 @@ export function ClienteAcceso() {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setMsg(j.error ?? "No pudimos guardar tus datos. Intenta de nuevo."); return; }
       setFin({ empresa: j.empresa, css: j.css, nombre: j.nombre }); setPaso("listo");
+      // Acceso directo a "Agenda una sesión con tu CSS" en la Mesa, con los datos ya cargados.
+      try {
+        sessionStorage.setItem("gv_guest", JSON.stringify({
+          nit: j.nit ?? nit.replace(/\D/g, ""), empresa: j.empresa, css: j.css ?? "", cssCorreo: "",
+          contacto: datos.nombre.trim().replace(/\s+/g, " "), email: datos.correo.trim().toLowerCase(), telefono: datos.telefono.trim(), cargo: datos.cargo.trim(),
+        }));
+      } catch { /* sin almacenamiento: entra por el NIT en la Mesa */ }
+      setTimeout(() => { window.location.href = "/mesa"; }, 1800);
     } catch { setMsg("No pudimos conectarnos. Revisa tu internet e intenta de nuevo."); }
     finally { setBusy(false); }
   }
@@ -58,8 +66,8 @@ export function ClienteAcceso() {
         <span className="cli-check" aria-hidden="true">✓</span>
         <h2>¡Listo, {fin.nombre}!</h2>
         <p>Tu acceso quedó asociado a <b>{fin.empresa}</b>.{fin.css ? <> Tu CSS asignada es <b>{fin.css}</b>.</> : null}</p>
-        <p className="muted">Te avisaremos al correo que registraste cuando tu espacio de cliente esté disponible.</p>
-        <button type="button" className="link-btn" onClick={() => { setPaso("nit"); setNit(""); setCuentas(null); setCuenta(null); setFin(null); }}>Registrar otra persona</button>
+        <p className="muted">Te llevamos a agendar una sesión con tu CSS…</p>
+        <a className="btn btn-primary" href="/mesa">Ir a agendar mi sesión</a>
       </div>
     );
   }

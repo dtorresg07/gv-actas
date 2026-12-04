@@ -32,5 +32,5 @@ export async function POST(req: Request) {
     creado: now, actualizado: now, ip: ip(req),
   });
   console.log("Cliente registrado:", reg.cuenta.name, reg.cuenta.id ?? "(sin id)", reg.correo);
-  return Response.json({ ok: true, empresa: cuenta.name, css: cuenta.css ?? null, nombre: reg.nombre.split(" ")[0] });
+  return Response.json({ ok: true, empresa: cuenta.name, css: cuenta.css ?? null, nombre: reg.nombre.split(" ")[0], nit: cuenta.nit });
 }

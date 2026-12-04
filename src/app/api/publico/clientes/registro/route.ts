@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { buscarCuentaPorNit, guardarRegistro, soloDigitos } from "@/lib/clientes";
 import { store } from "@/lib/store";
+import { crearPase } from "@/lib/bookings";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -32,5 +33,6 @@ export async function POST(req: Request) {
     creado: now, actualizado: now, ip: ip(req),
   });
   console.log("Cliente registrado:", reg.cuenta.name, reg.cuenta.id ?? "(sin id)", reg.correo);
-  return Response.json({ ok: true, empresa: cuenta.name, css: cuenta.css ?? null, nombre: reg.nombre.split(" ")[0], nit: cuenta.nit });
+  return Response.json({ ok: true, empresa: cuenta.name, css: cuenta.css ?? null, nombre: reg.nombre.split(" ")[0], nit: cuenta.nit,
+    pase: crearPase({ email: reg.correo, telefono: reg.telefono, empresa: cuenta.name }) });
 }

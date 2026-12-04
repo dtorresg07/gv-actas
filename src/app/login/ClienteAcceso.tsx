@@ -50,7 +50,7 @@ export function ClienteAcceso() {
       try {
         sessionStorage.setItem("gv_guest", JSON.stringify({
           nit: j.nit ?? nit.replace(/\D/g, ""), empresa: j.empresa, css: j.css ?? "", cssCorreo: "",
-          contacto: datos.nombre.trim().replace(/\s+/g, " "), email: datos.correo.trim().toLowerCase(), telefono: datos.telefono.trim(), cargo: datos.cargo.trim(),
+          contacto: datos.nombre.trim().replace(/\s+/g, " "), email: datos.correo.trim().toLowerCase(), telefono: datos.telefono.trim(), cargo: datos.cargo.trim(), pase: j.pase ?? "",
         }));
       } catch { /* sin almacenamiento: entra por el NIT en la Mesa */ }
       setTimeout(() => { window.location.href = "/mesa"; }, 1800);

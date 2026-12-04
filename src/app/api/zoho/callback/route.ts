@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { requireUser } from "@/lib/auth";
-import { FLOW_COOKIE, finishFlow } from "@/lib/zoho/connection";
+import { FLOW_COOKIE, exchangeCode, finishFlow } from "@/lib/zoho/connection";
+import { guardarBookings } from "@/lib/bookings";
 import { unseal } from "@/lib/samu/seal";
 
 export const dynamic = "force-dynamic";
@@ -19,13 +20,18 @@ export async function GET(req: Request) {
   let user;
   try { user = await requireUser(); } catch { return Response.redirect(new URL("/login", req.url), 302); }
   const p = new URL(req.url).searchParams;
-  const flow = unseal<{ state: string; email: string }>(cookies().get(FLOW_COOKIE)?.value, "zoho-flow");
+  const flow = unseal<{ state: string; email: string; kind?: "crm" | "bookings" }>(cookies().get(FLOW_COOKIE)?.value, "zoho-flow");
   cookies().delete(FLOW_COOKIE);
 
   if (p.get("error") === "no-configurado") return page(false, "La conexión con Zoho aún no está habilitada en la app.");
   if (p.get("error")) return page(false, p.get("error") === "access_denied" ? "Cancelaste la autorización. Puedes cerrar esta pestaña." : "Zoho no autorizó el acceso. Cierra esta pestaña e inténtalo de nuevo.");
   if (!flow || flow.state !== p.get("state") || flow.email !== user.email || !p.get("code")) return page(false, "El enlace venció. Cierra esta pestaña e inténtalo de nuevo.");
   try {
+    if (flow.kind === "bookings") {
+      const t = await exchangeCode(req, p.get("code")!, p.get("accounts-server"));
+      await guardarBookings({ email: user.email, refreshToken: t.refreshToken, accountsUrl: t.accountsUrl, apiDomain: t.apiDomain });
+      return page(true, "Listo: la Mesa ya puede leer las citas de Zoho Bookings. Cuando un cliente reserve, verá su fecha y hora sin escribirlas.");
+    }
     await finishFlow(req, user.email, p.get("code")!, p.get("accounts-server"));
     return page(true, "Ya puedes volver al acta y crear las tareas. Esta pestaña se cerrará sola.");
   } catch (e) {

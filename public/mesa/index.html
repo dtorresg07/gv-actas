@@ -1920,6 +1920,22 @@ function prioApply(){
 }
 const nName=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ").trim().toLowerCase();
 const GRACIAS=["Gracias por confiar en nosotros: cada sesión es una oportunidad para que tu equipo trabaje más tranquilo.","Nos encanta acompañarte. Prepararemos la sesión con el mismo cariño con el que tú cuidas a tu equipo.","Gracias por reservar. Juntos vamos a hacer que lo complejo se vea sencillo.","Tu tiempo vale mucho: gracias por compartirlo con nosotros. ¡Nos vemos pronto!","Gracias por darnos la oportunidad de ayudarte. Así se construyen las buenas relaciones: una sesión a la vez.","Qué bueno que reservaste. Llegaremos listos para escucharte y resolver contigo."];
+// Lee las citas del cliente en Zoho Bookings: cuando aparece una nueva, la Mesa toma su fecha y hora sola.
+let citasBase=null,citasT=null,citasHasta=0;
+async function citasPoll(){
+  if(!GUEST||!GUEST.pase||booking)return;
+  try{const r=await fetch("/api/publico/clientes/citas",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pase:GUEST.pase}),cache:"no-store"});
+    const j=await r.json().catch(()=>({}));
+    if(r.status===401||j.activo===false){citasHasta=0;return}
+    const cs=Array.isArray(j.citas)?j.citas:[];
+    if(citasBase===null){citasBase=new Set(cs.map(c=>c.booking_id));return}
+    const nueva=cs.find(c=>!citasBase.has(c.booking_id));
+    if(nueva&&!booking){booking={booking_id:nueva.booking_id,start_time:nueva.inicio||nueva.start_time,staff_name:nueva.staff_name||"",service_name:nueva.service_name||"",duracion:nueva.duracion||bkDur||"",fuente:"bookings",at:Date.now()};
+      setMsg($("#nMsg"),"");bkRender();guestGracias()}
+  }catch(e){}
+  finally{if(!booking&&Date.now()<citasHasta)citasT=setTimeout(citasPoll,document.hidden?15000:6000)}
+}
+function citasWatch(){clearTimeout(citasT);citasBase=null;if(!GUEST||!GUEST.pase)return;citasHasta=Date.now()+45*60000;citasPoll()}
 function guestGracias(){if(!GUEST||!booking)return;showGracias({nombre:(GUEST.contacto||"").split(" ")[0],css:(cssAgenda(GUEST.css)||{}).nombre||GUEST.css||"tu CSS",cuando:(()=>{const ms=sesionWhenMs(booking);if(ms){const t=new Date(ms).toLocaleString("es-CO",{timeZone:"America/Bogota",weekday:"long",day:"numeric",month:"long",hour:"numeric",minute:"2-digit"});return t.charAt(0).toUpperCase()+t.slice(1)+(bkDur?" · "+bkDur:"")}return bkWhen(booking).split(" · ")[0]})()})}
 function showGracias(g){
   const old=$("#graciasOv");if(old)old.remove();
@@ -2134,6 +2150,7 @@ function enterGuest(g){
   {const h=document.querySelector(".hero h1"),l=document.querySelector(".hero .lede"),e=document.querySelector(".hero .eyebrow");if(h)h.textContent="Agenda una sesión con tu CSS de GeoVictoria";if(l)l.textContent="Elige la duración, el día y la hora. Tus datos ya están cargados desde GeoVictoria y la cita se confirma al instante.";if(e)e.textContent="Acompañamiento a clientes"}
   {const lb=document.querySelector('label[for="bkWhenIn"]');if(lb)lb.textContent="¿Ya ves la confirmación de tu cita? Escribe la fecha y hora que elegiste:";const mb=$("#bkManual");if(mb)mb.textContent="Ya reservé";}
   sesCss="";if(typeof renderSesCss==="function")renderSesCss();
+  citasWatch();
   bkDur=null;renderDur();setMode("sesion");closeGate();updSummary();
 }
 document.addEventListener("click",e=>{if(e.target.closest("#guestOut")){try{sessionStorage.removeItem("gv_guest")}catch(x){}location.hash="";location.reload()}});
@@ -2207,6 +2224,7 @@ function renderDur(){const box=$("#durSeg");if(!box)return;const ds=bkDs();if(bk
 function bkUrl(d,embed){
   const f=BK.campos||{},parts=[];let all=true;
   ["kam","empresa","contacto","telefono"].forEach(k=>{if(!f[k])return;if(d[k])parts.push(encodeURIComponent(f[k])+"="+encodeURIComponent(d[k]));else all=false});
+  if(GUEST){[["name",GUEST.contacto],["email",GUEST.email],["phone",String(GUEST.telefono||"").replace(/[^\d+]/g,"")]].forEach(([k,v])=>{if(v)parts.push(k+"="+encodeURIComponent(v))})}
   parts.push("timezone="+encodeURIComponent("America/Bogota"));
   if(all)parts.push("directBooknow=true");
   const base=bkBase().replace(/[#?].*$/,"").replace(/\/$/,""),qs=parts.join("&");

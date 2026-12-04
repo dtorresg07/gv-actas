@@ -35,11 +35,13 @@ export function redirectUri(req: Request) {
   return new URL("/api/zoho/callback", process.env.NEXTAUTH_URL ?? req.url).toString();
 }
 
-export function startFlow(req: Request, email: string): string {
+export const BOOKINGS_SCOPE = "zohobookings.data.CREATE";
+
+export function startFlow(req: Request, email: string, kind: "crm" | "bookings" = "crm"): string {
   const state = crypto.randomBytes(16).toString("base64url");
-  cookies().set(FLOW_COOKIE, seal({ state, email }, "zoho-flow"), cookieOpts(600));
+  cookies().set(FLOW_COOKIE, seal({ state, email, kind }, "zoho-flow"), cookieOpts(600));
   const q = new URLSearchParams({
-    scope: SCOPES, client_id: config.zoho.clientId, response_type: "code", access_type: "offline",
+    scope: kind === "bookings" ? BOOKINGS_SCOPE : SCOPES, client_id: config.zoho.clientId, response_type: "code", access_type: "offline",
     prompt: "consent", redirect_uri: redirectUri(req), state,
   });
   return `${config.zoho.accountsUrl}/oauth/v2/auth?${q}`;
@@ -57,6 +59,14 @@ async function tokenRequest(accountsUrl: string, params: Record<string, string>)
 function safeAccounts(server: string | null): string {
   if (server && /^https:\/\/accounts\.zoho\.[a-z.]+$/.test(server)) return server;
   return config.zoho.accountsUrl;
+}
+
+/** Cambia el código de Zoho por tokens (sin guardarlos). */
+export async function exchangeCode(req: Request, code: string, accountsServer: string | null) {
+  const accountsUrl = safeAccounts(accountsServer);
+  const t = await tokenRequest(accountsUrl, { grant_type: "authorization_code", code, redirect_uri: redirectUri(req) });
+  if (!t.access_token || !t.refresh_token) throw new Error(`Zoho OAuth: ${t.error ?? "sin token"}`);
+  return { refreshToken: t.refresh_token, accessToken: t.access_token, apiDomain: t.api_domain ?? config.zoho.apiDomain, accountsUrl };
 }
 
 export async function finishFlow(req: Request, email: string, code: string, accountsServer: string | null) {

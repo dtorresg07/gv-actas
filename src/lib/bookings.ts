@@ -100,3 +100,17 @@ export function leerPase(v: string | undefined): Pase | null {
   const p = unseal<Pase>(v, PASE);
   return p && p.exp > Date.now() ? p : null;
 }
+
+/** Diagnóstico sin datos personales: ¿responde Bookings y con qué campos vienen las citas? */
+export async function probarBookings(): Promise<Record<string, unknown>> {
+  const a = await auth();
+  if (!a) return { activo: false };
+  const now = Date.now();
+  const data = { from_time: fmt(now - 2 * 3600_000), to_time: fmt(now + 60 * 86400_000), page: 1, per_page: 20 };
+  const r = await fetch(`${a.apiDomain}/bookings/v1/json/fetchappointment`, {
+    method: "POST", headers: { Authorization: `Zoho-oauthtoken ${a.token}` }, body: new URLSearchParams({ data: JSON.stringify(data) }), cache: "no-store",
+  });
+  const j = (await r.json().catch(() => ({}))) as { response?: { returnvalue?: { response?: Raw[] }; status?: string; errormessage?: string } };
+  const list = j.response?.returnvalue?.response ?? [];
+  return { activo: true, http: r.status, estado: j.response?.status ?? null, error: j.response?.errormessage ?? null, citas: list.length, campos: list[0] ? Object.keys(list[0]).sort() : [], ejemploInicio: list[0]?.start_time ?? null, inicioLeido: list[0] ? aIso(String(list[0].start_time ?? "")) : null };
+}

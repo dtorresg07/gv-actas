@@ -1,6 +1,7 @@
 import { store, storeReady } from "@/lib/store";
 import { AiError, aiDisponible, aiJSON, geminiModelos } from "@/lib/ai";
 import { redactarTicket } from "@/lib/ticketsAi";
+import { bookingsActivo, probarBookings } from "@/lib/bookings";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -16,6 +17,8 @@ export async function GET(req: Request) {
     catch (e) { console.error("Health: base de datos", (e as Error).message); db = "error"; }
   }
   const out: Record<string, unknown> = { db, version: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "local", ia: aiDisponible(req) ? "configurada" : "no" };
+  out.bookings = db === "ok" && (await bookingsActivo().catch(() => null)) ? "conectado" : "no";
+  if (new URL(req.url).searchParams.get("bookings") === "1" && out.bookings === "conectado") out.pruebaBookings = await probarBookings().catch((e) => ({ error: (e as Error).message }));
   const modelo = new URL(req.url).searchParams.get("modelo")?.replace(/[^\w.\-/]/g, "").slice(0, 60) || undefined;
   if (new URL(req.url).searchParams.get("ia") === "1" && out.ia === "configurada" && db === "ok") {
     const last = modelo || new URL(req.url).searchParams.get("demo") === "1" ? null : await store.getJSON<{ at: number; r: unknown }>("health:ia").catch(() => null);

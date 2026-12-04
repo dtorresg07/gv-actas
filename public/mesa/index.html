@@ -246,6 +246,7 @@ body{background:#f7f8fa}
 @media(max-width:700px){.gb-data .grid3{grid-template-columns:1fr}}
 body.guest #nav,body.guest #ctaNew,body.guest #clock,body.guest .clock,body.guest .hero .kpis,body.guest .modes,body.guest .nf-head .hint,body.guest .reqby,body.guest #empClear,body.guest #conAddBtn,body.guest #conNew,body.guest #navAjustes,body.guest #empHint,body.guest #bkOpen{display:none!important}
 body.guest #nTel{background:var(--g1)}
+body.guest #sesCssWrap{display:none!important}
 .gcard{display:flex;align-items:center;gap:14px;margin-top:4px;padding:14px 18px;background:#fff;border:1px solid var(--g2);border-left:4px solid var(--y);border-radius:14px;box-shadow:var(--sh-sm)}
 .gcard b{display:block;font:700 17px/1.25 var(--disp);color:var(--g6)}.gcard small{display:block;color:var(--g5);font-size:14px}
 .gcard .gav{width:44px;height:44px;border-radius:50%;background:var(--y);color:#3d3d3d;display:grid;place-items:center;font:700 16px var(--disp);flex:none}
@@ -424,6 +425,28 @@ body.gated #clock,body.gated #whoBox{display:none}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media(max-width:560px){.hcard{padding:22px 20px}.hero-robot{width:84px;height:84px}.hero-robot .robot{width:74px;height:74px}.hero-main{align-items:flex-start}.hero h1{font-size:24px!important}}
 @media(prefers-reduced-motion:reduce){.robot-float,.robot-wave,.robot-eyes,.robot-bulb,.robot-heart,.robot-halo,.robot-sparks .sp,.hcard{animation:none}}
+
+.gr-ov{position:fixed;inset:0;z-index:999;background:rgba(30,30,30,.45);display:grid;place-items:center;padding:16px;animation:fadeIn .25s ease both}
+.gr-card{position:relative;overflow:hidden;background:#fff;border-radius:22px;max-width:460px;width:100%;padding:28px 26px 24px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.25);animation:rise .45s cubic-bezier(.2,.8,.2,1) both}
+.gr-card::before{content:"";position:absolute;inset:0 0 auto;height:120px;background:linear-gradient(180deg,#fff4cc,#fff0)}
+.gr-card>*{position:relative}
+.gr-bot{width:120px;height:120px;margin:0 auto;border-radius:50%;background:radial-gradient(120% 120% at 25% 20%,#ffd75e 0%,#ffbb00 50%,#ffa800 100%);display:flex;align-items:center;justify-content:center;box-shadow:0 10px 28px rgba(255,170,0,.45),0 0 0 6px rgba(255,187,0,.15)}
+.gr-bot .robot{overflow:visible;filter:drop-shadow(0 10px 18px rgba(150,90,0,.35))}
+.gr-bot .robot-wave{animation:robotWave 1.1s ease-in-out 200ms 6 both}
+.gr-bub{display:inline-block;margin-top:12px;background:#00aff2;color:#fff;font-weight:800;border-radius:999px;padding:6px 16px;font-size:14px;position:relative}
+.gr-bub::before{content:"";position:absolute;top:-6px;left:50%;margin-left:-6px;border:6px solid transparent;border-top:0;border-bottom-color:#00aff2}
+.gr-card h3{margin:12px 0 10px;font-size:22px;color:#3c3c3c}
+.gr-when{display:inline-flex;align-items:center;gap:10px;background:#fffaeb;border:1px solid #fff1c2;border-radius:14px;padding:10px 16px;margin:0 0 12px;text-align:left;font-weight:700}
+.gr-when .ic{width:22px;height:22px;color:#b38000;flex:none}
+.gr-when small{display:block;font-weight:600;color:#646464}
+.gr-frase{font-size:16px;line-height:1.5;color:#4e4e4e;margin:4px 6px 8px;font-style:italic}
+.gr-card .btn{margin-top:8px;min-width:160px}
+.gr-conf i{position:absolute;top:-10px;width:8px;height:14px;border-radius:2px;opacity:0;animation:conf 2.4s ease-in 1}
+.gr-conf i:nth-child(odd){background:#ffbb00}.gr-conf i:nth-child(even){background:#00aff2}
+.gr-conf i:nth-child(1){left:8%;animation-delay:.1s}.gr-conf i:nth-child(2){left:20%;animation-delay:.4s}.gr-conf i:nth-child(3){left:32%;animation-delay:.2s}.gr-conf i:nth-child(4){left:46%;animation-delay:.6s}.gr-conf i:nth-child(5){left:58%;animation-delay:.3s}.gr-conf i:nth-child(6){left:70%;animation-delay:.5s}.gr-conf i:nth-child(7){left:82%;animation-delay:.15s}.gr-conf i:nth-child(8){left:92%;animation-delay:.45s}
+@keyframes conf{0%{opacity:1;transform:translateY(0) rotate(0)}100%{opacity:0;transform:translateY(420px) rotate(540deg)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.gr-ov,.gr-card,.gr-conf i,.gr-bot .robot-wave{animation:none}}
 </style>
 </head>
 <body>
@@ -1810,11 +1833,14 @@ $("#fNew").addEventListener("submit",async e=>{
       else doc.reunionError="sin fecha";}
   }
   const done=()=>{$("#fNew").reset();clearEmp();renderTipos();fillPer();if(typeof renderSeg==="function")renderSeg("nCss");if($("#prioAuto"))$("#prioAuto").innerHTML="";pending=[];if(GUEST)setTimeout(()=>enterGuest(GUEST),0);renderFiles();bkReset();setMode("")};
+  const guestThanks=GUEST&&ses?{nombre:(GUEST.contacto||"").split(" ")[0],css:(cssAgenda(GUEST.css)||{}).nombre||GUEST.css||"tu CSS",cuando:bkWhen(doc.agenda)}:null;
   try{await db.doc("tickets/"+code).set(doc);
+    if(guestThanks)setTimeout(()=>showGracias(guestThanks),300);
     $("#fNew").reset();clearEmp();renderTipos();fillPer();if(typeof renderSeg==="function")renderSeg("nCss");if($("#prioAuto"))$("#prioAuto").innerHTML="";pending=[];if(GUEST)setTimeout(()=>enterGuest(GUEST),0);renderFiles();bkReset();
     setMsg(M,ses?`Sesión ${code} registrada: ${bkWhen(doc.agenda)}.${doc.reunion?" Quedó como reunión en Zoho CRM.":doc.reunionError==="sin fecha"?" No se creó la reunión en CRM porque falta la fecha de la sesión.":doc.reunionError?" No se pudo crear la reunión en CRM: "+doc.reunionError+".":""}`:`Solicitud ${code} creada${tarea?" y registrada en CSS Tareas":""}. ${inHours(now)?"El reloj SLA ya está corriendo.":"El reloj SLA empezará "+fmt(nextStart(now))+"."}`);setMode("");
     location.hash="#tickets";select(code)}
   catch(err){
+    if(guestThanks){done();showGracias(guestThanks);$("#nSubmit").disabled=false;return}
     if(tarea){done();M.innerHTML=`<div class="msg">Tarea creada en CSS Tareas (${esc(code)}). El reloj SLA corre desde ahora${tarea.url?` · <a href="${esc(tarea.url)}" target="_blank" rel="noopener">Abrir en Zoho CRM</a>`:""}.</div>`;$("#nSubmit").disabled=false;return}
     setMsg(M,err&&err.code==="invalid_argument"?"Tu usuario de Zoho no tiene permiso en el módulo Mesa de Solicitudes. Pídelo a tu administrador de Zoho.":err&&err.code==="quota_exceeded"?"Se alcanzó el límite de almacenamiento de la página.":"No se pudo crear la solicitud. Intenta de nuevo.",true)}
   $("#nSubmit").disabled=false;
@@ -1892,6 +1918,16 @@ function prioApply(){
   if(typeof slaHint==="function")slaHint();if(typeof updSummary==="function")updSummary();return r;
 }
 const nName=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ").trim().toLowerCase();
+const GRACIAS=["Gracias por confiar en nosotros: cada sesión es una oportunidad para que tu equipo trabaje más tranquilo.","Nos encanta acompañarte. Prepararemos la sesión con el mismo cariño con el que tú cuidas a tu equipo.","Gracias por reservar. Juntos vamos a hacer que lo complejo se vea sencillo.","Tu tiempo vale mucho: gracias por compartirlo con nosotros. ¡Nos vemos pronto!","Gracias por darnos la oportunidad de ayudarte. Así se construyen las buenas relaciones: una sesión a la vez.","Qué bueno que reservaste. Llegaremos listos para escucharte y resolver contigo."];
+function guestGracias(){if(!GUEST||!booking)return;showGracias({nombre:(GUEST.contacto||"").split(" ")[0],css:(cssAgenda(GUEST.css)||{}).nombre||GUEST.css||"tu CSS",cuando:(()=>{const ms=sesionWhenMs(booking);if(ms){const t=new Date(ms).toLocaleString("es-CO",{timeZone:"America/Bogota",weekday:"long",day:"numeric",month:"long",hour:"numeric",minute:"2-digit"});return t.charAt(0).toUpperCase()+t.slice(1)+(bkDur?" · "+bkDur:"")}return bkWhen(booking).split(" · ")[0]})()})}
+function showGracias(g){
+  const old=$("#graciasOv");if(old)old.remove();
+  const bot=(document.querySelector(".hero-robot")||{}).innerHTML||"";
+  const ov=document.createElement("div");ov.id="graciasOv";ov.className="gr-ov";ov.setAttribute("role","dialog");ov.setAttribute("aria-modal","true");ov.setAttribute("aria-labelledby","grT");
+  ov.innerHTML=`<div class="gr-card"><span class="gr-conf" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><div class="gr-bot">${bot}</div><span class="gr-bub">¡Gracias por reservar!</span><h3 id="grT">¡Listo${g.nombre?", "+esc(g.nombre):""}! Tu sesión quedó agendada</h3><p class="gr-when">${IC.cal}<span>${esc(g.cuando||"")}<small>con ${esc(g.css)}</small></span></p><p class="gr-frase">“${esc(GRACIAS[Math.floor(Math.random()*GRACIAS.length)])}”</p><p class="hint">Te llegará la confirmación y el enlace de la reunión a tu correo.</p><button type="button" class="btn primary" id="grOk">¡Perfecto!</button></div>`;
+  document.body.appendChild(ov);const b=$("#grOk");b.focus();
+  const close=()=>ov.remove();b.addEventListener("click",close);ov.addEventListener("click",e=>{if(e.target===ov)close()});document.addEventListener("keydown",function k(e){if(e.key==="Escape"){close();document.removeEventListener("keydown",k)}});
+}
 function cssAgenda(name){const m=((window.GV_CONFIG||{}).bookings||{}).porCss||{};const k=Object.keys(m).find(k=>nName(k)===nName(name));return k?Object.assign({nombre:k},m[k]):null}
 const maskTel=t=>{const d=String(t||"").replace(/\D/g,"");return d.length>4?"••• ••• "+d.slice(-4):d};
 function curPer(){
@@ -2095,6 +2131,8 @@ function enterGuest(g){
   $("#whoBox").innerHTML=`<span class="who"><span class="av">${esc(ini)}</span><span class="nm">Invitado</span></span>`;
   $(".nf-head h2").textContent="Agenda una sesión con tu CSS";
   {const h=document.querySelector(".hero h1"),l=document.querySelector(".hero .lede"),e=document.querySelector(".hero .eyebrow");if(h)h.textContent="Agenda una sesión con tu CSS de GeoVictoria";if(l)l.textContent="Elige la duración, el día y la hora. Tus datos ya están cargados desde GeoVictoria y la cita se confirma al instante.";if(e)e.textContent="Acompañamiento a clientes"}
+  {const lb=document.querySelector('label[for="bkWhenIn"]');if(lb)lb.textContent="¿Ya ves la confirmación de tu cita? Escribe la fecha y hora que elegiste:";const mb=$("#bkManual");if(mb)mb.textContent="Ya reservé";}
+  sesCss="";if(typeof renderSesCss==="function")renderSesCss();
   bkDur=null;renderDur();setMode("sesion");closeGate();updSummary();
 }
 document.addEventListener("click",e=>{if(e.target.closest("#guestOut")){try{sessionStorage.removeItem("gv_guest")}catch(x){}location.hash="";location.reload()}});
@@ -2195,13 +2233,13 @@ function bkRender(){
 function bkReset(){booking=null;bkSrc="";bkTouched=false;const f=$("#bkFrame");if(f)f.removeAttribute("src");bkAuto();bkRender()}
 function bkAuto(){$("#bkOn").checked=fMode==="sesion";}
 const BK_ORIG=[location.origin,"https://gv-actas.vercel.app","https://dtorresg07.github.io"];
-window.addEventListener("message",e=>{if(!BK_ORIG.includes(e.origin)||!e.data||e.data.type!=="gv-booking")return;booking=Object.assign({},e.data.params,{at:Date.now()});setMsg($("#nMsg"),"");bkRender();if(fMode==="sesion")setTimeout(()=>$("#fNew").requestSubmit(),400)});
+window.addEventListener("message",e=>{if(!BK_ORIG.includes(e.origin)||!e.data||e.data.type!=="gv-booking")return;booking=Object.assign({},e.data.params,{at:Date.now()});setMsg($("#nMsg"),"");bkRender();if(GUEST){guestGracias();return}if(fMode==="sesion")setTimeout(()=>$("#fNew").requestSubmit(),400)});
 $("#bkOn").addEventListener("change",()=>{bkTouched=true;bkRender()});
 $("#nTipo").addEventListener("change",()=>{bkAuto();bkRender()});
 
 $("#nCon").addEventListener("change",()=>{const ci=$("#nCon").value,c=ci!==""&&contacts[+ci]?contacts[+ci]:null;$("#nTel").value=c&&c.phone?c.phone:"";bkRender()});
 $("#nTel").addEventListener("input",bkRender);
-$("#bkManual").addEventListener("click",()=>{const w=$("#bkWhenIn").value;if(!w){setMsg($("#nMsg"),"Indica la fecha y hora de la sesión que agendaste, así queda la reunión en Zoho CRM.","err");$("#bkWhenIn").focus();return}booking={manual:true,start_time:w+":00-05:00",duracion:bkDur||"",at:Date.now()};setMsg($("#nMsg"),"");bkRender();if(fMode==="sesion")setTimeout(()=>$("#fNew").requestSubmit(),300)});
+$("#bkManual").addEventListener("click",()=>{const w=$("#bkWhenIn").value;if(!w){setMsg($("#nMsg"),"Indica la fecha y hora de la sesión que agendaste, así queda la reunión en Zoho CRM.","err");$("#bkWhenIn").focus();return}booking={manual:true,start_time:w+":00-05:00",duracion:bkDur||"",at:Date.now()};setMsg($("#nMsg"),"");bkRender();if(GUEST){guestGracias();return}if(fMode==="sesion")setTimeout(()=>$("#fNew").requestSubmit(),300)});
 $("#bkBox").addEventListener("click",e=>{if(e.target.closest("#bkRedo")){booking=null;bkSrc="";bkRender()}});
 try{const last=JSON.parse(sessionStorage.getItem("gv_booking_last")||"null");if(last){booking=Object.assign({},last,{at:Date.now()});sessionStorage.removeItem("gv_booking_last")}}catch(e){}
 
@@ -2290,7 +2328,7 @@ setInterval(()=>{renderClock();renderKPIs();renderList();if(sel&&!typing())rende
   if(canWrite===false)setMsg($("#globalMsg"),"Tienes acceso de solo lectura.");
   if(!db){setMsg($("#globalMsg"),"No se pudo leer la Mesa de Solicitudes en Zoho. Revisa tu conexión o avisa al administrador de Zoho.",true);$("#list").innerHTML="";return}
   db.doc("config/main").onSnapshot(s=>{const d=s.exists&&s.data();cfg=d&&Array.isArray(d.tipos)&&d.tipos.length?{tipos:d.tipos,festivos:d.festivos!==false,almuerzo:d.almuerzo===null?null:d.almuerzo&&typeof d.almuerzo==="object"&&!(d.almuerzo.ini==="12:00"&&d.almuerzo.fin==="13:00")?d.almuerzo:ALM_DEF,personas:Array.isArray(d.personas)?d.personas:[],prioridades:Array.isArray(d.prioridades)&&d.prioridades.length===3?d.prioridades:PRIO_DEF}:DEF;renderTipos();renderKPIs();renderList();renderDetail()},()=>{});
-  const timer=setTimeout(()=>setMsg($("#globalMsg"),"Las solicitudes tardan en cargar; puede que lo que ves no esté actualizado.",true),10000);
+  const timer=setTimeout(()=>{if(!GUEST)setMsg($("#globalMsg"),"Las solicitudes tardan en cargar; puede que lo que ves no esté actualizado.",true)},10000);
   db.collection("tickets").orderBy("createdAt","desc").limit(1000).onSnapshot(s=>{
     if(!s.metadata.fromCache){clearTimeout(timer);if($("#globalMsg .err"))setMsg($("#globalMsg"),"")}
     tickets=s.docs.map(d=>d.data()).filter(t=>t&&t.code&&t.createdAt);lastLoad=Date.now();

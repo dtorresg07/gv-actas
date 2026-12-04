@@ -2,6 +2,7 @@ import { authOptions, loginMode, accessKeyRequired } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { LoginButtons } from "./LoginButtons";
 import { RoleTabs } from "./RoleTabs";
+import { ClienteAcceso } from "./ClienteAcceso";
 import { YoTeAyudo } from "@/components/YoTeAyudo";
 
 export const dynamic = "force-dynamic";
@@ -44,14 +45,7 @@ export default function LoginPage({ searchParams }: { searchParams: { error?: st
               {error && <div className="notice err" role="alert" style={{ marginBottom: 16, textAlign: "left" }}>{error}</div>}
               <LoginButtons providers={providers} domains={domains} mode={loginMode} keyRequired={accessKeyRequired()} />
             </>}
-            cliente={
-              // Espacio de clientes reservado: se habilitará más adelante (por ahora no muestra herramientas).
-              <div className="client-soon">
-                <span className="soon-badge">Próximamente</span>
-                <h2>Estamos preparando tu espacio</h2>
-                <p>Muy pronto podrás ingresar aquí como cliente de GeoVictoria.</p>
-              </div>
-            }
+            cliente={<ClienteAcceso />}
           />
         </div>
       </section>

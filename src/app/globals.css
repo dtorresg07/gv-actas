@@ -608,3 +608,31 @@ body:has(.sidenav) .topbar { margin-left: -232px; }
 .tk-next details summary { cursor: pointer; font-weight: 700; font-size: 14px; }
 .tk-msg { border: 1px solid var(--border); border-radius: var(--r-md); margin: 8px 0; max-height: 220px; }
 @media (max-width: 560px) { .tk-checks { grid-template-columns: 1fr; } }
+
+/* Acceso de clientes por NIT */
+.cli-steps { display: flex; gap: 8px; list-style: none; margin: 0 0 4px; padding: 0; }
+.cli-steps li { display: flex; align-items: center; gap: 8px; flex: 1; font-size: 13px; font-weight: 700; color: var(--text-muted); border-bottom: 3px solid var(--border); padding-bottom: 8px; }
+.cli-steps li span { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--border); color: #fff; font-size: 12px; }
+.cli-steps li.on { color: var(--text); border-color: var(--gv-yellow); }
+.cli-steps li.on span { background: var(--gv-yellow); color: #3c3c3c; }
+.cli-steps li.done { border-color: #9be2b8; }
+.cli-steps li.done span { background: #1f9d55; }
+.cli-row { display: flex; gap: 8px; }
+.cli-row .input { flex: 1 1 auto; min-width: 0; width: auto; }
+.cli-row .btn { flex: none; width: auto; padding-left: 22px; padding-right: 22px; }
+.cli-cuentas { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; animation: rise var(--t) var(--ease); }
+.cli-cuenta { display: flex; align-items: center; gap: 12px; text-align: left; width: 100%; border: 1.5px solid var(--border); background: #fff; border-radius: var(--r-md, 12px); padding: 12px 14px; cursor: pointer; font: inherit; color: var(--text); }
+.cli-cuenta svg { flex: none; color: #b38000; }
+.cli-cuenta span { display: flex; flex-direction: column; }
+.cli-cuenta small { color: var(--text-muted); font-size: 12px; }
+.cli-cuenta:hover { border-color: #ffd54a; }
+.cli-cuenta.on { border-color: var(--gv-yellow); background: #fffaeb; box-shadow: 0 0 0 3px rgba(255,187,0,.18); }
+.cli-picked { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: #fffaeb; border: 1px solid #fff1c2; border-radius: var(--r-md, 12px); padding: 10px 14px; font-size: 14px; }
+.cli-picked span { color: var(--text-muted); font-size: 12px; width: 100%; }
+.cli-picked b { flex: 1; }
+.cli-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 480px) { .cli-2 { grid-template-columns: 1fr; } }
+.cli-ok { text-align: center; border: 1px solid #c8eed8; background: #f3fbf6; border-radius: var(--r-lg); padding: 28px 20px; animation: rise var(--t) var(--ease); }
+.cli-ok h2 { margin: 10px 0 6px; font-size: 20px; }
+.cli-ok p { margin: 0 0 8px; }
+.cli-check { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #1f9d55; color: #fff; font-size: 22px; font-weight: 800; }

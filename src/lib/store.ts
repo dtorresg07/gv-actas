@@ -38,6 +38,8 @@ function memory(cmd: Cmd): unknown {
     case "SREM": { const s = mem.sets.get(key); a.forEach((x) => s?.delete(x)); return a.length; }
     case "SMEMBERS": return [...(mem.sets.get(key) ?? [])];
     case "MGET": return [key, ...a].map((x) => mem.kv.get(x) ?? null);
+    case "INCR": { const n = Number(mem.kv.get(key) ?? 0) + 1; mem.kv.set(key, String(n)); return n; }
+    case "EXPIRE": return 1;
     default: throw new Error(`Comando no soportado: ${op}`);
   }
 }
@@ -50,6 +52,8 @@ export const store = {
   async list<T>(key: string, n = 50): Promise<T[]> { return ((await redis<string[]>(["LRANGE", k(key), 0, n - 1])) ?? []).map((x) => JSON.parse(x) as T); },
   async sadd(key: string, ...members: string[]) { if (members.length) await redis(["SADD", k(key), ...members]); },
   async srem(key: string, ...members: string[]) { if (members.length) await redis(["SREM", k(key), ...members]); },
+  /** Contador con vencimiento (para limitar intentos). */
+  async incr(key: string, ttlSeconds: number): Promise<number> { const n = await redis<number>(["INCR", k(key)]); if (n === 1) await redis(["EXPIRE", k(key), ttlSeconds]); return n; },
   async smembers(key: string): Promise<string[]> { return (await redis<string[]>(["SMEMBERS", k(key)])) ?? []; },
   async mgetJSON<T>(keys: string[]): Promise<(T | null)[]> {
     if (!keys.length) return [];

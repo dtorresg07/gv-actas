@@ -448,6 +448,48 @@ body.gated #clock,body.gated #whoBox{display:none}
 @keyframes conf{0%{opacity:1;transform:translateY(0) rotate(0)}100%{opacity:0;transform:translateY(420px) rotate(540deg)}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.gr-ov,.gr-card,.gr-conf i,.gr-bot .robot-wave{animation:none}}
+
+/* Solicitudes: pestañas y lista */
+.ktabs{display:grid;grid-template-columns:1fr 1fr;gap:0;border-bottom:1px solid var(--g2);background:#fcfcfd;border-radius:16px 16px 0 0;overflow:hidden}
+.ktabs button{display:flex;align-items:center;gap:12px;padding:16px 18px;border:0;border-bottom:3px solid transparent;background:transparent;font:inherit;text-align:left;cursor:pointer;color:var(--g5);transition:background .15s,border-color .15s}
+.ktabs button+button{border-left:1px solid var(--g2)}
+.ktabs button:hover{background:#fff}
+.ktabs button[aria-selected="true"]{background:#fff;border-bottom-color:var(--y);color:var(--g6)}
+.ktabs button[data-v="sesion"][aria-selected="true"]{border-bottom-color:var(--b)}
+.kt-ic{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#fff4cc;color:#b38000}
+.kt-ic.b{background:var(--b0);color:#0081b3}
+.kt-ic .ic{width:22px;height:22px}
+.kt-l{display:flex;flex-direction:column;min-width:0;flex:1}
+.kt-l b{font-size:15.5px;color:inherit;line-height:1.2}
+.kt-l small{font-size:12.5px;color:var(--g5);font-weight:500}
+.kt-n{flex:none;min-width:28px;padding:3px 9px;border-radius:999px;background:var(--g1);color:var(--g6);font-weight:800;font-size:13px;text-align:center}
+.ktabs button[aria-selected="true"] .kt-n{background:var(--y);color:#3c3c3c}
+.ktabs button[data-v="sesion"][aria-selected="true"] .kt-n{background:var(--b);color:#fff}
+.listcol[data-kind="sesion"] #fp,.listcol[data-kind="sesion"] #ft,.listcol[data-kind="sesion"] #fseg [data-v="late"]{display:none!important}
+.filters{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}
+.filters .search{grid-column:1/-1}
+.listcol[data-kind="sesion"] .filters{grid-template-columns:1fr}
+.seg#fseg{flex-wrap:nowrap}
+.row{align-items:center}
+.row.st-ses{grid-template-columns:64px minmax(0,1fr) 170px}
+.dtile{width:60px;border-radius:14px;background:var(--b0);border:1px solid #bfe9fb;text-align:center;padding:6px 4px;line-height:1.1;align-self:start}
+.dtile span{display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:#0081b3;letter-spacing:.04em}
+.dtile b{display:block;font-size:24px;color:var(--g6);margin:1px 0}
+.dtile small{display:block;font-size:11px;font-weight:700;color:var(--g5);margin-top:3px}
+.dtile.past{background:var(--g0);border-color:var(--g2)}.dtile.past span{color:var(--g5)}
+.dtile.none{background:#fff7e6;border-color:#ffe28a}
+#logoutBtn{display:inline-flex;align-items:center;gap:6px}
+#logoutBtn .ic{width:16px;height:16px}
+@media(max-width:700px){.ktabs button{padding:12px;gap:8px}.kt-l small{display:none}.kt-ic{width:32px;height:32px}.row.st-ses{grid-template-columns:56px minmax(0,1fr)}.row.st-ses .sla{grid-column:2}.lo-t{display:none}.filters{grid-template-columns:1fr}}
+
+@media(min-width:601px){.top .wrap{flex-wrap:nowrap;gap:12px}.clock{min-width:0;max-width:340px;overflow:hidden;white-space:nowrap}.clock #clockTxt{overflow:hidden;text-overflow:ellipsis}#whoBox .nm{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:middle}#ctaNew{white-space:nowrap}}
+@media(min-width:601px) and (max-width:1450px){.clock{display:none}}
+.top .brand,#logoutBtn{white-space:nowrap;flex:none}
+.ktabs button{padding:14px;gap:10px}
+.kt-ic{width:36px;height:36px}
+.kt-l b,.kt-l small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kt-l b{font-size:15px}
+#fseg button{padding:7px 12px;font-size:13.5px;min-height:36px}
 </style>
 </head>
 <body>
@@ -456,6 +498,7 @@ body.gated #clock,body.gated #whoBox{display:none}
   <div class="grow"></div>
   <div class="clock" id="clock"><span class="dot"></span><span id="clockTxt">Cargando…</span></div>
   <span id="whoBox"></span>
+  <button type="button" class="btn outline sm" id="logoutBtn" title="Cerrar sesión"><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span class="lo-t">Cerrar sesión</span></button>
   <a class="btn primary" href="#nueva" id="ctaNew"><svg class="ic s" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Nueva solicitud</a>
 </div></header>
 <section class="hero"><div class="wrap">
@@ -519,10 +562,9 @@ body.gated #clock,body.gated #whoBox{display:none}
   <section class="view" id="v-tickets">
     <div class="board" id="board">
       <div class="listcol card">
-        <div class="kindseg" id="fk" role="group" aria-label="Qué quieres ver">
-          <button type="button" data-v="" aria-pressed="true">Todo el historial <span id="kAll"></span></button>
-          <button type="button" data-v="sesion" aria-pressed="false">Reuniones agendadas <span id="kSes"></span></button>
-          <button type="button" data-v="apoyo" aria-pressed="false">Solicitudes de revisión <span id="kApo"></span></button>
+        <div class="ktabs" id="fk" role="tablist" aria-label="Qué quieres ver">
+          <button type="button" role="tab" data-v="apoyo" aria-selected="true"><span class="kt-ic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg></span><span class="kt-l"><b>Solicitudes de revisión</b><small>Casos con tiempo de respuesta</small></span><span class="kt-n" id="kApo"></span></button>
+          <button type="button" role="tab" data-v="sesion" aria-selected="false"><span class="kt-ic b"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg></span><span class="kt-l"><b>Agendar reunión</b><small>Sesiones con el equipo CSS</small></span><span class="kt-n" id="kSes"></span></button>
         </div>
         <div class="seg" id="fseg" role="tablist" aria-label="Estado de las solicitudes">
           <button type="button" role="tab" data-v="open" aria-selected="true">Abiertas <span id="cOpen"></span></button>
@@ -1462,31 +1504,38 @@ function filtered(){
   const r=tickets.filter(t=>(!fKind||(fKind==="sesion")===!!isSes(t))&&(e==="all"||(e==="late"?(isOpen(t)&&!isSes(t)&&sla(t,now0).late):e==="open"?isOpen(t):!isOpen(t)))&&(!tp||t.tipo===tp)&&(!fp||t.prioridad===fp)&&
     (fCss==="all"||(fCss==="mine"?((t.css&&t.css.correo&&me&&t.css.correo.toLowerCase()===String(me).toLowerCase())||(t.solicitante&&me&&String(t.solicitante.correo).toLowerCase()===String(me).toLowerCase())):cssName(t)===fCss))&&
     (!q||[t.code,t.asunto,t.prioridad,t.empresa&&t.empresa.name,t.contacto&&t.contacto.name,t.solicitante&&t.solicitante.nombre,t.solicitante&&t.solicitante.area].join(" ").toLowerCase().includes(q)));
-  if(e==="open"||e==="late"){const now=Date.now();r.sort((a,b)=>sla(a,now).left-sla(b,now).left)}
+  if(fKind==="sesion"){const w=t=>sesionWhenMs(t.agenda)||0;r.sort(e==="open"?(a,b)=>(w(a)||9e15)-(w(b)||9e15):(a,b)=>w(b)-w(a))}
+  else if(e==="open"||e==="late"){const now=Date.now();r.sort((a,b)=>sla(a,now).left-sla(b,now).left)}
   return r;
 }
-let fCss="all",lastLoad=0,fKind="";
+let fCss="all",lastLoad=0,fKind="apoyo";
 function renderChips(){const b=$("#fcss");if(!b)return;const R=(((window.GV_CONFIG||{}).cssTareas)||{}).responsables||[];
   const opts=[["all","Todas"],["mine","Mías"]].concat(R.map(x=>[x.nombre,x.nombre]));
   b.innerHTML=opts.map(([v,l])=>`<button type="button" data-v="${esc(v)}" aria-pressed="${fCss===v}">${esc(l)}</button>`).join("")}
 function renderEstados(){
-  const now=Date.now(),e=$("#fe").value,c={open:tickets.filter(isOpen).length,late:tickets.filter(t=>isOpen(t)&&!isSes(t)&&sla(t,now).late).length,done:tickets.filter(t=>!isOpen(t)).length,all:tickets.length};
+  const now=Date.now(),e=$("#fe").value,K=tickets.filter(t=>!fKind||(fKind==="sesion")===!!isSes(t)),c={open:K.filter(isOpen).length,late:K.filter(t=>isOpen(t)&&!isSes(t)&&sla(t,now).late).length,done:K.filter(t=>!isOpen(t)).length,all:K.length};
   document.querySelectorAll("#fseg button").forEach(b=>{b.setAttribute("aria-selected",String(b.dataset.v===e));b.classList.toggle("bad",b.dataset.v==="late"&&c.late>0)});
-  {const k=$("#fk");if(k){k.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===fKind)));const ns=tickets.filter(isSes).length;$("#kAll").textContent=tickets.length;$("#kSes").textContent=ns;$("#kApo").textContent=tickets.length-ns}}
+  {const k=$("#fk");if(k){k.querySelectorAll("button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.v===fKind)));const ns=tickets.filter(isSes).length;$("#kSes").textContent=ns;$("#kApo").textContent=tickets.length-ns;
+    const lc=k.closest(".listcol");if(lc)lc.dataset.kind=fKind;const ses=fKind==="sesion",L={open:ses?"Próximas":"Abiertas",done:ses?"Realizadas":"Resueltas y cerradas"};
+    document.querySelectorAll("#fseg button").forEach(b=>{const n=b.querySelector("span");if(L[b.dataset.v]&&b.firstChild&&b.firstChild.nodeType===3)b.firstChild.textContent=L[b.dataset.v]+" ";});
+    const q=$("#fq");if(q)q.placeholder=ses?"Buscar empresa, tema o código":"Buscar empresa, asunto o código"}}
   $("#cOpen").textContent=c.open;$("#cLate").textContent=c.late;$("#cDone").textContent=c.done;$("#cAll").textContent=c.all;
 }
+function dtile(t){const ms=sesionWhenMs(t.agenda);if(!ms)return `<div class="dtile none"><b>?</b><span>sin fecha</span></div>`;
+  const o={timeZone:"America/Bogota"},d=new Date(ms);
+  return `<div class="dtile${ms<Date.now()?" past":""}"><span>${esc(d.toLocaleDateString("es-CO",Object.assign({weekday:"short"},o)).replace(".",""))}</span><b>${esc(d.toLocaleDateString("es-CO",Object.assign({day:"numeric"},o)))}</b><span>${esc(d.toLocaleDateString("es-CO",Object.assign({month:"short"},o)).replace(".",""))}</span><small>${esc(d.toLocaleTimeString("es-CO",Object.assign({hour:"numeric",minute:"2-digit"},o)).replace(/\s*a\.?\s*m\.?/i," am").replace(/\s*p\.?\s*m\.?/i," pm"))}</small></div>`}
 function renderList(){
   renderChips();renderEstados();
   const L=filtered(),now=Date.now();
   if($("#fCount"))$("#fCount").textContent=tickets.length?`${L.length} de ${tickets.length}${lastLoad?" · actualizado "+new Date(lastLoad).toLocaleTimeString("es-CO",{hour:"2-digit",minute:"2-digit",timeZone:"America/Bogota"}):""}`:"";
   if(!tickets.length){$("#list").innerHTML=`<div class="empty">${IC.inbox}Aún no hay solicitudes. <a href="#nueva">Crea la primera</a>.</div>`;return}
   if(!L.length){$("#list").innerHTML=`<div class="empty">Ninguna solicitud coincide con el filtro.</div>`;return}
-  $("#list").innerHTML=L.map(t=>{const s=sla(t,now);return `<div class="row st-${s.ses?"ses":s.done?"done":(s.cls||"ok")}${sel===t.code?" sel":""}" role="button" tabindex="0" data-id="${esc(t.code)}">
-    <div><span class="code">${esc(t.code)}</span> ${isSes(t)?"":`<span class="pp ${esc(t.prioridad||"Media")}">${esc(t.prioridad||"Media")}</span> `}<span class="pill ${esc(t.estado)}">${esc(estLbl(t))}</span> <span class="pill tipo">${esc(t.tipo)}</span>
+  $("#list").innerHTML=L.map(t=>{const s=sla(t,now);return `<div class="row st-${s.ses?"ses":s.done?"done":(s.cls||"ok")}${sel===t.code?" sel":""}" role="button" tabindex="0" data-id="${esc(t.code)}">${s.ses?dtile(t):""}
+    <div><span class="code">${esc(t.code)}</span> ${isSes(t)?"":`<span class="pp ${esc(t.prioridad||"Media")}">${esc(t.prioridad||"Media")}</span> `}<span class="pill ${esc(t.estado)}">${esc(estLbl(t))}</span> ${isSes(t)?"":`<span class="pill tipo">${esc(t.tipo)}</span>`}
     <div class="t">${esc(t.empresa&&t.empresa.name)}</div><div class="s">${esc(t.asunto)}</div>
     <div class="meta">${t.css?`<span>Para <b>${esc(t.css.nombre||t.css.valor)}</b></span>`:""}${t.solicitante?`<span>De <b>${esc(t.solicitante.nombre)}</b></span>`:""}<span>${esc(fmt(t.createdAt))}</span>${t.adjuntos&&t.adjuntos.length?`<span style="white-space:nowrap">${IC.clip} ${t.adjuntos.length}</span>`:""}${(t.cambiosCategoria||[]).length?`<span>Recategorizada</span>`:""}</div>
     ${t.situacion&&t.situacion!=="No aplica"?`<span class="sit">${esc(t.situacion)}</span>`:t.saludCliente?`<span class="sit">Salud: ${esc(t.saludCliente)}</span>`:""}</div>
-    ${s.ses?`<div class="sla"><span class="sem ${s.done?"done":"ses"}">${s.done?"Realizada":"Sesión"}</span><div style="margin-top:4px;white-space:normal"><b>${esc(bkWhen(t.agenda))}</b></div></div></div>`:`<div class="sla"><span class="sem ${s.done?"done":s.cls}">${s.done?(s.late?"Cerrado tarde":"Cerrado a tiempo"):SEM[s.cls]}</span><div style="margin-top:4px"><b>${esc(dur(s.used))}</b> de ${esc(hrs(s.target/H))} h</div><div class="meter"><i class="${s.cls}" style="width:${Math.min(100,s.pct*100).toFixed(1)}%"></i></div></div></div>`}`}).join("");
+    ${s.ses?`<div class="sla"><span class="sem ${s.done?"done":"ses"}">${s.done?"Realizada":"Agendada"}</span><div style="margin-top:6px;white-space:normal;font-size:13px">${(t.agenda&&(t.agenda.staff_name||t.agenda.assigned_to))?`con <b>${esc(t.agenda.staff_name||t.agenda.assigned_to)}</b>`:""}${t.agenda&&t.agenda.duracion?`<br>${esc(t.agenda.duracion)}`:""}${t.reunion&&t.reunion.id?`<br><span style="color:#1f9d55;font-weight:700">✓ En Zoho CRM</span>`:""}</div></div></div>`:`<div class="sla"><span class="sem ${s.done?"done":s.cls}">${s.done?(s.late?"Cerrado tarde":"Cerrado a tiempo"):SEM[s.cls]}</span><div style="margin-top:4px"><b>${esc(dur(s.used))}</b> de ${esc(hrs(s.target/H))} h</div><div class="meter"><i class="${s.cls}" style="width:${Math.min(100,s.pct*100).toFixed(1)}%"></i></div></div></div>`}`}).join("");
 }
 function renderDetail(){
   const D=$("#detail"),t=tickets.find(x=>x.code===sel);$("#board").classList.toggle("det",!!t);
@@ -1777,7 +1826,7 @@ function clearEmp(){empSel=null;contacts=[];$("#conAddBtn").hidden=true;$("#conA
 /* ---------- Eventos ---------- */
 window.addEventListener("hashchange",route);
 ["#fq","#fe","#ft","#fp"].forEach(s=>$(s).addEventListener("input",renderList));
-$("#fk").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(!b)return;fKind=b.dataset.v;$("#fe").value="all";renderList()});
+$("#fk").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(!b||b.dataset.v===fKind)return;fKind=b.dataset.v;$("#fe").value="open";if(fKind==="sesion"){$("#fp").value="";$("#ft").value=""}renderList()});
 $("#fseg").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(!b)return;$("#fe").value=b.dataset.v;renderList()});
 // Las tarjetas de arriba también filtran: "Abiertas" y "Fuera de SLA"
 [["kLateBox","late"],["kOpenBox","open"]].forEach(([id,v])=>{const k=document.getElementById(id);if(!k)return;k.classList.add("click");k.tabIndex=0;k.setAttribute("role","button");
@@ -2211,6 +2260,14 @@ $("#gateGo").addEventListener("click",closeGate);
 $("#gateSkip").addEventListener("click",()=>{if(conn.ms.state==="ok")closeGate();else{conn.ms.state=conn.ms.state==="idle"?"missing":conn.ms.state;renderConn()}});
 $("#gateSkip").hidden=true;
 $("#whoBox").addEventListener("click",e=>{if(e.target.closest("#whoConnect"))openGate()});
+// Cerrar sesión: limpia la conexión de la Mesa (Zoho e invitado) y la sesión de la app, y vuelve al inicio de sesión.
+$("#logoutBtn").addEventListener("click",async()=>{
+  const b=$("#logoutBtn");b.disabled=true;
+  try{["gv_zoho_token","gv_conn_ok","gv_zoho_state"].forEach(k=>localStorage.removeItem(k));["gv_guest","gv_auto_zoho"].forEach(k=>sessionStorage.removeItem(k))}catch(e){}
+  try{const r=await fetch("/api/auth/csrf",{cache:"no-store",credentials:"same-origin"});const j=r.ok?await r.json():null;
+    if(j&&j.csrfToken)await fetch("/api/auth/signout",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({csrfToken:j.csrfToken,callbackUrl:"/login",json:"true"})})}catch(e){}
+  location.href="/login";
+});
 
 
 /* ---------- Agendamiento con Zoho Bookings ---------- */

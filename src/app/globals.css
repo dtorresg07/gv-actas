@@ -636,3 +636,10 @@ body:has(.sidenav) .topbar { margin-left: -232px; }
 .cli-ok h2 { margin: 10px 0 6px; font-size: 20px; }
 .cli-ok p { margin: 0 0 8px; }
 .cli-check { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #1f9d55; color: #fff; font-size: 22px; font-weight: 800; }
+
+/* Mejorar con Claude */
+.tk-claude { display: inline-flex; align-items: center; gap: 6px; }
+.tk-claude svg { color: #d97757; }
+.tk-claude-box { margin-top: 12px; border: 1px solid #f1d5c9; background: #fdf7f4; border-radius: var(--r-lg); padding: 16px; display: flex; flex-direction: column; gap: 10px; animation: rise var(--t) var(--ease); }
+.tk-claude-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.tk-claude-steps kbd { font: 600 12px var(--font-mono, monospace); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: #fff; }

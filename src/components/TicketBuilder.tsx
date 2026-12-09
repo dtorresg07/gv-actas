@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { outlookWebUrl, mailtoUrl } from "@/lib/acta/messages";
+import { enlaceClaude, leerRespuesta, promptClaude } from "@/lib/ticketsClaude";
 import {
   MODULOS, PEDIR, RIESGOS, SOPORTE, TIPOS_TICKET, URGENCIAS, buildEml, mejorarRelato, pedirSugerido, siguientePaso, faltantes, isEmail, parseEmails, ticketBody, ticketSubject, ticketVacio, type Ticket,
 } from "@/lib/tickets";
@@ -238,7 +239,7 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
   }
 
   /** Propuesta de redacción: se muestra antes de aplicarla, para que la persona decida. */
-  type Propuesta = { campos: Partial<Ticket>; cambios: string[]; fuente: "ia" | "reglas" };
+  type Propuesta = { campos: Partial<Ticket>; cambios: string[]; fuente: "ia" | "reglas" | "claude" };
   const [propuesta, setPropuesta] = useState<Propuesta | null>(null);
   const [antes, setAntes] = useState<Ticket | null>(null);
 
@@ -270,6 +271,40 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
     } catch {
       setPropuesta(local()); // si la IA falla, igual ordenamos con las reglas
     } finally { setOrdering(false); }
+  }
+
+  /* ---------- Mejorar con Claude (cuenta propia en claude.ai, también la gratuita) ---------- */
+  const [claude, setClaude] = useState<{ mapa: Record<string, string>; copiado: boolean } | null>(null);
+  const [claudeTxt, setClaudeTxt] = useState("");
+  const [claudeErr, setClaudeErr] = useState<string | null>(null);
+
+  async function abrirClaude() {
+    dict.stop(); setClaudeErr(null); setPropuesta(null);
+    const { prompt, mapa } = promptClaude(t.relato, t.empresa || undefined);
+    let copiado = false;
+    try { await navigator.clipboard.writeText(prompt); copiado = true; } catch { /* sin permiso de portapapeles */ }
+    try { sessionStorage.setItem("gv-claude-mapa", JSON.stringify(mapa)); } catch { /* nada */ }
+    window.open(enlaceClaude(prompt), "_blank", "noopener");
+    setClaude({ mapa, copiado }); setClaudeTxt("");
+  }
+
+  function usarClaude() {
+    let mapa = claude?.mapa ?? {};
+    if (!Object.keys(mapa).length) { try { mapa = JSON.parse(sessionStorage.getItem("gv-claude-mapa") ?? "{}"); } catch { /* nada */ } }
+    const c = leerRespuesta(claudeTxt, mapa) as Partial<Ticket>;
+    if (!c.relato) { setClaudeErr("No encontramos la línea RELATO en lo que pegaste. Copia la respuesta completa de Claude e inténtalo de nuevo."); return; }
+    const campos: Partial<Ticket> = {};
+    (Object.keys(c) as (keyof Ticket)[]).forEach((k) => {
+      const v = c[k];
+      if (typeof v !== "string" || !v.trim()) return;
+      if (k === "relato" || k === "tipo" || k === "urgencia" ? v.trim() !== String(t[k] ?? "").trim() : !String(t[k] ?? "").trim()) (campos as Record<string, unknown>)[k] = v.trim();
+    });
+    const cambios = ["Claude reescribió tu relato en lenguaje claro y cercano."];
+    if (campos.esperado) cambios.push("Separó lo que necesitas de Soporte.");
+    if (campos.pasos || campos.comportamientoEsperado) cambios.push("Armó el diagnóstico para Soporte.");
+    if (campos.urgencia) cambios.push(`Sugirió urgencia ${campos.urgencia}. Cámbiala si no corresponde.`);
+    cambios.push("Solo llenamos los campos que tenías vacíos; lo que ya escribiste no se toca.");
+    setPropuesta({ campos, cambios, fuente: "claude" }); setClaude(null); setClaudeTxt(""); setClaudeErr(null);
   }
 
   function aplicar() {
@@ -323,11 +358,33 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
               {micFor("relato", "Dictar por voz")}
               <button type="button" className="btn btn-blue btn-sm tk-magic" disabled={ordering || t.relato.trim().length < 15} onClick={mejorar}
                 title="Ordena tus ideas, corrige el dictado y deja el texto claro y cercano">{ordering ? "Organizando…" : "✨ Organizar y mejorar redacción"}</button>
+              <button type="button" className="btn btn-secondary btn-sm tk-claude" disabled={t.relato.trim().length < 15} onClick={abrirClaude}
+                title="Abre Claude con tu cuenta (la gratuita sirve) y mejora el ticket ahí">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" /></svg>
+                Mejorar con Claude
+              </button>
               {antes && !propuesta && <button type="button" className="link-btn small" onClick={() => { setT(antes); setAntes(null); }}>Deshacer</button>}
             </div>
+            {claude && (
+              <div className="tk-claude-box" role="region" aria-label="Mejorar con Claude">
+                <div className="tk-proposal-head"><b>Mejora tu ticket con Claude</b><button type="button" className="link-btn small" onClick={() => setClaude(null)}>Cerrar</button></div>
+                <ol className="tk-claude-steps">
+                  <li>En la pestaña que abrimos, <b>inicia sesión en Claude</b> con tu cuenta. La cuenta gratuita sirve.</li>
+                  <li>El mensaje ya va escrito. Solo pulsa <b>Enviar</b>.{claude.copiado && <> Si no aparece, pégalo con <kbd>Ctrl</kbd>+<kbd>V</kbd>: ya lo copiamos.</>}</li>
+                  <li>Copia la respuesta completa de Claude y pégala aquí abajo.</li>
+                </ol>
+                <textarea className="f" rows={6} value={claudeTxt} onChange={(e) => setClaudeTxt(e.target.value)} placeholder={"RELATO: …\nLO QUE NECESITO DE SOPORTE: …"} aria-label="Respuesta de Claude" />
+                {claudeErr && <small className="tk-err">{claudeErr}</small>}
+                <div className="tk-row">
+                  <button type="button" className="btn btn-primary btn-sm" disabled={claudeTxt.trim().length < 10} onClick={usarClaude}>Revisar la versión de Claude</button>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={abrirClaude}>Abrir Claude de nuevo</button>
+                </div>
+                <small className="muted">Antes de enviarlo a Claude ocultamos correos y números de teléfono o documentos; al pegar la respuesta los volvemos a poner.</small>
+              </div>
+            )}
             {propuesta && (
               <div className="tk-proposal" role="region" aria-label="Propuesta de redacción">
-                <div className="tk-proposal-head"><b>Así queda más claro</b><small className="muted">{propuesta.fuente === "ia" ? "Redactado con IA" : "Ordenado automáticamente"}</small></div>
+                <div className="tk-proposal-head"><b>Así queda más claro</b><small className="muted">{propuesta.fuente === "claude" ? "Redactado con Claude" : propuesta.fuente === "ia" ? "Redactado con IA" : "Ordenado automáticamente"}</small></div>
                 <p className="tk-proposal-text">{propuesta.campos.relato ?? t.relato}</p>
                 {Object.keys(propuesta.campos).some((k) => k !== "relato") && (
                   <dl className="tk-proposal-data">

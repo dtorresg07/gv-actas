@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --experimental-strip-types src/lib/acta/*.test.ts src/lib/otp.test.ts src/lib/integrations/zoho.test.ts src/lib/tickets.test.ts src/lib/ticketsClaude.test.ts"
+    "test": "node --test --experimental-strip-types src/lib/acta/*.test.ts src/lib/otp.test.ts src/lib/integrations/zoho.test.ts src/lib/tickets.test.ts src/lib/ticketsClaude.test.ts src/lib/actualizador/columnas.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.60.0",
@@ -19,6 +19,7 @@
     "pdfkit": "^0.15.0",
     "react": "18.3.1",
     "react-dom": "18.3.1",
+    "read-excel-file": "^9.3.25",
     "zod": "^3.23.8"
   },
   "devDependencies": {

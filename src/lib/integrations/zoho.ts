@@ -99,6 +99,9 @@ async function zoho<T>(auth: ZohoAuth, pathname: string, init: RequestInit = {})
   return res.json() as Promise<T>;
 }
 
+/** Llamada directa a la API de Zoho CRM (para módulos que no tienen helper propio). */
+export const zohoApi = <T,>(auth: ZohoAuth, pathname: string, init: RequestInit = {}) => zoho<T>(auth, pathname, init);
+
 async function findUserId(auth: ZohoAuth, email: string): Promise<string | undefined> {
   const data = await zoho<{ users?: { id: string; email: string }[] }>(auth, `/users?type=ActiveUsers&per_page=200`);
   const variants = emailVariants(email);

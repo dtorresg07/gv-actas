@@ -4,6 +4,8 @@ Aplicación web para el equipo de GeoVictoria. Cualquier persona con correo @geo
 
 **Para publicarla:** ver [DESPLIEGUE.md](DESPLIEGUE.md).
 
+**Cartera CS** (`/cartera`): seguimiento compartido de las cuentas del equipo de Customer Success (salud, tickets, actas, pendientes y contactos). Ver la sección al final de [DESPLIEGUE.md](DESPLIEGUE.md).
+
 ## Formato del acta
 Encabezado (tipo de acta, título "Tema – Cliente", país y fecha), líneas amarilla y cian, objetivo de la sesión, asistentes del cliente y de GeoVictoria ("Nombre – Rol"), temas tratados y tabla de acuerdos (Compromiso / Responsable / Fecha). Nunito: cuerpo 10 pt, título 12 pt, etiquetas 8–8,5 pt. El rol de cuenta siempre se escribe **KAM**, nunca CAM.
 

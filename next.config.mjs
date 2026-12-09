@@ -2,10 +2,10 @@
 const nextConfig = {
   experimental: { serverComponentsExternalPackages: ["pdfkit"] },
   async rewrites() {
-    return [{ source: "/mesa", destination: "/mesa/index.html" }];
+    return [{ source: "/mesa", destination: "/mesa/index.html" }, { source: "/cartera", destination: "/cartera/index.html" }];
   },
   async redirects() {
-    return [{ source: "/mesa/index.html", destination: "/mesa", permanent: false }];
+    return [{ source: "/mesa/index.html", destination: "/mesa", permanent: false }, { source: "/cartera/index.html", destination: "/cartera", permanent: false }];
   },
   async headers() {
     return [{

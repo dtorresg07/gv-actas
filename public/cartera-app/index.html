@@ -445,7 +445,7 @@ async function serverFlush(){
     try{
       let i=0;while(i<ops.length){let size=0,j=i;while(j<ops.length&&j-i<200){const n=JSON.stringify(ops[j]).length;if(size+n>3000000&&j>i)break;size+=n;j++}
         const r=await fetch("/api/cartera",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",cache:"no-store",body:JSON.stringify({ops:ops.slice(i,j)})});
-        if(!r.ok){const e=await r.json().catch(()=>({}));if(r.status===403){ST.readOnly=true;renderTop()}if(r.status===401){location.href="/login?callbackUrl=/cartera";}throw new Error(e.error||("Error "+r.status))}
+        if(!r.ok){const e=await r.json().catch(()=>({}));if(r.status===403){ST.readOnly=true;renderTop()}if(r.status===401){(window.top||window).location.href="/login?callbackUrl=/cartera";}throw new Error(e.error||("Error "+r.status))}
         i=j}
       waiters.forEach(w=>w.res());
     }catch(e){toast("No se pudo guardar: "+(e.message||"revisa tu conexión"),true);waiters.forEach(w=>w.rej(e))}
@@ -455,7 +455,7 @@ async function serverFlush(){
 }
 async function serverLoad(first){
   const r=await fetch("/api/cartera",{cache:"no-store",credentials:"same-origin"});
-  if(r.status===401){location.href="/login?callbackUrl=/cartera";return false}
+  if(r.status===401){(window.top||window).location.href="/login?callbackUrl=/cartera";return false}
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||("Error "+r.status));
   if(!first&&(SRV.queue.length||SRV.flushing))return true; // hay cambios propios en camino: no pisar
   COLS.forEach(c=>S[c]=(j.data&&j.data[c])||{});SRV.at=j.at;
@@ -1793,35 +1793,14 @@ renderTop();
 initStore();
 </script>
 <style>
-.gv-rail{position:fixed;left:0;bottom:0;width:232px;background:#fff;border-right:1px solid #dfe2e7;padding:16px 12px;display:flex;flex-direction:column;gap:4px;z-index:15;font-family:"Nunito",system-ui,sans-serif}
-.gv-rail .t{font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#9aa0a8;padding:4px 12px 8px}
-.gv-rail a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:#646464;text-decoration:none;font-weight:600;font-size:14px}
-.gv-rail a:hover{background:#f7f8fa;color:#4e4e4e}
-.gv-rail a.on{background:#fffaeb;color:#4e4e4e;box-shadow:inset 3px 0 0 #ffbb00}
-.gv-rail a.on svg{color:#ffbb00}
-.gv-rail svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.gv-rail .f{margin-top:auto;padding:12px;font-weight:600;font-size:15px}
-body.gv-has-rail .wrap{padding-left:264px}
-body.gv-has-rail .top-in{padding-left:264px}
-@media(max-width:900px){.gv-rail{width:68px;padding:12px 10px}.gv-rail span,.gv-rail .t,.gv-rail .f{display:none}.gv-rail a{justify-content:center;padding:12px 0}body.gv-has-rail .wrap,body.gv-has-rail .top-in{padding-left:84px}}
+html.gv-embed .brand{display:none}
+html.gv-embed .top-in{padding-top:10px;padding-bottom:10px}
 </style>
 <script>
-/* Panel lateral compartido con las demás herramientas de gv-actas. */
+/* La cartera vive dentro de la sección /cartera de gv-actas (con el encabezado y el panel lateral de la app). */
 (function(){
-  function put(){
-    var nav=document.createElement("aside");nav.className="gv-rail";nav.setAttribute("aria-label","Herramientas");
-    nav.innerHTML='<span class="t">Herramientas</span>'
-      +'<a href="/mesa"><svg viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span>Mesa de solicitudes</span></a>'
-      +'<a href="/"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg><span>Generador de actas</span></a>'
-      +'<a href="/tickets"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4z"/><path d="M13 5v2M13 11v2M13 17v2"/></svg><span>Generar tickets</span></a>'
-      +'<a href="/actualizador"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg><span>Actualizador de datos</span></a>'
-      +'<a href="/cartera" class="on" aria-current="page"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Cartera CS</span></a>'
-      +'<div class="f"><span style="color:#646464">#Yo</span><span style="color:#00aff2">Te</span><span style="color:#ffbb00">Ayudo</span></div>';
-    var head=document.querySelector("header.top");var place=function(){nav.style.top=(head?head.offsetHeight:0)+"px"};
-    document.body.appendChild(nav);document.body.classList.add("gv-has-rail");place();window.addEventListener("resize",place);
-    if(window.ResizeObserver&&head)new ResizeObserver(place).observe(head);
-  }
-  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",put);else put();
+  if(window.top===window.self){location.replace("/cartera");return}
+  document.documentElement.classList.add("gv-embed");
 })();
 </script>
 </body>

@@ -490,6 +490,34 @@ body.gated #clock,body.gated #whoBox{display:none}
 .kt-l b,.kt-l small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kt-l b{font-size:15px}
 #fseg button{padding:7px 12px;font-size:13.5px;min-height:36px}
+
+/* Notificaciones */
+.bellw{position:relative;flex:none}
+.bell{position:relative;width:40px;height:40px;border-radius:50%;border:1px solid var(--g2);background:#fff;display:grid;place-items:center;cursor:pointer;color:var(--g6)}
+.bell:hover{border-color:var(--b);color:#0081b3}
+.bell .ic{width:20px;height:20px}
+.bell.ring .ic{animation:bellRing 1.2s ease-in-out 3;transform-origin:50% 10%}
+@keyframes bellRing{0%,100%{transform:rotate(0)}15%{transform:rotate(16deg)}30%{transform:rotate(-14deg)}45%{transform:rotate(10deg)}60%{transform:rotate(-6deg)}75%{transform:rotate(3deg)}}
+.bell-n{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#ffbb00;color:#3c3c3c;font-size:11.5px;font-weight:800;display:grid;place-items:center;border:2px solid #fff}
+.bell-n.late{background:#c62828;color:#fff}
+.bellp{position:absolute;right:0;top:calc(100% + 10px);width:380px;max-width:calc(100vw - 24px);max-height:70vh;overflow:auto;background:#fff;border:1px solid var(--g2);border-radius:16px;box-shadow:0 18px 48px rgba(0,0,0,.16);z-index:50;padding:8px;animation:rise .2s ease both}
+.bp-top{display:flex;justify-content:space-between;align-items:baseline;padding:8px 10px 10px;border-bottom:1px solid var(--g1)}
+.bp-top small{color:var(--g5);font-size:12px}
+.bp-h{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:12px 10px 6px;display:flex;gap:6px;align-items:center}
+.bp-h span{background:var(--g1);border-radius:999px;padding:1px 7px;font-size:11px}
+.bp-h.late{color:#b71c1c}.bp-h.warn{color:#9a6b00}
+.bp-i{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:transparent;border-radius:12px;padding:10px;cursor:pointer;font:inherit;color:var(--g6)}
+.bp-i:hover{background:var(--g0)}
+.bp-i.nuevo{background:#fffaeb}
+.bp-dot{flex:none;width:10px;height:10px;border-radius:50%}
+.bp-dot.late{background:#c62828}.bp-dot.warn{background:#ffbb00}
+.bp-t{display:flex;flex-direction:column;min-width:0;flex:1}
+.bp-t b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bp-t small{font-size:12px;color:var(--g5);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bp-l{flex:none;font-size:12px;font-weight:700;text-align:right;max-width:110px}
+.bp-l.late{color:#b71c1c}.bp-l.warn{color:#9a6b00}
+.bp-empty{padding:22px 12px;text-align:center;color:var(--g5);font-size:14px}
+.bp-perm{display:block;width:100%;margin-top:6px;border:0;border-top:1px solid var(--g1);background:transparent;padding:12px 10px 6px;color:#0081b3;font:inherit;font-weight:700;font-size:13px;cursor:pointer;text-align:left}
 </style>
 </head>
 <body>
@@ -498,6 +526,10 @@ body.gated #clock,body.gated #whoBox{display:none}
   <div class="grow"></div>
   <div class="clock" id="clock"><span class="dot"></span><span id="clockTxt">Cargando…</span></div>
   <span id="whoBox"></span>
+  <div class="bellw" id="bellW" hidden>
+    <button type="button" class="bell" id="bellBtn" aria-haspopup="true" aria-expanded="false" aria-label="Notificaciones"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bell-n" id="bellN" hidden></span></button>
+    <div class="bellp" id="bellP" role="dialog" aria-label="Solicitudes por vencer" hidden></div>
+  </div>
   <button type="button" class="btn outline sm" id="logoutBtn" title="Cerrar sesión"><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span class="lo-t">Cerrar sesión</span></button>
   <a class="btn primary" href="#nueva" id="ctaNew"><svg class="ic s" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Nueva solicitud</a>
 </div></header>
@@ -1488,7 +1520,37 @@ function renderClock(){
   const L=lunch();$("#lunchTxt").textContent=L?`, sin contar el almuerzo (${hhmm(cfg.almuerzo.ini)} a ${hhmm(cfg.almuerzo.fin)})`:"";
   if($("#lunchChip")){$("#lunchChip").hidden=!L;if(L)$("#lunchChipTxt").textContent=`Almuerzo · ${hhmm(cfg.almuerzo.ini)} a ${hhmm(cfg.almuerzo.fin)}`}$("#dayH").textContent=hrs(dayH());
 }
+/* ---------- Notificaciones: solicitudes por vencer o vencidas ---------- */
+let bellSeen=new Set(),bellFirst=true;
+try{bellSeen=new Set(JSON.parse(localStorage.getItem("gv_bell_seen")||"[]"))}catch(e){}
+function bellItems(){
+  const now=Date.now();
+  return tickets.filter(t=>isOpen(t)&&!isSes(t)).map(t=>({t,s:sla(t,now)})).filter(x=>x.s.cls==="warn"||x.s.cls==="late")
+    .sort((a,b)=>a.s.left-b.s.left);
+}
+function bellLeft(s){const h=Math.abs(s.left)/H,txt=h>=1?`${hrs(h)} h`:`${Math.max(1,Math.round(Math.abs(s.left)/60000))} min`;return s.late?`Vencida hace ${txt} hábiles`:`Vence en ${txt} hábiles`}
+function renderBell(){
+  const w=$("#bellW");if(!w)return;
+  w.hidden=!!GUEST||!tickets;if(w.hidden)return;
+  const it=bellItems(),key=x=>x.t.code+":"+x.s.cls,nuevos=it.filter(x=>!bellSeen.has(key(x)));
+  const n=$("#bellN");n.hidden=!it.length;n.textContent=it.length>9?"9+":String(it.length);
+  n.classList.toggle("late",it.some(x=>x.s.late));$("#bellBtn").classList.toggle("ring",nuevos.length>0);
+  $("#bellBtn").setAttribute("aria-label",it.length?`Notificaciones: ${it.length} solicitudes por vencer o vencidas`:"Notificaciones");
+  // Aviso del navegador cuando una solicitud entra en "por vencer" o "vencida" (si se dio permiso).
+  if(!bellFirst&&nuevos.length&&"Notification"in window&&Notification.permission==="granted"&&document.hidden){
+    const x=nuevos[0];try{const no=new Notification(x.s.late?"Solicitud vencida":"Solicitud por vencer",{body:`${x.t.code} · ${x.t.empresa&&x.t.empresa.name||""}\n${bellLeft(x.s)}`,tag:x.t.code});no.onclick=()=>{window.focus();select(x.t.code)}}catch(e){}
+  }
+  bellFirst=false;
+  const p=$("#bellP");
+  const grupo=(tit,arr,cls)=>arr.length?`<div class="bp-h ${cls}">${tit} <span>${arr.length}</span></div>`+arr.map(x=>`<button type="button" class="bp-i${bellSeen.has(key(x))?"":" nuevo"}" data-id="${esc(x.t.code)}"><span class="bp-dot ${cls}"></span><span class="bp-t"><b>${esc(x.t.empresa&&x.t.empresa.name||"Sin empresa")}</b><small>${esc(x.t.code)} · ${esc(x.t.asunto||x.t.tipo||"")}</small></span><span class="bp-l ${cls}">${esc(bellLeft(x.s))}</span></button>`).join(""):"";
+  const late=it.filter(x=>x.s.late),warn=it.filter(x=>!x.s.late);
+  const permiso="Notification"in window&&Notification.permission==="default"?`<button type="button" class="bp-perm" id="bellPerm">Avisarme también con notificaciones del navegador</button>`:"";
+  p.innerHTML=`<div class="bp-top"><b>Notificaciones</b><small>Se actualiza cada 30 s</small></div>`+(it.length?grupo("Vencidas",late,"late")+grupo("Por vencer",warn,"warn"):`<div class="bp-empty">Todo al día: ninguna solicitud está por vencer.</div>`)+permiso;
+}
+function bellToggle(open){const p=$("#bellP"),b=$("#bellBtn");open=open??p.hidden;p.hidden=!open;b.setAttribute("aria-expanded",String(open));
+  if(open){bellItems().forEach(x=>bellSeen.add(x.t.code+":"+x.s.cls));try{localStorage.setItem("gv_bell_seen",JSON.stringify([...bellSeen].slice(-300)))}catch(e){}$("#bellBtn").classList.remove("ring");renderBell();p.hidden=false}}
 function renderKPIs(){
+  renderBell();
   const now=Date.now(),A=tickets.filter(t=>!isSes(t)),open=A.filter(isOpen),late=open.filter(t=>sla(t,now).late).length;
   const res=A.filter(t=>t.resolvedAt),ok=res.filter(t=>!sla(t).late).length;
   const ses=tickets.filter(t=>isSes(t)&&isOpen(t)).length;
@@ -2261,6 +2323,16 @@ $("#gateSkip").addEventListener("click",()=>{if(conn.ms.state==="ok")closeGate()
 $("#gateSkip").hidden=true;
 $("#whoBox").addEventListener("click",e=>{if(e.target.closest("#whoConnect"))openGate()});
 // Cerrar sesión: limpia la conexión de la Mesa (Zoho e invitado) y la sesión de la app, y vuelve al inicio de sesión.
+$("#bellBtn").addEventListener("click",e=>{e.stopPropagation();bellToggle()});
+$("#bellP").addEventListener("click",e=>{e.stopPropagation();
+  if(e.target.closest("#bellPerm")){Notification.requestPermission().then(()=>renderBell());return}
+  const it=e.target.closest(".bp-i");if(!it)return;bellToggle(false);
+  if((location.hash||"#tickets")!=="#tickets")location.hash="#tickets";
+  const t=tickets.find(x=>x.code===it.dataset.id);if(t&&!isSes(t)){fKind="apoyo";$("#fe").value=sla(t).late?"late":"open";renderList()}
+  select(it.dataset.id);const el=document.querySelector(`#list .row[data-id="${CSS.escape(it.dataset.id)}"]`);if(el)el.scrollIntoView({block:"center",behavior:"smooth"});
+});
+document.addEventListener("click",()=>{const p=$("#bellP");if(p&&!p.hidden)bellToggle(false)});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){const p=$("#bellP");if(p&&!p.hidden){bellToggle(false);$("#bellBtn").focus()}}});
 $("#logoutBtn").addEventListener("click",async()=>{
   const b=$("#logoutBtn");b.disabled=true;
   try{["gv_zoho_token","gv_conn_ok","gv_zoho_state"].forEach(k=>localStorage.removeItem(k));["gv_guest","gv_auto_zoho"].forEach(k=>sessionStorage.removeItem(k))}catch(e){}

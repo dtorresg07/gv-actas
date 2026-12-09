@@ -91,3 +91,37 @@ export function partirNombre(nombre: string): { First_Name?: string; Last_Name: 
   if (p.length === 3) return { First_Name: p[0], Last_Name: p.slice(1).join(" ") };
   return { First_Name: p.slice(0, 2).join(" "), Last_Name: p.slice(2).join(" ") };
 }
+
+/* ---------- Duplicados: un contacto ya existe si coincide el correo, el teléfono o el nombre ---------- */
+
+export type PorQue = "correo" | "teléfono" | "nombre";
+type ConBase = { nombre: string; correo: string; telefono: string };
+
+/** Últimos 10 dígitos (quita indicativo +57 y formatos). Menos de 7 dígitos no sirve para comparar. */
+export const digitos = (s: string) => { const d = String(s ?? "").replace(/\D/g, "").slice(-10); return d.length >= 7 ? d : ""; };
+const nombreClave = (s: string) => { const n = norm(s); return n.split(" ").length >= 2 || n.length >= 4 ? n : ""; };
+
+/** ¿En qué coinciden dos contactos? (vacío = no son el mismo) */
+export function coincidencias(a: ConBase, b: ConBase): PorQue[] {
+  const r: PorQue[] = [];
+  if (a.correo && b.correo && a.correo.trim().toLowerCase() === b.correo.trim().toLowerCase()) r.push("correo");
+  const ta = digitos(a.telefono), tb = digitos(b.telefono);
+  if (ta && ta === tb) r.push("teléfono");
+  const na = nombreClave(a.nombre), nb = nombreClave(b.nombre);
+  if (na && na === nb) r.push("nombre");
+  return r;
+}
+
+/** Busca entre los contactos existentes el que corresponde a la fila (prioriza correo, luego teléfono, luego nombre). */
+export function buscarDuplicado<T extends ConBase>(f: ConBase, existentes: T[]): { contacto: T; por: PorQue[] } | null {
+  let mejor: { contacto: T; por: PorQue[]; peso: number } | null = null;
+  for (const c of existentes) {
+    const por = coincidencias(f, c);
+    if (!por.length) continue;
+    const peso = (por.includes("correo") ? 4 : 0) + (por.includes("teléfono") ? 2 : 0) + (por.includes("nombre") ? 1 : 0);
+    if (!mejor || peso > mejor.peso) mejor = { contacto: c, por, peso };
+  }
+  return mejor && { contacto: mejor.contacto, por: mejor.por };
+}
+
+export const textoPor = (por: PorQue[]) => por.length === 1 ? por[0] : `${por.slice(0, -1).join(", ")} y ${por[por.length - 1]}`;

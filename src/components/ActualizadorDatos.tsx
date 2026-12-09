@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { detectarColumnas, leerFilas, problemas, type Campo, type FilaContacto } from "@/lib/actualizador/columnas";
+import { buscarDuplicado, detectarColumnas, leerFilas, norm, problemas, textoPor, type Campo, type FilaContacto } from "@/lib/actualizador/columnas";
 import { connectZoho, useConnections } from "./useConnections";
 
 type CuentaMatch = { id: string; name: string; via: string };
@@ -10,7 +10,7 @@ type Item = FilaContacto & {
   errores: string[];
   cuentas?: CuentaMatch[]; cuentaId?: string | null; existente?: ContactoCRM | null;
   accion: Accion; motivo?: string;
-  resultado?: { ok: boolean; id?: string; error?: string };
+  resultado?: { ok: boolean; id?: string; error?: string; duplicado?: boolean };
 };
 
 const ORG = "685875245";
@@ -90,8 +90,20 @@ export function ActualizadorDatos() {
       for (const a of d.resultados as (Partial<Item> & { fila: number })[]) res.set(a.fila, a);
       setProg(Math.min(validos.length, i + 25) / validos.length);
     }
-    setItems((xs) => xs.map((x) => (res.has(x.fila) ? { ...x, ...res.get(x.fila)! } : x)));
+    setItems((xs) => marcarRepetidos(xs.map((x) => (res.has(x.fila) ? { ...x, ...res.get(x.fila)! } : x))));
     setFase("revisado");
+  }
+
+  /** Filas repetidas dentro del mismo archivo (mismo correo, teléfono o nombre en la misma empresa): solo se crea la primera. */
+  function marcarRepetidos(xs: Item[]): Item[] {
+    const vistos: Item[] = [];
+    return xs.map((x) => {
+      if (x.errores.length || x.accion !== "crear") { if (!x.errores.length && x.accion !== "omitir") vistos.push(x); return x; }
+      const mismos = vistos.filter((v) => norm(v.razon) === norm(x.razon) || (v.cuentaId && v.cuentaId === x.cuentaId));
+      const d = buscarDuplicado(x, mismos) ?? buscarDuplicado({ ...x, nombre: "" }, vistos);
+      if (d) return { ...x, accion: "omitir" as Accion, motivo: `Repetido en el archivo: es el mismo contacto de la fila ${d.contacto.fila} (coincide ${textoPor(d.por)}). No se duplica.` };
+      vistos.push(x); return x;
+    });
   }
 
   const set = (fila: number, p: Partial<Item>) => setItems((xs) => xs.map((x) => (x.fila === fila ? { ...x, ...p } : x)));
@@ -117,20 +129,21 @@ export function ActualizadorDatos() {
     crear: items.filter((i) => i.accion === "crear").length,
     actualizar: items.filter((i) => i.accion === "actualizar").length,
     omitir: items.filter((i) => i.accion === "omitir").length,
-    problemas: items.filter((i) => i.errores.length || (i.cuentas && !i.cuentas.length) || (i.accion !== "omitir" && !i.cuentaId && fase !== "subir") || i.resultado?.ok === false).length,
+    problemas: items.filter((i) => i.errores.length || (i.cuentas && !i.cuentas.length) || (i.accion !== "omitir" && !i.cuentaId && fase !== "subir") || (i.resultado?.ok === false && !i.resultado.duplicado)).length,
     ok: items.filter((i) => i.resultado?.ok).length,
-    fallos: items.filter((i) => i.resultado && !i.resultado.ok).length,
+    fallos: items.filter((i) => i.resultado && !i.resultado.ok && !i.resultado.duplicado).length,
+    dups: items.filter((i) => i.resultado?.duplicado).length,
   }), [items, fase]);
 
   const visibles = items.filter((i) => filtro === "todos" ? true : filtro === "problemas"
-    ? i.errores.length || (i.cuentas && !i.cuentas.length) || (i.accion !== "omitir" && !i.cuentaId && fase !== "subir") || i.resultado?.ok === false
+    ? i.errores.length || (i.cuentas && !i.cuentas.length) || (i.accion !== "omitir" && !i.cuentaId && fase !== "subir") || (i.resultado?.ok === false && !i.resultado.duplicado)
     : i.accion === filtro);
 
   function exportar() {
     const q = (s: unknown) => `"${String(s ?? "").replace(/"/g, '""')}"`;
     const lin = ["Fila;Razón social;Cuenta en Zoho;Nombre;Correo;Teléfono;Acción;Resultado"];
     items.forEach((i) => lin.push([i.fila, i.razon, i.cuentas?.find((c) => c.id === i.cuentaId)?.name ?? "", i.nombre, i.correo, i.telefono, i.accion,
-      i.resultado ? (i.resultado.ok ? "Guardado" : `Error: ${i.resultado.error}`) : i.errores.join(", ") || i.motivo || ""].map(q).join(";")));
+      i.resultado ? (i.resultado.ok ? "Guardado" : i.resultado.duplicado ? i.resultado.error : `Error: ${i.resultado.error}`) : i.errores.join(", ") || i.motivo || ""].map(q).join(";")));
     descargar(`resultado-${(archivo ?? "contactos").replace(/\.\w+$/, "")}.csv`, lin.join("\n"));
   }
 
@@ -142,7 +155,7 @@ export function ActualizadorDatos() {
         <div>
           <div className="eyebrow">Datos de clientes</div>
           <h1>Actualizador de datos</h1>
-          <p>Sube un Excel con los contactos de tus clientes. Buscamos cada razón social en Zoho CRM y agregamos el contacto en su lista de Contactos, con nombre, correo y teléfono.</p>
+          <p>Sube un Excel con los contactos de tus clientes. Buscamos cada razón social en Zoho CRM y agregamos el contacto en su lista de Contactos, con nombre, correo y teléfono. Si el contacto ya existe (mismo correo, teléfono o nombre), no se crea de nuevo.</p>
         </div>
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => descargar("plantilla-contactos.csv", PLANTILLA)}>Descargar plantilla</button>
       </div>
@@ -191,7 +204,7 @@ export function ActualizadorDatos() {
                 {fase === "guardando" ? `Guardando… ${Math.round(prog * 100)}%` : `Guardar ${listos.length} contacto${listos.length === 1 ? "" : "s"} en Zoho CRM`}
               </button>
             )}
-            {fase === "listo" && <div className="ud-done"><b>Listo:</b> {cuenta.ok} contacto{cuenta.ok === 1 ? "" : "s"} guardado{cuenta.ok === 1 ? "" : "s"} en Zoho CRM{cuenta.fallos ? `, ${cuenta.fallos} con error` : ""}.</div>}
+            {fase === "listo" && <div className="ud-done"><b>Listo:</b> {cuenta.ok} contacto{cuenta.ok === 1 ? "" : "s"} guardado{cuenta.ok === 1 ? "" : "s"} en Zoho CRM{cuenta.dups ? `, ${cuenta.dups} ya existía${cuenta.dups === 1 ? "" : "n"} y no se duplic${cuenta.dups === 1 ? "ó" : "aron"}` : ""}{cuenta.fallos ? `, ${cuenta.fallos} con error` : ""}.</div>}
             {(fase === "revisado" || fase === "listo") && <button type="button" className="btn btn-secondary btn-sm" onClick={exportar}>Descargar resultado</button>}
             {(fase === "revisando" || fase === "guardando") && <div className="ud-bar" aria-hidden="true"><i style={{ width: `${Math.round(prog * 100)}%` }} /></div>}
           </div>
@@ -210,7 +223,7 @@ export function ActualizadorDatos() {
               <thead><tr><th>Fila</th><th>Razón social → cuenta en Zoho</th><th>Contacto</th><th>Acción</th><th>Estado</th></tr></thead>
               <tbody>
                 {visibles.map((i) => (
-                  <tr key={i.fila} className={i.resultado ? (i.resultado.ok ? "ok" : "bad") : i.errores.length ? "bad" : ""}>
+                  <tr key={i.fila} className={i.resultado ? (i.resultado.ok ? "ok" : i.resultado.duplicado ? "" : "bad") : i.errores.length ? "bad" : ""}>
                     <td className="n">{i.fila}</td>
                     <td>
                       <div className="ud-razon">{i.razon || <em>Sin razón social</em>}{i.nit && <small> · NIT {i.nit}</small>}</div>
@@ -231,13 +244,13 @@ export function ActualizadorDatos() {
                     <td>
                       <select className="f ud-sel" value={i.accion} disabled={!!i.errores.length || !!i.resultado?.ok || fase === "guardando" || fase === "subir" || fase === "revisando"}
                         onChange={(e) => set(i.fila, { accion: e.target.value as Accion })} aria-label={`Acción de la fila ${i.fila}`}>
-                        <option value="crear">Crear contacto</option>
+                        {!i.existente && !/^Repetido/.test(i.motivo ?? "") && <option value="crear">Crear contacto</option>}
                         {i.existente && <option value="actualizar">Actualizar existente</option>}
                         <option value="omitir">Omitir</option>
                       </select>
                     </td>
                     <td className="ud-st">
-                      {i.resultado ? (i.resultado.ok ? <span className="ok">✓ Guardado{i.resultado.id && <> · <a href={urlContacto(i.resultado.id)} target="_blank" rel="noreferrer">ver</a></>}</span> : <span className="bad">✗ {i.resultado.error}</span>)
+                      {i.resultado ? (i.resultado.duplicado ? <span>⟲ {i.resultado.error}{i.resultado.id && <> · <a href={urlContacto(i.resultado.id)} target="_blank" rel="noreferrer">ver</a></>}</span> : i.resultado.ok ? <span className="ok">✓ Guardado{i.resultado.id && <> · <a href={urlContacto(i.resultado.id)} target="_blank" rel="noreferrer">ver</a></>}</span> : <span className="bad">✗ {i.resultado.error}</span>)
                         : i.errores.length ? <span className="bad">{i.errores.join(". ")}</span>
                         : <span>{i.motivo ?? (fase === "subir" ? "Por revisar" : "")}</span>}
                     </td>

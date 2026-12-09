@@ -1,5 +1,5 @@
 import { zohoApi, type ZohoAuth } from "@/lib/integrations/zoho";
-import { norm, partirNombre } from "./columnas";
+import { buscarDuplicado, digitos, norm, partirNombre, textoPor } from "./columnas";
 
 export type CuentaMatch = { id: string; name: string; via: "nombre" | "razon social" | "nit" };
 export type ContactoCRM = { id: string; nombre: string; correo: string; telefono: string; cuentaId?: string; cuenta?: string };
@@ -61,8 +61,34 @@ export async function contactosDeCuenta(auth: ZohoAuth, cuentaId: string): Promi
   return (d?.data ?? []).map((c) => ({ id: c.id, nombre: c.Full_Name ?? "", correo: c.Email ?? "", telefono: c.Phone ?? "", cuentaId }));
 }
 
+/** Contactos de todo el CRM con ese teléfono (Zoho busca en todos los campos de teléfono). */
+export async function contactosPorTelefono(auth: ZohoAuth, telefono: string): Promise<ContactoCRM[]> {
+  const t = digitos(telefono);
+  if (!t) return [];
+  const d = await zohoApi<{ data?: Con[] }>(auth, `/Contacts/search?phone=${encodeURIComponent(t)}&fields=Full_Name,Email,Phone,Account_Name&per_page=20`).catch(() => null);
+  return (d?.data ?? []).map((c) => ({ id: c.id, nombre: c.Full_Name ?? "", correo: c.Email ?? "", telefono: c.Phone ?? "", cuentaId: c.Account_Name?.id, cuenta: c.Account_Name?.name }));
+}
+
+/** Todos los contactos que podrían ser la misma persona: los de la cuenta y los del CRM con ese correo o teléfono. */
+export async function candidatosDuplicado(
+  auth: ZohoAuth, f: { correo: string; telefono: string }, cuentaIds: string[],
+  cache: { cuentas: Map<string, ContactoCRM[]>; correos?: Map<string, ContactoCRM> },
+): Promise<ContactoCRM[]> {
+  const out = new Map<string, ContactoCRM>();
+  for (const id of cuentaIds) {
+    if (!cache.cuentas.has(id)) cache.cuentas.set(id, await contactosDeCuenta(auth, id));
+    for (const c of cache.cuentas.get(id)!) out.set(c.id, c);
+  }
+  if (f.correo) {
+    const c = cache.correos ? cache.correos.get(f.correo.toLowerCase()) : (await contactosPorCorreo(auth, [f.correo])).get(f.correo.toLowerCase());
+    if (c && !out.has(c.id)) out.set(c.id, c);
+  }
+  for (const c of await contactosPorTelefono(auth, f.telefono)) if (!out.has(c.id)) out.set(c.id, c);
+  return [...out.values()];
+}
+
 export type Cambio = { fila: number; accion: "crear" | "actualizar"; cuentaId: string; contactoId?: string; nombre: string; correo: string; telefono: string; cargo: string };
-export type Resultado = { fila: number; ok: boolean; id?: string; error?: string };
+export type Resultado = { fila: number; ok: boolean; id?: string; error?: string; duplicado?: boolean };
 
 /** Crea o actualiza los contactos en Zoho, asociados a su cuenta (lista relacionada Contactos). */
 export async function aplicarCambios(auth: ZohoAuth, cambios: Cambio[]): Promise<Resultado[]> {
@@ -75,6 +101,22 @@ export async function aplicarCambios(auth: ZohoAuth, cambios: Cambio[]): Promise
     return r;
   };
   type Resp = { data?: { code: string; message?: string; details?: { id?: string; api_name?: string } }[] };
+  // Antes de crear, se vuelve a revisar el CRM (y lo ya creado en este mismo envío) para no duplicar.
+  const cache = { cuentas: new Map<string, ContactoCRM[]>() };
+  const nuevos: (ContactoCRM & { fila: number })[] = [];
+  const crear: Cambio[] = [];
+  for (const c of cambios.filter((x) => x.accion === "crear")) {
+    const ya = buscarDuplicado(c, nuevos.filter((n) => n.cuentaId === c.cuentaId || (c.correo && n.correo.toLowerCase() === c.correo.toLowerCase()) || (digitos(c.telefono) && digitos(n.telefono) === digitos(c.telefono))));
+    const dup = ya ?? buscarDuplicado(c, await candidatosDuplicado(auth, c, [c.cuentaId], cache));
+    if (dup) {
+      const donde = "fila" in dup.contacto ? `la fila ${(dup.contacto as { fila: number }).fila} de este archivo` : dup.contacto.cuenta && dup.contacto.cuentaId !== c.cuentaId ? `el CRM (cuenta ${dup.contacto.cuenta})` : "el CRM";
+      res.push({ fila: c.fila, ok: false, duplicado: true, id: "fila" in dup.contacto ? undefined : dup.contacto.id, error: `No se creó: ya existe en ${donde} (coincide ${textoPor(dup.por)})` });
+      continue;
+    }
+    crear.push(c);
+    nuevos.push({ id: "", fila: c.fila, nombre: c.nombre, correo: c.correo, telefono: c.telefono, cuentaId: c.cuentaId });
+  }
+  cambios = [...crear, ...cambios.filter((x) => x.accion === "actualizar")];
   for (const accion of ["crear", "actualizar"] as const) {
     const grupo = cambios.filter((c) => c.accion === accion);
     for (let i = 0; i < grupo.length; i += 100) {

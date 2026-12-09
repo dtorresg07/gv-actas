@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { errorResponse } from "@/lib/auth";
 import { authActualizador } from "@/lib/actualizador/auth";
-import { contactosDeCuenta, contactosPorCorreo, resolverCuenta, type ContactoCRM, type CuentaMatch } from "@/lib/actualizador/zoho";
-import { norm } from "@/lib/actualizador/columnas";
+import { candidatosDuplicado, contactosPorCorreo, resolverCuenta, type ContactoCRM, type CuentaMatch } from "@/lib/actualizador/zoho";
+import { buscarDuplicado, digitos, norm, textoPor } from "@/lib/actualizador/columnas";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -13,7 +13,6 @@ const Fila = z.object({
   nombre: z.string().max(160), correo: z.string().max(160), telefono: z.string().max(40), cargo: z.string().max(120).default(""),
 });
 const Body = z.object({ filas: z.array(Fila).min(1).max(40) });
-const dig = (s: string) => s.replace(/\D/g, "").slice(-10);
 
 export type Analisis = {
   fila: number; cuentas: CuentaMatch[]; cuentaId: string | null; existente: ContactoCRM | null;
@@ -33,27 +32,28 @@ export async function POST(req: Request) {
       if (!cache.has(k)) cache.set(k, await resolverCuenta(auth, f.razon, f.nit));
     }
     const porCorreo = await contactosPorCorreo(auth, filas.map((f) => f.correo));
-    const deCuenta = new Map<string, ContactoCRM[]>();
+    const cacheCon = { cuentas: new Map<string, ContactoCRM[]>(), correos: porCorreo };
     const out: Analisis[] = [];
     for (const f of filas) {
       const cuentas = cache.get(norm(f.razon) + "|" + f.nit) ?? [];
-      const cuentaId = cuentas.length === 1 ? cuentas[0].id : null;
-      let existente = f.correo ? porCorreo.get(f.correo.toLowerCase()) ?? null : null;
-      if (!existente && !f.correo && cuentaId && dig(f.telefono).length >= 7) {
-        if (!deCuenta.has(cuentaId)) deCuenta.set(cuentaId, await contactosDeCuenta(auth, cuentaId));
-        existente = deCuenta.get(cuentaId)!.find((c) => dig(c.telefono) === dig(f.telefono)) ?? null;
-      }
+      const ids = cuentas.map((c) => c.id);
+      // Un contacto ya existe si coincide el correo, el teléfono o el nombre (en la cuenta), o el correo o teléfono (en todo el CRM).
+      const dup = buscarDuplicado(f, await candidatosDuplicado(auth, f, ids.slice(0, 5), cacheCon));
+      const existente = dup?.contacto ?? null;
+      let cuentaId: string | null = cuentas.length === 1 ? cuentas[0].id : null;
       let accion: Analisis["accion"] = "crear", motivo = "Contacto nuevo";
       if (!cuentas.length) { accion = "omitir"; motivo = "No encontramos la cuenta en Zoho CRM"; }
-      else if (cuentas.length > 1) { accion = "crear"; motivo = "Hay varias cuentas posibles: elige la correcta"; }
-      if (existente && cuentas.length) {
-        const mismaCuenta = !existente.cuentaId || cuentas.some((c) => c.id === existente!.cuentaId);
-        const igual = norm(existente.nombre) === norm(f.nombre) && dig(existente.telefono) === dig(f.telefono) && (!f.correo || existente.correo.toLowerCase() === f.correo.toLowerCase());
-        if (mismaCuenta && igual) { accion = "omitir"; motivo = "Ya está igual en el CRM"; }
-        else if (mismaCuenta) { accion = "actualizar"; motivo = "Ya existe: se actualizan sus datos"; }
-        else { accion = "omitir"; motivo = `Ese correo ya es contacto de ${existente.cuenta ?? "otra cuenta"}`; }
+      else if (cuentas.length > 1) motivo = "Hay varias cuentas posibles: elige la correcta";
+      if (dup && existente) {
+        const enCuenta = !!existente.cuentaId && ids.includes(existente.cuentaId);
+        const igual = norm(existente.nombre) === norm(f.nombre) && digitos(existente.telefono) === digitos(f.telefono) && (!f.correo || existente.correo.toLowerCase() === f.correo.toLowerCase());
+        const por = textoPor(dup.por);
+        if (enCuenta) cuentaId = existente.cuentaId!;
+        if (!enCuenta) { accion = "omitir"; motivo = `Ya está registrado${existente.cuenta ? ` en ${existente.cuenta}` : ""} (coincide ${por}). No se duplica.`; }
+        else if (igual) { accion = "omitir"; motivo = "Ya está registrado con los mismos datos. No se duplica."; }
+        else { accion = "actualizar"; motivo = `Ya existe (coincide ${por}): se actualizan sus datos en vez de crear otro.`; }
       }
-      out.push({ fila: f.fila, cuentas, cuentaId: cuentaId ?? (existente?.cuentaId && cuentas.some((c) => c.id === existente!.cuentaId) ? existente.cuentaId : null), existente, accion, motivo });
+      out.push({ fila: f.fila, cuentas, cuentaId, existente, accion, motivo });
     }
     return Response.json({ resultados: out });
   } catch (e) {

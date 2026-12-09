@@ -39,3 +39,17 @@ test("parte el nombre en nombre y apellido", () => {
 test("sin columnas reconocibles devuelve null", () => {
   assert.equal(detectarColumnas([["a", "b"], ["1", "2"]]), null);
 });
+
+import { buscarDuplicado, coincidencias } from "./columnas.ts";
+
+test("detecta duplicados por correo, teléfono o nombre", () => {
+  const crm = [
+    { id: "1", nombre: "Ana Pérez", correo: "ANA@x.com", telefono: "+57 300 123 4567" },
+    { id: "2", nombre: "Luis Gómez", correo: "", telefono: "" },
+  ];
+  assert.equal(buscarDuplicado({ nombre: "Otra", correo: "ana@x.com", telefono: "" }, crm)?.contacto.id, "1");
+  assert.deepEqual(buscarDuplicado({ nombre: "Otra", correo: "", telefono: "3001234567" }, crm)?.por, ["teléfono"]);
+  assert.equal(buscarDuplicado({ nombre: "luis gomez", correo: "l@y.com", telefono: "" }, crm)?.contacto.id, "2");
+  assert.equal(buscarDuplicado({ nombre: "Pedro Ruiz", correo: "p@y.com", telefono: "3110000000" }, crm), null);
+  assert.deepEqual(coincidencias({ nombre: "Ana", correo: "", telefono: "123" }, { nombre: "Ana", correo: "", telefono: "123" }), []);
+});

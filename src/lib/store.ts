@@ -15,7 +15,7 @@ export class StoreUnavailable extends Error {
 export const storeReady = () => !!(URL_ && TOKEN) || process.env.NODE_ENV !== "production" || process.env.STORE_MEMORY === "true";
 
 type Cmd = (string | number)[];
-const mem = { kv: new Map<string, string>(), lists: new Map<string, string[]>(), sets: new Map<string, Set<string>>() };
+const mem = { kv: new Map<string, string>(), lists: new Map<string, string[]>(), sets: new Map<string, Set<string>>(), hashes: new Map<string, Map<string, string>>() };
 
 async function redis<T>(cmd: Cmd): Promise<T> {
   if (!storeReady()) throw new StoreUnavailable();
@@ -40,6 +40,9 @@ function memory(cmd: Cmd): unknown {
     case "MGET": return [key, ...a].map((x) => mem.kv.get(x) ?? null);
     case "INCR": { const n = Number(mem.kv.get(key) ?? 0) + 1; mem.kv.set(key, String(n)); return n; }
     case "EXPIRE": return 1;
+    case "HSET": { const h = mem.hashes.get(key) ?? new Map<string, string>(); for (let i = 0; i < a.length; i += 2) h.set(a[i], a[i + 1]); mem.hashes.set(key, h); return a.length / 2; }
+    case "HDEL": { const h = mem.hashes.get(key); let n = 0; a.forEach((f) => { if (h?.delete(f)) n++; }); return n; }
+    case "HGETALL": { const h = mem.hashes.get(key); const out: string[] = []; h?.forEach((v, f) => out.push(f, v)); return out; }
     default: throw new Error(`Comando no soportado: ${op}`);
   }
 }
@@ -55,6 +58,20 @@ export const store = {
   /** Contador con vencimiento (para limitar intentos). */
   async incr(key: string, ttlSeconds: number): Promise<number> { const n = await redis<number>(["INCR", k(key)]); if (n === 1) await redis(["EXPIRE", k(key), ttlSeconds]); return n; },
   async smembers(key: string): Promise<string[]> { return (await redis<string[]>(["SMEMBERS", k(key)])) ?? []; },
+  /** Hash de documentos JSON (un campo por documento). */
+  async hsetJSON(key: string, entries: Record<string, unknown>) {
+    const flat: string[] = [];
+    for (const [f, v] of Object.entries(entries)) flat.push(f, JSON.stringify(v));
+    if (flat.length) await redis(["HSET", k(key), ...flat]);
+  },
+  async hdel(key: string, ...fields: string[]) { if (fields.length) await redis(["HDEL", k(key), ...fields]); },
+  async hgetallJSON<T>(key: string): Promise<Record<string, T>> {
+    const flat = (await redis<string[] | Record<string, string> | null>(["HGETALL", k(key)])) ?? [];
+    const out: Record<string, T> = {};
+    if (Array.isArray(flat)) { for (let i = 0; i < flat.length; i += 2) { try { out[flat[i]] = JSON.parse(flat[i + 1]) as T; } catch { /* campo dañado: se omite */ } } }
+    else for (const [f, v] of Object.entries(flat)) { try { out[f] = JSON.parse(v) as T; } catch { /* idem */ } }
+    return out;
+  },
   async mgetJSON<T>(keys: string[]): Promise<(T | null)[]> {
     if (!keys.length) return [];
     const out: (T | null)[] = [];

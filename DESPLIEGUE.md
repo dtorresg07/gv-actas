@@ -115,3 +115,17 @@ Requiere Node 20 o superior y las variables de entorno configuradas. Pon un prox
 - `npm test` corre las pruebas del verificador anti-alucinación.
 - Las claves solo viven en las variables de entorno del servidor; nunca llegan al navegador.
 - Rota `NEXTAUTH_SECRET` y el secret de Entra ID según la política de TI.
+
+
+---
+
+## Cartera CS (`/cartera`)
+
+Seguimiento de la cartera de Customer Success: salud de cada cuenta, tickets, actas, pendientes, contactos y contexto. Está en el menú lateral como **Cartera CS**.
+
+- **Quién entra:** cualquier persona con sesión de GeoVictoria puede verla. Solo quienes estén en `CSS_WRITERS` pueden editarla (por defecto, las tres CSS del piloto).
+- **Dónde se guarda:** en la misma base de datos de la app (Upstash), en las claves `gvactas:cartera:*`. **Ningún dato de clientes queda en el repositorio**, que es público.
+- **Primera carga:** en la cartera de Claude, menú ⋯ → **Exportar respaldo JSON**; en `/cartera`, menú ⋯ → **Importar respaldo JSON**. Desde ahí, la carga semanal se hace con los Excel de salud y de tickets.
+- **IA:** usa la misma configuración de IA de la app (`/api/cartera/ia`). Los correos y números largos se reemplazan por marcadores antes de enviarse al servicio de IA.
+- **Correo y Teams de cada CSS (opcional):** registrar en Entra ID una aplicación de tipo **Aplicación de página única (SPA)** con la dirección `https://<tu-dominio>/cartera`, permisos delegados `User.Read`, `Mail.Read`, `Chat.Read` y `ChannelMessage.Read.All` (con consentimiento de administrador), y cargar `CARTERA_MS_CLIENT_ID` (y `CARTERA_MS_TENANT_ID` si no es el mismo de `AZURE_AD_TENANT_ID`). Sin esto, la cartera funciona igual y la búsqueda de correo y Teams queda desactivada.
+- **Actualizar la página:** `public/cartera/index.html` se genera desde la cartera de Claude; no contiene datos.

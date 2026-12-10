@@ -8,24 +8,27 @@ import type { Acta, Acuerdo, Person } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-const s = (n: number) => z.string().trim().max(n);
-const Persona = z.object({ nombre: s(120).min(1), rol: s(120).default(""), email: z.string().trim().toLowerCase().email().optional().or(z.literal("")) });
+// Textos largos (por ejemplo, armados por la IA) se recortan al tamaño que acepta el acta en vez de rechazar.
+const s = (n: number) => z.string().trim().transform((v) => v.slice(0, n));
+const req = (n: number) => z.string().trim().min(1).transform((v) => v.slice(0, n));
+const hasta = <T extends z.ZodTypeAny>(t: T, n: number) => z.array(t).transform((a) => a.slice(0, n));
+const Persona = z.object({ nombre: req(120), rol: s(120).default(""), email: z.string().trim().toLowerCase().email().optional().or(z.literal("")).catch("") });
 const Body = z.object({
-  tipo: s(60).min(1),
-  cuenta: z.object({ id: z.string().regex(/^\d{5,25}$/), name: s(200).min(1) }).nullable(),
-  cliente: s(200).min(1),
+  tipo: req(60),
+  cuenta: z.object({ id: z.string().regex(/^\d{5,25}$/), name: req(200) }).nullable(),
+  cliente: req(200),
   pais: s(60).default("Colombia"),
   fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   horaInicio: z.string().regex(/^\d{2}:\d{2}$/).optional().or(z.literal("")),
   horaFin: z.string().regex(/^\d{2}:\d{2}$/).optional().or(z.literal("")),
   modalidad: z.enum(["Presencial", "Híbrida"]).default("Presencial"),
-  lugar: s(240).min(1),
+  lugar: req(240),
   objetivo: s(600).default(""),
-  asistentesCliente: z.array(Persona).max(60),
-  asistentesGV: z.array(Persona).min(1).max(60),
-  temas: z.array(s(400)).max(20),
-  decisiones: z.array(s(400)).max(20).default([]),
-  compromisos: z.array(z.object({ compromiso: s(300).min(1), responsable: s(160).min(1), responsableEmail: z.string().email().optional().or(z.literal("")), fecha: s(60).default("") })).max(50),
+  asistentesCliente: hasta(Persona, 60),
+  asistentesGV: z.array(Persona).min(1).transform((a) => a.slice(0, 60)),
+  temas: hasta(s(400), 20),
+  decisiones: hasta(s(400), 20).default([]),
+  compromisos: hasta(z.object({ compromiso: req(300), responsable: req(160), responsableEmail: z.string().email().optional().or(z.literal("")).catch(""), fecha: s(60).default("") }), 50),
   proximaReunion: s(60).default(""),
   proximosPasos: s(300).default(""),
 });
@@ -39,7 +42,11 @@ export async function POST(req: Request) {
     const user = await requireUser();
     if (!storeReady()) return Response.json({ error: "Falta conectar la base de datos de la app.", code: "store_unavailable" }, { status: 503 });
     const p = Body.safeParse(await req.json().catch(() => null));
-    if (!p.success) throw new HttpError(400, p.error.issues[0]?.message ? `Revisa el formulario: ${p.error.issues[0].path.join(".")}` : "Datos inválidos");
+    if (!p.success) {
+      const i = p.error.issues[0]; const campo = String(i?.path?.[0] ?? "");
+      const nombres: Record<string, string> = { cliente: "el cliente", lugar: "la dirección o sede", fecha: "la fecha de la reunión", asistentesGV: "las personas de GeoVictoria", asistentesCliente: "los participantes del cliente", compromisos: "los compromisos", horaInicio: "la hora de inicio", horaFin: "la hora de fin" };
+      throw new HttpError(400, `Revisa ${nombres[campo] ?? "el formulario"} e inténtalo de nuevo.`);
+    }
     const b = p.data;
     const id = crypto.randomBytes(12).toString("hex");
     const cliente = b.cuenta?.name ?? b.cliente;

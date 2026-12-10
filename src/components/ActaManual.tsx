@@ -96,7 +96,7 @@ export function ActaManual({ user }: { user: { name: string; email: string } }) 
     setArmando(true); setAviso(null);
     try {
       const r = await fetch("/api/actas/manual/redactar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
-        relato, cliente: cliente || undefined, contactos: (contactos ?? []).map((c) => c.name), equipo: usuarios.map((u) => u.nombre),
+        relato, cliente: cliente || undefined, contactos: (contactos ?? []).map((c) => c.name).slice(0, 300), equipo: usuarios.map((u) => u.nombre).slice(0, 1000),
       }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error ?? "No pudimos armar el acta con IA.");

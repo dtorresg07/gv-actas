@@ -60,10 +60,10 @@ export async function redactarActaManual(p: { relato: string; quien: string; hoy
     `Quien relata: ${p.quien}`,
     p.cliente ? `Cliente: ${p.cliente}` : "",
     p.contactos?.length ? `Contactos del cliente en el CRM: ${p.contactos.slice(0, 60).join(", ")}` : "",
-    p.equipo?.length ? `Personas de GeoVictoria: ${p.equipo.slice(0, 120).join(", ")}` : "",
+    p.equipo?.length ? `Personas de GeoVictoria: ${p.equipo.slice(0, 400).join(", ")}` : "",
   ].filter(Boolean).join("\n");
   const { data, model } = await aiJSON<Record<string, unknown>>({
-    system: SYSTEM, tool: { name: TOOL.name, description: TOOL.description, schema: TOOL.schema }, maxTokens: 4000,
+    system: SYSTEM, tool: { name: TOOL.name, description: TOOL.description, schema: TOOL.schema }, maxTokens: 6000, timeoutMs: 50000,
     user: `${contexto}\n\nRelato de la reunión (puede venir de un dictado). Los marcadores como [CORREO_1] o [NUMERO_1] son datos reales ocultos: cópialos tal cual donde correspondan.\n\n"""\n${oculto.texto}\n"""`,
   }, req);
   // Devuelve los datos reales en todos los textos

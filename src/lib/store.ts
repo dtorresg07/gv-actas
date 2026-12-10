@@ -40,6 +40,7 @@ function memory(cmd: Cmd): unknown {
     case "MGET": return [key, ...a].map((x) => mem.kv.get(x) ?? null);
     case "INCR": { const n = Number(mem.kv.get(key) ?? 0) + 1; mem.kv.set(key, String(n)); return n; }
     case "EXPIRE": return 1;
+    case "SCAN": { const pat = new RegExp("^" + a[1].replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$"); return ["0", [...mem.kv.keys()].filter((x) => pat.test(x))]; }
     case "HSET": { const h = mem.hashes.get(key) ?? new Map<string, string>(); for (let i = 0; i < a.length; i += 2) h.set(a[i], a[i + 1]); mem.hashes.set(key, h); return a.length / 2; }
     case "HDEL": { const h = mem.hashes.get(key); let n = 0; a.forEach((f) => { if (h?.delete(f)) n++; }); return n; }
     case "HGETALL": { const h = mem.hashes.get(key); const out: string[] = []; h?.forEach((v, f) => out.push(f, v)); return out; }
@@ -57,6 +58,15 @@ export const store = {
   async srem(key: string, ...members: string[]) { if (members.length) await redis(["SREM", k(key), ...members]); },
   /** Contador con vencimiento (para limitar intentos). */
   async incr(key: string, ttlSeconds: number): Promise<number> { const n = await redis<number>(["INCR", k(key)]); if (n === 1) await redis(["EXPIRE", k(key), ttlSeconds]); return n; },
+  /** Claves que empiezan por `prefijo` (sin el prefijo de la app). Solo para tareas puntuales (recorre la base). */
+  async keys(prefijo: string, max = 5000): Promise<string[]> {
+    const out: string[] = []; let cursor = "0";
+    do {
+      const [next, batch] = await redis<[string, string[]]>(["SCAN", cursor, "MATCH", k(prefijo) + "*", "COUNT", 500]);
+      out.push(...batch.map((x) => x.slice(PREFIX.length))); cursor = String(next);
+    } while (cursor !== "0" && out.length < max);
+    return [...new Set(out)];
+  },
   async smembers(key: string): Promise<string[]> { return (await redis<string[]>(["SMEMBERS", k(key)])) ?? []; },
   /** Hash de documentos JSON (un campo por documento). */
   async hsetJSON(key: string, entries: Record<string, unknown>) {

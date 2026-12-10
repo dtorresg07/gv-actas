@@ -391,13 +391,34 @@ async function msToken(){const app=await msInit();if(!app)throw {code:"ms_not_co
 async function graph(path,opts={}){const t=await msToken();const r=await fetch("https://graph.microsoft.com/v1.0"+path,{...opts,headers:{Authorization:"Bearer "+t,"Content-Type":"application/json",...(opts.headers||{})}});
   if(!r.ok){let m="";try{m=(await r.json()).error.message}catch(e){}throw {code:"graph_"+r.status,message:m}}return r.json()}
 function msErr(e){const c=e&&e.code||"";if(c==="ms_not_configured")return "Falta configurar la conexión con Microsoft (lo hace TI una sola vez).";if(/user_cancelled|popup_window_error/.test(c))return "Se cerró la ventana de inicio de sesión. Vuelve a intentarlo y permite ventanas emergentes.";if(c==="graph_401")return "Tu sesión de Microsoft venció. Inicia sesión de nuevo.";if(c==="graph_403")return "Microsoft no dio permiso para leer correo o Teams. Pide a TI que apruebe los permisos de la aplicación.";return "No se pudo consultar Microsoft 365"+(e&&e.message?": "+String(e.message).slice(0,140):".")}
-async function msSearchMail(q,since){
-  const d=await graph(`/me/messages?$search=${encodeURIComponent('"'+q.replace(/"/g,"")+'"')}&$top=25&$select=subject,from,receivedDateTime,bodyPreview,webLink`);
-  return (d.value||[]).filter(x=>!since||String(x.receivedDateTime)>=since).map(x=>({kind:"Correo",title:x.subject||"(sin asunto)",from:x.from&&x.from.emailAddress?(x.from.emailAddress.name||x.from.emailAddress.address):"",date:x.receivedDateTime,text:x.bodyPreview||"",link:x.webLink}));
+const MAIL_GENERICOS=/^(gmail|hotmail|outlook|live|yahoo|icloud|msn|aol|geovictoria|geo-victoria)\./i;
+/** Términos para encontrar todos los correos de una cuenta: palabra clave, nombres, correos de sus contactos y su dominio. */
+function mailTerms(a,kw){
+  const emails=[...new Set(Object.values(S.contacts).filter(c=>c.accountId===a.id&&/@/.test(c.email||"")).map(c=>c.email.trim().toLowerCase()))];
+  const doms=new Set(emails.map(e=>e.split("@")[1]).filter(d=>d&&!MAIL_GENERICOS.test(d)));
+  const w=String(a.website||"").toLowerCase().replace(/^https?:\/\//,"").replace(/^www\./,"").split("/")[0];if(w&&/\./.test(w)&&!MAIL_GENERICOS.test(w))doms.add(w);
+  const words=[...new Set([kw,a.name,a.crmName].map(x=>String(x||"").replace(/["\\]/g,"").replace(/\b(s\.?a\.?s\.?|ltda\.?|s\.?a\.?)$/i,"").trim()).filter(x=>x.length>=3))];
+  return {words,emails:emails.slice(0,25),doms:[...doms].slice(0,5)};
+}
+async function msMailQuery(query,since,max){
+  const out=[];let url=`/me/messages?$search=${encodeURIComponent(query)}&$top=50&$select=id,subject,from,toRecipients,receivedDateTime,bodyPreview,webLink,conversationId`;
+  while(url&&out.length<max){const d=await graph(url);for(const x of d.value||[]){if(!since||String(x.receivedDateTime)>=since)out.push(x)}
+    const nl=d["@odata.nextLink"];url=nl?nl.replace("https://graph.microsoft.com/v1.0",""):null}
+  return out;
+}
+async function msSearchMail(q,since,a){
+  const t=a?mailTerms(a,q):{words:[q],emails:[],doms:[]};
+  const queries=[...t.words.map(w=>`"${w}"`),...t.emails.map(e=>`"participants:${e}"`),...t.doms.map(d=>`"${d}"`)];
+  const res=await Promise.allSettled(queries.map(qq=>msMailQuery(qq,since,300)));
+  const byId={};let fallos=0,primerError=null;
+  res.forEach(r=>{if(r.status==="fulfilled")r.value.forEach(x=>{byId[x.id]=x});else{fallos++;primerError=primerError||r.reason}});
+  if(fallos===res.length&&primerError)throw primerError;
+  return Object.values(byId).map(x=>({kind:"Correo",title:x.subject||"(sin asunto)",from:x.from&&x.from.emailAddress?(x.from.emailAddress.name||x.from.emailAddress.address):"",date:x.receivedDateTime,text:x.bodyPreview||"",link:x.webLink,conv:x.conversationId}));
 }
 async function msSearchTeams(q,since){
-  const d=await graph("/search/query",{method:"POST",body:JSON.stringify({requests:[{entityTypes:["chatMessage"],query:{queryString:q},from:0,size:25}]})});
-  const hits=((((d.value||[])[0]||{}).hitsContainers||[])[0]||{}).hits||[];
+  const hits=[];
+  for(let from=0;from<200;from+=50){const d=await graph("/search/query",{method:"POST",body:JSON.stringify({requests:[{entityTypes:["chatMessage"],query:{queryString:q},from,size:50}]})});
+    const hc=(((d.value||[])[0]||{}).hitsContainers||[])[0]||{};hits.push(...(hc.hits||[]));if(!hc.moreResultsAvailable)break}
   return hits.map(hh=>{const r=hh.resource||{};const fr=r.from&&(r.from.emailAddress||r.from.user)||{};return {kind:"Teams",title:"Mensaje de chat",from:fr.name||fr.displayName||"",date:r.createdDateTime||r.lastModifiedDateTime,text:String(hh.summary||"").replace(/<[^>]+>/g,""),link:r.webLink||""}}).filter(x=>!since||String(x.date)>=since);
 }
 async function resolvePeople(ids){if(!USER||profBusy)return;ids=[...new Set(ids.filter(x=>x&&!PROF[x]))];if(!ids.length)return;profBusy=true;try{const ps=await USER.profiles(ids);let ch=false;for(const id of ids){PROF[id]=ps[id]||{name:""};ch=true}if(ch)scheduleRender()}catch(e){}finally{profBusy=false}}
@@ -541,7 +562,8 @@ function renderTop(){
    <div class="spacer"></div>
    ${mode}${ST.readOnly?'<span class="status-pill">Solo lectura</span>':""}
    <button class="btn ${route()?"":"primary"}" id="b-load" ${ST.readOnly?"disabled":""}>${ic("upload")}Carga semanal</button>
-   <button class="btn secondary" id="b-sync" ${ST.readOnly?"disabled":""}>${ic("mail")}Sincronizar correo / Teams</button>
+   <button class="btn secondary" id="b-sync" ${ST.readOnly?"disabled":""}>${ic("mail")}Sincronizar correo</button>
+   <button class="btn secondary" id="b-teams" ${ST.readOnly?"disabled":""}>${ic("msg")}Sincronizar Teams</button>
    ${MCP?`<a class="btn ${location.hash==="#actas"?"ai":""}" href="#actas">${ic("cal")}Actas Samu</a>`:""}
    ${serverMode()?`<button class="btn secondary" id="b-zoho" ${ST.readOnly?"disabled":""}>${ic("refresh")}Cuentas CRM</button><button class="btn secondary" id="b-desk" ${ST.readOnly?"disabled":""}>${ic("ticket")}Tickets Desk</button>`:""}
    <button class="btn" id="b-new" ${ST.readOnly?"disabled":""}>${ic("plus")}Nueva cuenta</button>
@@ -555,7 +577,7 @@ function renderTop(){
      </div></div>`;
   bindSearch();
   $("#b-load").onclick=()=>openLoad();
-  $("#b-sync").onclick=()=>openSync(route());
+  $("#b-sync").onclick=()=>openSync(route(),"mail");$("#b-teams").onclick=()=>openSync(route(),"teams");
   $("#b-new").onclick=()=>openAccountForm();if($("#b-zoho"))$("#b-zoho").onclick=()=>openZohoSync();if($("#b-desk"))$("#b-desk").onclick=()=>openLoad(null,true);
   $("#b-bk").onclick=e=>{e.stopPropagation();$("#m-bk").classList.toggle("open")};
   if($("#b-me"))$("#b-me").onclick=()=>openProfile();
@@ -700,9 +722,10 @@ function importLogHTML(){const log=(S.meta.imports&&S.meta.imports.log)||[];if(!
    Vista de detalle
    ========================================================= */
 function renderDetail(a){
+  if(serverMode()&&!GEN.list&&!GEN.busy)cargarGen().then(()=>scheduleRender());
   const s=accStats(a);const tk=ticketIndex()[a.id]||[];
   const mt=byAcc("meetings",a.id),ts=byAcc("tasks",a.id),ct=byAcc("contacts",a.id),dc=byAcc("documents",a.id);
-  const tabs=[["resumen","Resumen",null,"spark"],["tickets","Tickets",s.open,"ticket"],["actas","Actas",mt.length,"cal"],["documentos","Documentos",dc.length,"file"],["pendientes","Pendientes",s.pend,"list"],["contactos","Contactos",ct.length,"users"]];
+  const tabs=[["resumen","Resumen",null,"spark"],["tickets","Tickets",s.open,"ticket"],["actas","Actas",mt.length+(GEN.list?genDeCuenta(a).length:0),"cal"],["documentos","Documentos",dc.length,"file"],["pendientes","Pendientes",s.pend,"list"],["contactos","Contactos",ct.length,"users"]];
   $("#main").innerHTML=`
    <div class="crumbs"><a class="btn ghost sm" href="#">${ic("back")}Cartera</a></div>
    <div class="dhead">
@@ -714,7 +737,8 @@ function renderDetail(a){
      <div class="acts">
        <button class="btn" id="d-edit" ${ST.readOnly?"disabled":""}>${ic("edit")}Editar</button>
        <button class="btn" id="d-ing" ${ST.readOnly?"disabled":""}>${ic("paste")}Ingesta inteligente</button>
-       <button class="btn secondary" id="d-sync" ${ST.readOnly?"disabled":""}>${ic("mail")}Correo / Teams</button>
+       <button class="btn secondary" id="d-sync" ${ST.readOnly?"disabled":""}>${ic("mail")}Correo</button>
+       <button class="btn secondary" id="d-teams" ${ST.readOnly?"disabled":""}>${ic("msg")}Teams</button>
        <button class="btn primary" id="d-hand">${ic("send")}Generar briefing / handover</button>
      </div>
    </div>
@@ -723,7 +747,7 @@ function renderDetail(a){
   $$(".tab").forEach(b=>b.onclick=()=>{UI.tab=b.dataset.t;render()});
   $("#d-edit").onclick=()=>openAccountForm(a);
   $("#d-ing").onclick=()=>openIngest(a);
-  $("#d-sync").onclick=()=>openSync(a.id);
+  $("#d-sync").onclick=()=>openSync(a.id,"mail");$("#d-teams").onclick=()=>openSync(a.id,"teams");
   $("#d-hand").onclick=()=>openHandover(a);
   const body=$("#tabbody");
   ({resumen:tabResumen,tickets:tabTickets,actas:tabActas,documentos:tabDocs,pendientes:tabPend,contactos:tabContacts})[UI.tab](body,a,{tk,mt,ts,ct,dc,s});
@@ -848,12 +872,45 @@ function tabTickets(el,a,{tk}){
   if($("#tn-add")){const add=async()=>{const v=$("#tn-in").value.trim();if(!v)return;const id=UI.openTicket;const cur=S.ticketNotes[id]||{accountId:a.id,notes:[]};await put("ticketNotes",id,{accountId:a.id,notes:[...(cur.notes||[]),{text:v,at:new Date().toISOString(),by:ME.id}]});touch(a)};$("#tn-add").onclick=add;$("#tn-in").onkeydown=e=>{if(e.key==="Enter")add()};$("#tn-in").focus()}
 }
 
+/* ---------- Actas del Generador de actas (enlazadas por cuenta) ---------- */
+const GEN={list:null,at:0,busy:null};
+function cargarGen(force){
+  if(!serverMode())return Promise.resolve([]);
+  if(GEN.list&&!force&&Date.now()-GEN.at<120000)return Promise.resolve(GEN.list);
+  if(GEN.busy)return GEN.busy;
+  GEN.busy=fetch("/api/cartera/actas",{cache:"no-store",credentials:"same-origin"}).then(r=>r.ok?r.json():{actas:[]}).then(j=>{GEN.list=j.actas||[];GEN.at=Date.now();return GEN.list}).catch(()=>GEN.list||[]).finally(()=>{GEN.busy=null});
+  return GEN.busy;
+}
+function genDeCuenta(a){
+  if(!GEN.list)return [];
+  const names=new Set([a.name,a.crmName,...(a.aliases||[])].filter(Boolean).map(norm).filter(x=>x.length>=3));
+  const kw=norm(a.keyword||"");
+  return GEN.list.filter(g=>{
+    if(g.empresa&&a.crmId&&g.empresa.id===a.crmId)return true;
+    if(g.empresa&&names.has(norm(g.empresa.name)))return true;
+    const c=norm(g.cliente);if(c&&names.has(c))return true;
+    if(kw.length>=4){const t=" "+norm(g.cliente+" "+g.titulo)+" ";if(t.includes(" "+kw+" "))return true}
+    return false});
+}
+function genHTML(a){
+  if(!serverMode())return "";
+  if(!GEN.list)return `<div class="meta" style="margin:4px 0 14px"><span class="spin"></span> Buscando actas del Generador de actas…</div>`;
+  const gl=genDeCuenta(a);
+  if(!gl.length)return `<div class="note info" style="margin-bottom:14px">${ic("file")}<span>No hay actas de esta empresa en el Generador de actas todavía. Cuando generes una y la registres en Zoho CRM con esta cuenta, aparecerá aquí.</span></div>`;
+  return `<div class="eyebrow" style="margin:4px 0 8px">Del Generador de actas (${gl.length})</div>
+    <div class="stack" style="gap:8px;margin-bottom:18px">${gl.map(g=>`<article class="meeting" style="padding:12px 16px">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><div style="min-width:0"><div class="eyebrow">${fD(g.fecha)}${g.tipo?" · "+h(g.tipo):""}</div><h4 style="margin-top:4px">${h(g.titulo)}</h4>
+        <div class="meta">Generada por ${h(g.generadaPor||"—")}${g.acuerdos?` · ${g.acuerdos} compromiso${g.acuerdos===1?"":"s"}`:""}${g.empresa?` · ${ic("check")} En Zoho CRM`:""}</div></div>
+      ${g.puedeAbrir?`<a class="btn secondary sm" href="/acta/${encodeURIComponent(g.id)}" target="_blank" rel="noopener">${ic("file")}Abrir acta</a>`:`<span class="badge b-mute" title="Solo la ven quienes asistieron a la reunión y quien la generó">Sin acceso</span>`}</div>
+    </article>`).join("")}</div>`;
+}
 function tabActas(el,a,{mt}){
   mt.sort((x,y)=>String(y.date).localeCompare(String(x.date)));
   el.innerHTML=`<div class="toolbar"><div class="muted">Historial de reuniones con el cliente o internas sobre la cuenta.</div><div class="spacer"></div>
      ${ASSETS?`<button class="btn" id="m-pdf" ${ST.readOnly?"disabled":""}>${ic("upload")}Subir acta en PDF</button>`:""}
      ${MCP?`<button class="btn ai" id="m-samu" ${ST.readOnly?"disabled":""}>${ic("cal")}Desde Samu</button>`:""}
      <button class="btn" id="m-new" ${ST.readOnly?"disabled":""}>${ic("plus")}Nueva acta</button></div>
+   ${genHTML(a)}${serverMode()&&mt.length?`<div class="eyebrow" style="margin:4px 0 8px">Registradas en la cartera (${mt.length})</div>`:""}
    ${mt.length?mt.map(m=>`<article class="meeting">
      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><div class="eyebrow">${fD(m.date)} · ${h(m.kind||"Cliente")}</div><h4 style="margin-top:4px">${h(m.title||"Reunión")}</h4>${whoHTML(m.by,"Registrada por ")}</div>
        <div style="display:flex;gap:6px">${(m.commitments||[]).length&&!ST.readOnly?(m.sentToTasks?`<span class="badge b-ok">${ic("check")}Compromisos en pendientes</span>`:`<button class="btn secondary sm" data-send="${h(m._id)}">${ic("send")}Enviar ${m.commitments.length} compromisos a pendientes</button>`):""}
@@ -866,7 +923,7 @@ function tabActas(el,a,{mt}){
      ${m.commitments?.length?`<div class="sec"><div class="lbl">Compromisos</div><ul>${m.commitments.map(x=>`<li>${h(x.desc)} <span class="meta">· ${h(x.owner||"—")}${x.due?" · "+fDs(x.due):""}</span></li>`).join("")}</ul></div>`:""}
      ${m.docId&&S.documents[m.docId]?`<div class="sec"><a class="btn sm" href="/_blob/${h(S.documents[m.docId].assetId)}" target="_blank" rel="noopener">${ic("file")}Ver PDF · ${h(S.documents[m.docId].name)}</a></div>`:""}
      ${m.raw?`<details class="sec"><summary class="meta" style="cursor:pointer">Ver notas originales</summary><div class="out" style="margin-top:8px">${h(m.raw)}</div></details>`:""}
-   </article>`).join(""):`<div class="empty"><h3>Sin actas todavía</h3><p>Pega las notas o la transcripción de Teams y ${AI?"la IA las ordena en asistentes, temas, acuerdos y compromisos":"completa asistentes, temas, acuerdos y compromisos"}.</p></div>`}`;
+   </article>`).join(""):serverMode()&&GEN.list&&genDeCuenta(a).length?"":`<div class="empty"><h3>Sin actas todavía</h3><p>Pega las notas o la transcripción de Teams y ${AI?"la IA las ordena en asistentes, temas, acuerdos y compromisos":"completa asistentes, temas, acuerdos y compromisos"}.</p></div>`}`;
   $("#m-new").onclick=()=>openMeeting(a);
   if($("#m-pdf"))$("#m-pdf").onclick=()=>openDocUpload(a,"Acta");
   if($("#m-samu"))$("#m-samu").onclick=()=>openSamuForAccount(a);
@@ -905,7 +962,7 @@ function taskHTML(t){const st=taskState(t);return `<div class="task ${st}">
   ${ST.readOnly?"":`<button class="btn ghost sm icon" data-tdel="${h(t._id)}" aria-label="Borrar">${ic("trash")}</button>`}</div>`}
 
 function tabContacts(el,a,{ct}){
-  el.innerHTML=`<div class="toolbar"><div class="muted">Personas clave de la cuenta y su nivel de decisión.</div><div class="spacer"></div><button class="btn" id="ct-new" ${ST.readOnly?"disabled":""}>${ic("plus")}Nuevo contacto</button></div>
+  el.innerHTML=`<div class="toolbar"><div class="muted">Personas clave de la cuenta y su nivel de decisión.</div><div class="spacer"></div>${serverMode()&&a.crmId?`<button class="btn secondary" id="ct-crm" ${ST.readOnly?"disabled":""}>${ic("refresh")}Traer de Zoho CRM</button>`:""}<button class="btn" id="ct-new" ${ST.readOnly?"disabled":""}>${ic("plus")}Nuevo contacto</button></div>
   ${ct.length?`<div class="contacts">${ct.sort((x,y)=>String(x.name).localeCompare(String(y.name))).map(c=>`<div class="contact">
     <div style="display:flex;justify-content:space-between;gap:6px"><div><div class="n">${h(c.name)}</div><div class="muted" style="font-size:13px">${h(c.role||"")}</div></div>
      ${ST.readOnly?"":`<div><button class="btn ghost sm icon" data-ced="${h(c._id)}" aria-label="Editar">${ic("edit")}</button><button class="btn ghost sm icon" data-cdel="${h(c._id)}" aria-label="Borrar">${ic("trash")}</button></div>`}</div>
@@ -914,6 +971,15 @@ function tabContacts(el,a,{ct}){
     ${c.notes?`<div style="font-size:13px;margin-top:4px">${h(c.notes)}</div>`:""}</div>`).join("")}</div>`
    :`<div class="empty"><h3>Sin contactos</h3><p>Agrégalos a mano o deja que la ingesta inteligente los detecte en correos y actas.</p></div>`}`;
   $("#ct-new").onclick=()=>openContact(a);
+  if($("#ct-crm"))$("#ct-crm").onclick=async()=>{const b=$("#ct-crm");b.disabled=true;b.textContent="Buscando en Zoho CRM…";
+    try{const r=await fetch("/api/cartera/zoho?crmId="+encodeURIComponent(a.crmId),{cache:"no-store",credentials:"same-origin"});const j=await r.json().catch(()=>({}));
+      if(r.status===409){toast("Conecta tu Zoho CRM y vuelve a intentarlo.",true);const w=(window.top||window).open("/api/zoho/connect","gv-zoho","width=520,height=720");return}
+      if(!r.ok)throw new Error(j.error||("Error "+r.status));
+      const out={};const z=(j.cuentas||[])[0];const res=planContactos(a.id,z?z.contactos:[],out);
+      await Promise.all(Object.entries(out).map(([id,d])=>put("contacts",id,d)));
+      toast(res.nuevos||res.act?`${res.nuevos} contactos nuevos y ${res.act} completados desde Zoho CRM.`:"Los contactos del CRM ya estaban en la cartera.")}
+    catch(e){toast("No se pudo leer Zoho CRM: "+(e.message||"revisa tu conexión"),true)}
+    finally{const x=$("#ct-crm");if(x){x.disabled=false;x.innerHTML=ic("refresh")+"Traer de Zoho CRM"}}};
   $$("[data-ced]").forEach(b=>b.onclick=()=>openContact(a,b.dataset.ced));
   $$("[data-cdel]").forEach(b=>b.onclick=()=>confirmBox("¿Borrar este contacto?","",()=>del("contacts",b.dataset.cdel)));
 }
@@ -997,15 +1063,30 @@ async function traerDesk(m,listo){
   box.innerHTML="";listo(Object.values(uniq),errs);
 }
 /* ---------- Cuentas desde Zoho CRM (CSS Asignado) ---------- */
+/** Contactos de Zoho CRM para una cuenta de la cartera, sin duplicar (mismo id de CRM, correo o nombre). */
+function planContactos(accId,lista,out){
+  const mios=Object.entries(S.contacts).filter(([,c])=>c.accountId===accId);
+  const porCorreo={},porNombre={},porCrm={};
+  mios.forEach(([k,c])=>{if(c.crmId)porCrm[c.crmId]=k;if(c.email)porCorreo[c.email.toLowerCase()]=k;if(c.name)porNombre[norm(c.name)]=k});
+  let nuevos=0,act=0;const vistos=new Set();
+  for(const z of lista||[]){
+    const em=(z.email||"").toLowerCase();const clave=em||norm(z.name);if(!clave||vistos.has(clave))continue;vistos.add(clave);
+    const k=porCrm[z.crmId]||(em&&porCorreo[em])||porNombre[norm(z.name)];
+    if(k){const c=out[k]||S.contacts[k];const n={...c,crmId:c.crmId||z.crmId,email:c.email||z.email,phone:c.phone||z.phone,role:c.role||z.cargo};
+      if(JSON.stringify(n)!==JSON.stringify(c)){out[k]=n;act++}}
+    else{out["crm-"+z.crmId]={accountId:accId,name:z.name||z.email,role:z.cargo||"",area:"",decision:"",email:z.email||"",phone:z.phone||"",notes:"",crmId:z.crmId,source:"Zoho CRM"};nuevos++}
+  }
+  return {nuevos,act};
+}
 function planZoho(cuentas){
   const now=new Date().toISOString();const byGv={},byCrm={},byNm={};
   for(const a of Object.values(S.accounts)){if(/^\d+$/.test(a.id))byGv[a.id]=a.id;(a.gvIds||[]).forEach(g=>byGv[String(g)]=a.id);if(a.crmId)byCrm[a.crmId]=a.id;[a.name,a.crmName,...(a.aliases||[])].filter(Boolean).forEach(n=>{const k=norm(n);if(k&&!byNm[k])byNm[k]=a.id})}
-  const writes={},nuevas=[],actualizadas=[];
+  const writes={},nuevas=[],actualizadas=[],contactos={};let ctNuevos=0,ctAct=0;
   for(const c of cuentas){
     const ids=new Set();if(byCrm[c.crmId])ids.add(byCrm[c.crmId]);c.gvIds.forEach(g=>byGv[g]&&ids.add(byGv[g]));
     if(!ids.size)[c.name,...c.gvNames].forEach(n=>{const k=norm(n);if(k&&byNm[k])ids.add(byNm[k])});
     const aliases=x=>[...new Set([...(x||[]),norm(c.name),...c.gvNames.map(norm)].filter(Boolean))];
-    const datosCrm={crmId:c.crmId,crmName:c.name,crmEstado:c.estado,css:c.css,cssEmail:c.cssEmail,kam:c.kam,kamEmail:c.kamEmail,crmSyncAt:now};
+    const datosCrm={crmId:c.crmId,crmName:c.name,website:c.website||"",crmEstado:c.estado,css:c.css,cssEmail:c.cssEmail,kam:c.kam,kamEmail:c.kamEmail,crmSyncAt:now};
     if(ids.size){
       for(const id of ids){const cur=writes[id]||S.accounts[id];
         const prof=cur.profile||{};
@@ -1013,14 +1094,16 @@ function planZoho(cuentas){
           gvIds:[...new Set([...(cur.gvIds||[]),...c.gvIds])],aliases:aliases(cur.aliases),
           profile:{...prof,nit:prof.nit||c.nit,industry:prof.industry||c.industry},updatedAt:now};
         if(!actualizadas.includes(cur.name))actualizadas.push(cur.name)}
+      const r=planContactos([...ids][0],c.contactos,contactos);ctNuevos+=r.nuevos;ctAct+=r.act;
     }else{
       const id=c.gvIds.find(g=>!S.accounts[g]&&!writes[g])||("crm-"+c.crmId);
       writes[id]={id,name:c.name,...datosCrm,rut:c.nit,country:c.country,segment:c.segment,partner:c.partner,holding:"",gvIds:c.gvIds,aliases:aliases([]),
         keyword:defaultKeyword(c.name),notes:"",profile:{nit:c.nit,industry:c.industry,status:/client/i.test(c.estado)?"Activo":"",source:"Zoho CRM",updatedAt:now},
         source:"zoho",createdAt:now,updatedAt:now};
-      nuevas.push(c.name)}
+      nuevas.push(c.name);
+      const r=planContactos(id,c.contactos,contactos);ctNuevos+=r.nuevos;ctAct+=r.act}
   }
-  return {writes,nuevas,actualizadas};
+  return {writes,nuevas,actualizadas,contactos,ctNuevos,ctAct};
 }
 async function openZohoSync(){
   const m=modal({title:"Traer cuentas de Zoho CRM",wide:true,body:`<p class="muted" style="margin:0">Buscando en Zoho CRM las cuentas de Daniela Torres Garzón, Clara Toro y Lizeth Pachón…</p>`,foot:`<button class="btn" data-c>Cancelar</button>`});
@@ -1037,6 +1120,7 @@ async function openZohoSync(){
   m.$(".mb").innerHTML=`<p style="margin:0 0 12px">Encontramos <b>${cs.length} cuentas</b> en Zoho CRM:</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">${Object.entries(porCss).map(([k,v])=>`<span style="border:1px solid var(--g100);border-radius:999px;padding:4px 12px;font-size:13px">${h(k)}: <b>${v.t}</b> (${v.cli} facturando)</span>`).join("")}</div>
     <p style="margin:0 0 6px"><b>${plan.nuevas.length}</b> cuentas nuevas en la cartera · <b>${plan.actualizadas.length}</b> ya estaban y se actualizan (CSS, KAM, NIT, estado en CRM, IDs GeoVictoria).</p>
+    <p style="margin:0 0 6px">Contactos asociados en el CRM: <b>${plan.ctNuevos}</b> nuevos · <b>${plan.ctAct}</b> se completan (correo, teléfono o cargo). Los que ya estaban no se duplican.</p>
     <p class="muted" style="margin:0 0 12px">No se borra nada ni se tocan la salud, los tickets, las actas ni los pendientes.${fueraCrm?` Hay ${fueraCrm} cuenta${fueraCrm===1?"":"s"} de estas CSS en la cartera que no se encontró en el CRM; quedan como están.`:""}</p>
     <details><summary class="muted" style="cursor:pointer">Ver el detalle</summary><div style="max-height:320px;overflow:auto;margin-top:8px">
     <table class="tbl"><thead><tr><th>Cuenta en Zoho</th><th>CSS</th><th>KAM</th><th>NIT</th><th>Estado</th><th>ID GV</th></tr></thead><tbody>
@@ -1045,11 +1129,11 @@ async function openZohoSync(){
   m.$(".mf").innerHTML=`<button class="btn" data-c>Cancelar</button><button class="btn primary" data-ok ${ST.readOnly||!cs.length?"disabled":""}>${ic("check")}Guardar ${Object.keys(plan.writes).length} cuentas en la cartera</button>`;
   m.$("[data-c]").onclick=m.close;
   m.$("[data-ok]").onclick=async()=>{const b=m.$("[data-ok]");b.disabled=true;b.textContent="Guardando…";
-    try{await Promise.all(Object.entries(plan.writes).map(([id,d])=>put("accounts",id,d)));
+    try{await Promise.all([...Object.entries(plan.writes).map(([id,d])=>put("accounts",id,d)),...Object.entries(plan.contactos).map(([id,d])=>put("contacts",id,d))]);
       const log=((S.meta.imports&&S.meta.imports.log)||[]).slice(-49);
-      log.push({at:new Date().toISOString(),kind:"zoho",file:"Zoho CRM · CSS asignado",summary:`${cs.length} cuentas · ${plan.nuevas.length} nuevas · ${plan.actualizadas.length} actualizadas`});
+      log.push({at:new Date().toISOString(),kind:"zoho",file:"Zoho CRM · CSS asignado",summary:`${cs.length} cuentas · ${plan.nuevas.length} nuevas · ${plan.actualizadas.length} actualizadas · ${plan.ctNuevos} contactos nuevos`});
       await put("meta","imports",{...(S.meta.imports||{}),log});
-      m.close();toast(`Listo: ${plan.nuevas.length} cuentas nuevas y ${plan.actualizadas.length} actualizadas desde Zoho CRM.`)}
+      m.close();toast(`Listo: ${plan.nuevas.length} cuentas nuevas, ${plan.actualizadas.length} actualizadas y ${plan.ctNuevos} contactos nuevos desde Zoho CRM.`)}
     catch(e){b.disabled=false;b.textContent="Reintentar"}};
 }
 function defaultKeyword(n){const w=norm(n).split(" ").filter(x=>x.length>2&&!["cadena","comercial","inversiones","servicios","distribuidora","corporacion","grupo","empresa","logistica","cedi","nuevo"].includes(x));return (w[0]||norm(n).split(" ")[0]||"").toUpperCase()}
@@ -1297,7 +1381,7 @@ async function checkConn(el,test){
     const bind=()=>{const b1=el.querySelector("[data-login]");if(b1)b1.onclick=async()=>{try{await msLogin();checkConn(el)}catch(e){set("b-bad",h(msErr(e)),`<button class="btn sm secondary" data-login>Reintentar</button>`);bind()}};const b2=el.querySelector("[data-logout]");if(b2)b2.onclick=async()=>{await msLogout();checkConn(el)};const b3=el.querySelector("[data-cfg]");if(b3)b3.onclick=()=>openMsConfig();const b4=el.querySelector("[data-mstest]");if(b4)b4.onclick=async()=>{el.innerHTML='<span class="spin"></span><span>Probando tu correo…</span>';try{await graph("/me/messages?$top=1&$select=id");set("b-ok",`Conectada como <b>${h(MSX.acc&&MSX.acc.username||"")}</b>. Tu correo responde.`,`<button class="btn sm" data-logout>Cerrar sesión</button>`)}catch(e){set("b-bad",h(msErr(e)),`<button class="btn sm secondary" data-login>Iniciar sesión</button>`)}bind()}};
     if(!msConfig()){set("b-mute","Falta configurar la conexión con Microsoft. TI debe registrar esta página en Microsoft Entra ID y darte el <b>ID de aplicación</b> y el <b>ID de inquilino</b>.",cfgBtn);bind();return}
     try{await msInit()}catch(e){}
-    if(MSX.acc)set("b-ok",`Conectada como <b>${h(MSX.acc.username||MSX.acc.name||"")}</b>. El botón <b>Correo / Teams</b> busca en tu buzón y tus chats.`,`<button class="btn sm" data-mstest>Probar</button><button class="btn sm" data-logout>Cerrar sesión</button>`);
+    if(MSX.acc)set("b-ok",`Conectada como <b>${h(MSX.acc.username||MSX.acc.name||"")}</b>. Los botones <b>Correo</b> y <b>Teams</b> buscan en tu buzón y en tus chats.`,`<button class="btn sm" data-mstest>Probar</button><button class="btn sm" data-logout>Cerrar sesión</button>`);
     else set("b-warn","Inicia sesión con tu cuenta de Microsoft de GeoVictoria para traer tus correos y chats de Teams.",`<button class="btn sm secondary" data-login>${ic("mail")}Iniciar sesión con Microsoft</button>`);
     bind();return}
   if(!MCP){set("b-mute","La conexión con Microsoft 365 funciona dentro de Claude, o en la versión HTML con la configuración de TI.");return}
@@ -1481,22 +1565,26 @@ async function copyActa(a,m){if(!m)return;const t=actaText(a,m);try{await naviga
 const M365="Microsoft 365";
 function mcpMsg(e){const c=e&&e.code;return ({server_not_connected:"Microsoft 365 no está conectado. Agrégalo en claude.ai → Configuración → Conectores.",needs_reauth:"Tu sesión de Microsoft 365 venció. Reconéctala en claude.ai → Configuración → Conectores.",not_in_manifest:"No diste permiso a esta página para leer Microsoft 365. Puedes pegar el texto en la ingesta inteligente.",approval_required:"Falta tu aprobación para leer Microsoft 365. Vuelve a pulsar Buscar y acepta.",blocked_by_policy:"Tu organización bloquea esta consulta a Microsoft 365.",selection_required:"Tienes más de una conexión de Microsoft 365. Elige cuál usar en el aviso de claude.ai.",tool_error:"Microsoft 365 respondió con un error: "+(e&&e.message||"").slice(0,140)}[c])||"No se pudo consultar Microsoft 365 en este momento. Intenta de nuevo."}
 function parseItems(res){const out=[];for(const b of (res&&res.content)||[]){if(b.type!=="text")continue;try{const o=JSON.parse(b.text);if(Array.isArray(o))out.push(...o);else if(o&&(o.subject!=null||o.summary!=null))out.push(o)}catch(e){}}if(!out.length&&Array.isArray(res?.payload))out.push(...res.payload);return out}
-function openSync(accId){
+function openSync(accId,tipo){
+  tipo=tipo==="teams"?"teams":"mail";const esMail=tipo==="mail";
   const mc=myCss();const accs=Object.values(S.accounts).sort((x,y)=>((y.css===mc)-(x.css===mc))||x.name.localeCompare(y.name));
   if(!accs.length){toast("Primero carga tu cartera.",true);return}
   const a0=accId&&S.accounts[accId];
-  const m=modal({wide:true,title:"Sincronizar correo / Teams",body:`
-    ${MCP?"":msAvailable()?(msConfig()?`<div class="note info">${ic("mail")}<span>Se busca en <b>tu</b> Outlook y <b>tus</b> chats de Teams${MSX.acc?` (${h(MSX.acc.username||"")})`:". Te pediremos iniciar sesión con Microsoft"}.</span></div>`:`<div class="note warn">${ic("alert")}<span>Falta configurar la conexión con Microsoft. Abre <b>Mi perfil</b> → Configurar, con los datos que te dé TI.</span></div>`):`<div class="note warn">${ic("alert")}<span>La conexión con Microsoft 365 no está disponible en esta vista. Usa la ingesta inteligente: copia el correo o chat y pégalo.</span></div>`}
-    ${ME.id?`<div class="note info">${ic("mail")}<span>Se busca en <b>tu</b> Outlook y <b>tus</b> chats de Teams${ME.name?` (${h(ME.name)})`:""}. Cada CSS ve solo su propio correo.</span></div>`:""}
+  const m=modal({wide:true,title:esMail?"Sincronizar correo":"Sincronizar Teams",body:`
+    ${MCP?"":msAvailable()?(msConfig()?`<div class="note info">${ic("mail")}<span>Se busca en ${esMail?"<b>tu</b> Outlook":"<b>tus</b> chats de Teams"}${MSX.acc?` (${h(MSX.acc.username||"")})`:". Te pediremos iniciar sesión con Microsoft"}.</span></div>`:`<div class="note warn">${ic("alert")}<span>Falta configurar la conexión con Microsoft. Abre <b>Mi perfil</b> → Configurar, con los datos que te dé TI.</span></div>`):`<div class="note warn">${ic("alert")}<span>La conexión con Microsoft 365 no está disponible en esta vista. Usa la ingesta inteligente: copia el correo o chat y pégalo.</span></div>`}
+    ${ME.id?`<div class="note info">${ic("mail")}<span>Se busca en ${esMail?"<b>tu</b> Outlook":"<b>tus</b> chats de Teams"}${ME.name?` (${h(ME.name)})`:""}. Cada CSS ve solo su propio correo.</span></div>`:""}
     <div class="grid3"><label class="f">Cuenta<select class="select" name="acc">${accs.map(a=>`<option value="${h(a.id)}" ${a0&&a0.id===a.id?"selected":""}>${h(a.name)}</option>`).join("")}</select></label>
      <label class="f">Buscar por<input class="input" name="kw"></label>
-     <label class="f">Desde<select class="select" name="days"><option value="7">Últimos 7 días</option><option value="14" selected>Últimos 14 días</option><option value="30">Últimos 30 días</option></select></label></div>
-    <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="mail" checked style="accent-color:var(--blue)">Correo (Outlook)</label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="teams" checked style="accent-color:var(--blue)">Chats de Teams</label>
+     <label class="f">Desde<select class="select" name="days"><option value="7">Últimos 7 días</option><option value="14" ${esMail?"":"selected"}>Últimos 14 días</option><option value="30">Últimos 30 días</option><option value="90" ${esMail?"selected":""}>Últimos 3 meses</option><option value="180">Últimos 6 meses</option><option value="365">Último año</option><option value="0">Todo</option></select></label></div>
+    ${esMail?`<div class="meta" data-terms style="margin:2px 0 8px"></div>`:""}
+    <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
      <div class="spacer"></div><button class="btn secondary" data-go ${MCP||(msAvailable()&&msConfig())?"":"disabled"}>${ic("search")}Buscar</button></div>
     <div data-st></div><div data-list></div>`,
     foot:`<button class="btn" data-c>Cerrar</button><button class="btn" data-paste>${ic("paste")}Pegar texto en su lugar</button><button class="btn primary hide" data-next>${ic("spark")}Analizar seleccionados</button>`});
   const sel=m.$("[name=acc]"),kw=m.$("[name=kw]");
-  const setKw=()=>{const a=S.accounts[sel.value];kw.value=a.keyword||defaultKeyword(a.name)};setKw();sel.onchange=setKw;
+  const showTerms=()=>{const box=m.$("[data-terms]");if(!box)return;const t=mailTerms(S.accounts[sel.value],kw.value.trim());
+    box.innerHTML=`Trae todos los correos que mencionen ${t.words.map(w=>`<b>${h(w)}</b>`).join(", ")}${t.emails.length?`, o que tengan como remitente o destinatario a sus ${t.emails.length} contacto${t.emails.length===1?"":"s"}`:""}${t.doms.length?`, o del dominio ${t.doms.map(d=>`<b>${h(d)}</b>`).join(", ")}`:""}.${t.emails.length?"":" Agrega los correos de sus contactos en la pestaña Contactos para encontrar más."}`};
+  const setKw=()=>{const a=S.accounts[sel.value];kw.value=a.keyword||defaultKeyword(a.name);showTerms()};setKw();sel.onchange=setKw;kw.oninput=showTerms;
   m.$("[data-c]").onclick=m.close;
   m.$("[data-paste]").onclick=()=>{const a=S.accounts[sel.value];m.close();openIngest(a)};
   let items=[];
@@ -1504,17 +1592,18 @@ function openSync(accId){
     const q=kw.value.trim();if(!q){kw.focus();return}
     if(!MCP&&msAvailable()){try{await msInit();if(!MSX.acc)await msLogin()}catch(e){m.$("[data-st]").innerHTML=`<div class="note bad">${ic("alert")}<span>${h(msErr(e))}</span></div>`;return}}
     const a=S.accounts[sel.value];if(q!==(a.keyword||""))patch("accounts",a.id,{keyword:q});
-    const since=new Date(Date.now()-(+m.$("[name=days]").value)*864e5).toISOString().slice(0,10);
+    const dias=+m.$("[name=days]").value;const since=dias?new Date(Date.now()-dias*864e5).toISOString().slice(0,10):"";
     const st=m.$("[data-st]"),list=m.$("[data-list]");st.innerHTML='<div class="meta"><span class="spin"></span> Buscando en Microsoft 365…</div>';list.innerHTML="";items=[];
     const jobs=[];
-    if(!MCP){if(m.$("[name=mail]").checked)jobs.push(msSearchMail(q,since));if(m.$("[name=teams]").checked)jobs.push(msSearchTeams(q,since))}
-    else if(m.$("[name=mail]").checked)jobs.push(MCP.callTool(M365,"outlook_email_search",{query:q,afterDateTime:since,limit:20}).then(r=>parseItems(r).map(x=>({kind:"Correo",title:x.subject||"(sin asunto)",from:x.senderName||x.sender||"",date:x.receivedDateTime||x.sentDateTime,text:x.summary||"",link:x.webLink}))));
-    if(MCP&&m.$("[name=teams]").checked)jobs.push(MCP.callTool(M365,"chat_message_search",{query:q,afterDateTime:since,limit:25}).then(r=>parseItems(r).map(x=>({kind:"Teams",title:x.subject||"Mensaje de chat",from:x.from?.displayName||"",date:x.createdDateTime,text:x.summary||"",link:x.webUrl}))));
+    if(!MCP){if(esMail)jobs.push(msSearchMail(q,since,a));else jobs.push(msSearchTeams(q,since))}
+    else if(esMail)jobs.push(MCP.callTool(M365,"outlook_email_search",{query:q,afterDateTime:since,limit:20}).then(r=>parseItems(r).map(x=>({kind:"Correo",title:x.subject||"(sin asunto)",from:x.senderName||x.sender||"",date:x.receivedDateTime||x.sentDateTime,text:x.summary||"",link:x.webLink}))));
+    if(MCP&&!esMail)jobs.push(MCP.callTool(M365,"chat_message_search",{query:q,afterDateTime:since,limit:25}).then(r=>parseItems(r).map(x=>({kind:"Teams",title:x.subject||"Mensaje de chat",from:x.from?.displayName||"",date:x.createdDateTime,text:x.summary||"",link:x.webUrl}))));
     const res=await Promise.allSettled(jobs);const errs=[];
     res.forEach(r=>{if(r.status==="fulfilled")items.push(...r.value);else errs.push(MCP?mcpMsg(r.reason):msErr(r.reason))});
     items.sort((x,y)=>String(y.date).localeCompare(String(x.date)));
-    st.innerHTML=[...new Set(errs)].map(e=>`<div class="note bad">${ic("alert")}<span>${h(e)}</span></div>`).join("")+(items.length?`<div class="meta">${items.length} resultados para “${h(q)}”. Desmarca lo que no sea de esta cuenta.</div>`:(errs.length?"":`<div class="empty">No encontré correos ni chats con “${h(q)}” en ese periodo. Prueba otra palabra clave.</div>`));
-    list.innerHTML=`<div class="stack" style="gap:6px;margin-top:8px">${items.map((it,i)=>`<label class="sugg"><input type="checkbox" data-i="${i}" checked><div style="min-width:0;flex:1"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="badge ${it.kind==="Correo"?"b-info":"b-mute"}">${it.kind}</span><b>${h(it.title)}</b><span class="meta">${h(it.from)} · ${fD(it.date)}</span>${/^https:\/\//.test(it.link||"")?`<a href="${h(it.link)}" target="_blank" rel="noopener" class="meta">Abrir</a>`:""}</div><div class="meta" style="margin-top:2px">${h(it.text)}</div></div></label>`).join("")}</div>`;
+    st.innerHTML=[...new Set(errs)].map(e=>`<div class="note bad">${ic("alert")}<span>${h(e)}</span></div>`).join("")+(items.length?`<div class="meta" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>${items.length} ${esMail?"correos":"mensajes"} de esta cuenta${items.length>30?" · marcados los 30 más recientes":""}. Desmarca lo que no sea de esta cuenta.</span><button type="button" class="btn sm" data-all>Marcar todos</button><button type="button" class="btn sm" data-none>Ninguno</button></div>`:(errs.length?"":`<div class="empty">No encontré ${esMail?"correos":"mensajes de Teams"} de esta cuenta en ese periodo. Prueba otra palabra clave o un periodo más largo.</div>`));
+    list.innerHTML=`<div class="stack" style="gap:6px;margin-top:8px">${items.map((it,i)=>`<label class="sugg"><input type="checkbox" data-i="${i}" ${i<30?"checked":""}><div style="min-width:0;flex:1"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="badge ${it.kind==="Correo"?"b-info":"b-mute"}">${it.kind}</span><b>${h(it.title)}</b><span class="meta">${h(it.from)} · ${fD(it.date)}</span>${/^https:\/\//.test(it.link||"")?`<a href="${h(it.link)}" target="_blank" rel="noopener" class="meta">Abrir</a>`:""}</div><div class="meta" style="margin-top:2px">${h(it.text)}</div></div></label>`).join("")}</div>`;
+    if(m.$("[data-all]")){m.$("[data-all]").onclick=()=>m.$$("[data-list] input").forEach(x=>x.checked=true);m.$("[data-none]").onclick=()=>m.$$("[data-list] input").forEach(x=>x.checked=false)}
     m.$("[data-next]").classList.toggle("hide",!items.length);m.$("[data-next]").innerHTML=AI?ic("spark")+"Analizar seleccionados":ic("file")+"Guardar seleccionados como acta";
   };
   m.$("[data-next]").onclick=()=>{
@@ -1522,8 +1611,8 @@ function openSync(accId){
     const a=S.accounts[sel.value];
     const txt=chosen.map(it=>`[${it.kind}] ${fD(it.date)} · ${it.from}\nAsunto: ${it.title}\n${it.text}`).join("\n\n---\n\n");
     m.close();
-    if(!AI){openMeeting(a,txt,{title:"Seguimiento por correo / Teams"});return}
-    openIngest(a,txt,`<div class="note info">${ic("mail")}<span>${chosen.length} correos y mensajes de Teams listos para analizar. Microsoft 365 entrega un extracto de cada uno; si necesitas el hilo completo, ábrelo y pega el texto aquí.</span></div>`);
+    if(!AI){openMeeting(a,txt,{title:chosen[0]&&chosen[0].kind==="Teams"?"Seguimiento por Teams":"Seguimiento por correo"});return}
+    openIngest(a,txt,`<div class="note info">${ic("mail")}<span>${chosen.length} ${chosen[0]&&chosen[0].kind==="Teams"?"mensajes de Teams":"correos"} listos para analizar. Microsoft 365 entrega un extracto de cada uno; si necesitas el hilo completo, ábrelo y pega el texto aquí.</span></div>`);
     setTimeout(()=>{const b=$("#modal-root [data-go]");if(b)b.click()},50);
   };
 }

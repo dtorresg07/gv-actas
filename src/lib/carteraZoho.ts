@@ -7,7 +7,9 @@ export type CuentaZoho = {
   crmId: string; name: string; nit: string; css: string; cssEmail: string; kam: string; kamEmail: string;
   country: string; segment: string; partner: string; estado: string; industry: string; website: string;
   gvIds: string[]; gvNames: string[]; lastActivity: string | null;
+  contactos: ContactoZoho[];
 };
+export type ContactoZoho = { crmId: string; name: string; email: string; phone: string; cargo: string };
 
 type Acc = Record<string, unknown> & { id: string };
 const s = (v: unknown) => (v == null ? "" : typeof v === "object" ? String((v as { name?: string }).name ?? "") : String(v)).trim();
@@ -24,15 +26,28 @@ export function mapCuenta(a: Acc): CuentaZoho {
     country: s(a.Territorio) || s(subs[0]?.Pais_empresa_GV), segment: s(a.Tipo_de_Cliente),
     partner: /^(no aplica|no)$/i.test(partner) ? "" : partner, estado: s(a.Estado_Cuenta).replace(/^\d+\.\s*/, ""),
     industry: s(a.Industry) || s(a.Rubro_econ_mico), website: s(a.Website),
-    gvIds: [...new Set(ids)], gvNames: [...new Set(names)], lastActivity: s(a.Last_Activity_Time) || null,
+    gvIds: [...new Set(ids)], gvNames: [...new Set(names)], lastActivity: s(a.Last_Activity_Time) || null, contactos: [],
   };
 }
 
-/** Cuentas de Zoho CRM asignadas a esas CSS, con sus empresas GeoVictoria (ID Empresa). */
-export async function cuentasDeCss(auth: ZohoAuth, css: string[]): Promise<CuentaZoho[]> {
-  const ids: string[] = [];
+type Con = { id: string; Full_Name?: string; Email?: string; Secondary_Email?: string; Phone?: string; Mobile?: string; Title?: string; Cargo_del_contacto?: string };
+
+/** Contactos asociados a la cuenta en Zoho CRM (lista relacionada Contactos). */
+export async function contactosDeCuenta(auth: ZohoAuth, crmId: string): Promise<ContactoZoho[]> {
+  const out: ContactoZoho[] = [];
+  for (let page = 1; page <= 5; page++) {
+    const d = await zohoApi<{ data?: Con[]; info?: { more_records?: boolean } }>(auth, `/Accounts/${crmId}/Contacts?fields=Full_Name,Email,Secondary_Email,Phone,Mobile,Title,Cargo_del_contacto&per_page=200&page=${page}`).catch(() => null);
+    for (const c of d?.data ?? []) out.push({ crmId: c.id, name: s(c.Full_Name), email: s(c.Email || c.Secondary_Email).toLowerCase(), phone: s(c.Mobile || c.Phone), cargo: s(c.Cargo_del_contacto || c.Title) });
+    if (!d?.info?.more_records) break;
+  }
+  return out.filter((c) => c.name || c.email);
+}
+
+/** Cuentas de Zoho CRM asignadas a esas CSS (o una sola cuenta por su id), con empresas GeoVictoria y contactos. */
+export async function cuentasDeCss(auth: ZohoAuth, css: string[], soloCrmId?: string): Promise<CuentaZoho[]> {
+  const ids: string[] = soloCrmId ? [soloCrmId] : [];
   const crit = `(CSS_Asignado:in:${css.map(esc).join(",")})`;
-  for (let page = 1; page <= 10; page++) {
+  for (let page = 1; page <= 10 && !soloCrmId; page++) {
     const d = await zohoApi<{ data?: { id: string }[]; info?: { more_records?: boolean } }>(auth, `/Accounts/search?criteria=${encodeURIComponent(crit)}&fields=Account_Name&per_page=200&page=${page}`);
     ids.push(...(d?.data ?? []).map((x) => x.id));
     if (!d?.info?.more_records) break;
@@ -42,6 +57,12 @@ export async function cuentasDeCss(auth: ZohoAuth, css: string[]): Promise<Cuent
   for (let i = 0; i < ids.length; i += 100) {
     const d = await zohoApi<{ data?: Acc[] }>(auth, `/Accounts?ids=${ids.slice(i, i + 100).join(",")}`);
     out.push(...(d?.data ?? []).map(mapCuenta));
+  }
+  // Contactos de cada cuenta, de a 6 en paralelo.
+  for (let i = 0; i < out.length; i += 6) {
+    const lote = out.slice(i, i + 6);
+    const cs = await Promise.all(lote.map((c) => contactosDeCuenta(auth, c.crmId)));
+    lote.forEach((c, j) => { c.contactos = cs[j]; });
   }
   return out.sort((a, b) => a.css.localeCompare(b.css) || a.name.localeCompare(b.name));
 }

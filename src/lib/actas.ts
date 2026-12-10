@@ -18,6 +18,7 @@ export type ActaGuardada = {
 };
 
 const key = (id: string) => `acta:${id}`;
+const TODAS = "actas:todas";
 const norm = (e: string) => e.trim().toLowerCase();
 
 export async function getActa(meetingId: string): Promise<ActaGuardada | null> {
@@ -42,7 +43,7 @@ export async function saveActa(acta: Acta, meeting: ActaGuardada["meeting"], use
     gestion: prev?.gestion,
   };
   await store.setJSON(key(acta.meetingId), g);
-  await Promise.all(acceso.map((e) => store.sadd(`user:${e}:actas`, acta.meetingId)));
+  await Promise.all([...acceso.map((e) => store.sadd(`user:${e}:actas`, acta.meetingId)), store.sadd(TODAS, acta.meetingId)]);
   return g;
 }
 
@@ -56,4 +57,34 @@ export async function markGestion(meetingId: string, info: GestionInfo) {
 export async function actasDe(email: string): Promise<Set<string>> {
   if (!storeReady()) return new Set();
   return new Set(await store.smembers(`user:${norm(email)}:actas`).catch(() => []));
+}
+
+export type ActaResumen = {
+  id: string; titulo: string; cliente: string; fecha: string; tipo: string;
+  generadaPor: string; generadaAt: string; empresa: { id: string; name: string } | null;
+  acuerdos: number; puedeAbrir: boolean;
+};
+
+/** Todas las actas generadas (sin contenido), para enlazarlas desde Cartera CS. */
+export async function resumenActas(email: string): Promise<ActaResumen[]> {
+  if (!storeReady()) return [];
+  let ids = await store.smembers(TODAS).catch(() => [] as string[]);
+  // La primera vez se arma el índice con las actas que ya existían.
+  if (!(await store.getJSON("actas:todas:listo").catch(() => null))) {
+    const viejas = (await store.keys("acta:")).map((x) => x.slice("acta:".length)).filter((x) => /^[A-Za-z0-9_-]{6,64}$/.test(x));
+    if (viejas.length) await store.sadd(TODAS, ...viejas);
+    await store.setJSON("actas:todas:listo", { at: new Date().toISOString(), n: viejas.length });
+    ids = [...new Set([...ids, ...viejas])];
+  }
+  const gs = await store.mgetJSON<ActaGuardada>(ids.map(key));
+  const out: ActaResumen[] = [];
+  gs.forEach((g, i) => {
+    if (!g?.acta) return;
+    out.push({
+      id: ids[i], titulo: g.acta.titulo || g.meeting?.title || "Acta", cliente: g.acta.cliente || g.meeting?.client || "",
+      fecha: g.meeting?.date || g.generadaAt, tipo: g.acta.tipo || "", generadaPor: g.generadaPor, generadaAt: g.generadaAt,
+      empresa: g.gestion?.empresa ?? null, acuerdos: g.acta.acuerdos?.length ?? 0, puedeAbrir: canOpen(g, email),
+    });
+  });
+  return out.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
 }

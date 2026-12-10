@@ -1,9 +1,9 @@
 import { pageUser } from "@/lib/session";
 import { TopBar } from "@/components/TopBar";
-import { ActualizadorDatos } from "@/components/ActualizadorDatos";
+import { Directorio } from "@/components/Directorio";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Actualizador de datos · GeoVictoria" };
+export const metadata = { title: "Directorio · GeoVictoria" };
 
 export default async function ActualizadorPage() {
   const user = await pageUser();
@@ -11,7 +11,7 @@ export default async function ActualizadorPage() {
     <>
       <TopBar name={user.name} email={user.email} />
       <main className="container">
-        <ActualizadorDatos />
+        <Directorio />
       </main>
     </>
   );

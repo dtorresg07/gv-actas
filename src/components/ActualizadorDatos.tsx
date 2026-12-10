@@ -49,12 +49,13 @@ export function ActualizadorDatos() {
   const [prog, setProg] = useState(0);
   const [filtro, setFiltro] = useState<"todos" | Accion | "problemas">("todos");
   const [drag, setDrag] = useState(false);
+  const [registrado, setRegistrado] = useState<boolean | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => { fetch("/api/zoho/status", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => setCanWrite(d ? !!d.canWrite : null)).catch(() => {}); }, [conn.zoho]);
 
   async function cargar(f: File) {
-    setErr(null); setItems([]); setMapa(null); setFase("subir");
+    setErr(null); setItems([]); setMapa(null); setFase("subir"); setRegistrado(null);
     if (f.size > 5 * 1024 * 1024) { setErr("El archivo pesa más de 5 MB. Divide la lista en varios archivos."); return; }
     try {
       let rows: unknown[][];
@@ -111,6 +112,7 @@ export function ActualizadorDatos() {
 
   async function guardar() {
     setErr(null); setFase("guardando"); setProg(0);
+    const resultados = new Map<number, { ok: boolean; id?: string; error?: string; duplicado?: boolean }>();
     const cambios = listos.map((i) => ({ fila: i.fila, accion: i.accion as "crear" | "actualizar", cuentaId: i.cuentaId!, contactoId: i.accion === "actualizar" ? i.existente?.id : undefined, nombre: i.nombre, correo: i.correo, telefono: i.telefono, cargo: i.cargo }));
     for (let k = 0; k < cambios.length; k += 50) {
       const lote = cambios.slice(k, k + 50);
@@ -120,8 +122,39 @@ export function ActualizadorDatos() {
       const m = new Map((d.resultados as { fila: number; ok: boolean; id?: string; error?: string }[]).map((x) => [x.fila, x]));
       setItems((xs) => xs.map((x) => (m.has(x.fila) ? { ...x, resultado: m.get(x.fila)! } : x)));
       setProg(Math.min(cambios.length, k + 50) / cambios.length);
+      for (const [f, r] of m) resultados.set(f, r);
     }
     setFase("listo");
+    await registrar(resultados);
+  }
+
+  /** Guarda en el Directorio de administradores el resultado de cada fila de esta carga. */
+  async function registrar(resultados: Map<number, { ok: boolean; id?: string; error?: string; duplicado?: boolean }>) {
+    const cargaId = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const filas = items.map((i) => {
+      const r = resultados.get(i.fila) ?? i.resultado;
+      const cuentaId = i.cuentaId ?? null;
+      const cuenta = i.cuentas?.find((c) => c.id === cuentaId)?.name ?? "";
+      let estado: "Nuevo" | "Actualizado" | "Sin cambios" | "Con novedad";
+      let detalle = i.motivo ?? "";
+      if (r?.ok) { estado = i.accion === "actualizar" ? "Actualizado" : "Nuevo"; detalle = i.accion === "actualizar" ? "Datos actualizados en Zoho CRM" : "Creado en Zoho CRM"; }
+      else if (r?.duplicado) { estado = "Sin cambios"; detalle = r.error ?? "Ya existía"; }
+      else if (r && !r.ok) { estado = "Con novedad"; detalle = `Error al guardar: ${r.error ?? ""}`; }
+      else if (i.errores.length) { estado = "Con novedad"; detalle = i.errores.join(". "); }
+      else if (/mismos datos/i.test(detalle)) estado = "Sin cambios";
+      else if (i.accion === "omitir") { estado = "Con novedad"; detalle = detalle || "Omitido en la carga"; }
+      else { estado = "Con novedad"; detalle = !cuentaId ? "Sin cuenta elegida en Zoho CRM" : detalle || "No se guardó"; }
+      const contactoId = (r?.ok || r?.duplicado ? r.id : undefined) ?? i.existente?.id ?? null;
+      return { fila: i.fila, nombre: i.nombre, correo: i.correo, telefono: i.telefono, cargo: i.cargo, razon: i.razon, nit: i.nit,
+        cuentaId: cuentaId && /^\d{5,25}$/.test(cuentaId) ? cuentaId : null, cuenta, contactoId: contactoId && /^\d{5,25}$/.test(contactoId) ? contactoId : null, estado, detalle: detalle.slice(0, 400) };
+    });
+    try {
+      for (let k = 0; k < filas.length; k += 200) {
+        const r = await fetch("/api/actualizador/directorio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cargaId, archivo: (archivo ?? "archivo").slice(0, 200), filas: filas.slice(k, k + 200) }) });
+        if (!r.ok) throw new Error();
+      }
+      setRegistrado(true);
+    } catch { setRegistrado(false); }
   }
 
   const cuenta = useMemo(() => ({
@@ -151,11 +184,9 @@ export function ActualizadorDatos() {
 
   return (
     <>
-      <div className="page-head">
+      <div className="ud-subhead">
         <div>
-          <div className="eyebrow">Datos de clientes</div>
-          <h1>Actualizador de datos</h1>
-          <p>Sube un Excel con los contactos de tus clientes. Buscamos cada razón social en Zoho CRM y agregamos el contacto en su lista de Contactos, con nombre, correo y teléfono. Si el contacto ya existe (mismo correo, teléfono o nombre), no se crea de nuevo.</p>
+          <p>Sube un Excel con los contactos de tus clientes. Buscamos cada razón social en Zoho CRM y agregamos el contacto en su lista de Contactos, con nombre, correo y teléfono. Si el contacto ya existe (mismo correo, teléfono o nombre), no se crea de nuevo. Cada carga queda en el <b>Directorio de administradores</b>.</p>
         </div>
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => descargar("plantilla-contactos.csv", PLANTILLA)}>Descargar plantilla</button>
       </div>
@@ -204,7 +235,7 @@ export function ActualizadorDatos() {
                 {fase === "guardando" ? `Guardando… ${Math.round(prog * 100)}%` : `Guardar ${listos.length} contacto${listos.length === 1 ? "" : "s"} en Zoho CRM`}
               </button>
             )}
-            {fase === "listo" && <div className="ud-done"><b>Listo:</b> {cuenta.ok} contacto{cuenta.ok === 1 ? "" : "s"} guardado{cuenta.ok === 1 ? "" : "s"} en Zoho CRM{cuenta.dups ? `, ${cuenta.dups} ya existía${cuenta.dups === 1 ? "" : "n"} y no se duplic${cuenta.dups === 1 ? "ó" : "aron"}` : ""}{cuenta.fallos ? `, ${cuenta.fallos} con error` : ""}.</div>}
+            {fase === "listo" && <div className="ud-done"><b>Listo:</b> {cuenta.ok} contacto{cuenta.ok === 1 ? "" : "s"} guardado{cuenta.ok === 1 ? "" : "s"} en Zoho CRM{cuenta.dups ? `, ${cuenta.dups} ya existía${cuenta.dups === 1 ? "" : "n"} y no se duplic${cuenta.dups === 1 ? "ó" : "aron"}` : ""}{cuenta.fallos ? `, ${cuenta.fallos} con error` : ""}.{registrado === true && <> Quedó en el Directorio de administradores.</>}{registrado === false && <> No se pudo guardar en el Directorio de administradores.</>}</div>}
             {(fase === "revisado" || fase === "listo") && <button type="button" className="btn btn-secondary btn-sm" onClick={exportar}>Descargar resultado</button>}
             {(fase === "revisando" || fase === "guardando") && <div className="ud-bar" aria-hidden="true"><i style={{ width: `${Math.round(prog * 100)}%` }} /></div>}
           </div>

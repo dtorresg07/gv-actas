@@ -363,7 +363,7 @@ const ic=(n,c="")=>`<svg class="ico ${c}" viewBox="0 0 24 24" aria-hidden="true"
 /* =========================================================
    Almacenamiento: base de datos del artifact o localStorage
    ========================================================= */
-const COLS=["accounts","tickets","ticketNotes","meetings","tasks","contacts","documents","meta"];
+const COLS=["accounts","tickets","ticketNotes","meetings","tasks","contacts","documents","emails","meta"];
 const S={};COLS.forEach(c=>S[c]={});
 const ST={mode:"loading",readOnly:false,stale:false,loaded:new Set()};
 let DB=null,AI=null,MCP=null,DL=null,ASSETS=null,USER=null;
@@ -413,7 +413,7 @@ async function msSearchMail(q,since,a){
   const byId={};let fallos=0,primerError=null;
   res.forEach(r=>{if(r.status==="fulfilled")r.value.forEach(x=>{byId[x.id]=x});else{fallos++;primerError=primerError||r.reason}});
   if(fallos===res.length&&primerError)throw primerError;
-  return Object.values(byId).map(x=>({kind:"Correo",title:x.subject||"(sin asunto)",from:x.from&&x.from.emailAddress?(x.from.emailAddress.name||x.from.emailAddress.address):"",date:x.receivedDateTime,text:x.bodyPreview||"",link:x.webLink,conv:x.conversationId}));
+  return Object.values(byId).map(x=>({kind:"Correo",mid:x.id,title:x.subject||"(sin asunto)",from:x.from&&x.from.emailAddress?(x.from.emailAddress.name||x.from.emailAddress.address):"",fromEmail:x.from&&x.from.emailAddress?x.from.emailAddress.address||"":"",date:x.receivedDateTime,text:x.bodyPreview||"",link:x.webLink,conv:x.conversationId}));
 }
 async function msSearchTeams(q,since){
   const hits=[];
@@ -486,7 +486,7 @@ async function serverLoad(first){
 async function serverInit(){
   ST.mode="server";
   try{if(!(await serverLoad(true)))return;COLS.forEach(c=>ST.loaded.add(c))}catch(e){ST.stale=true;COLS.forEach(c=>ST.loaded.add(c));toast("No pude cargar la cartera: "+e.message,true)}
-  if(msAvailable())msInit().then(()=>renderTop()).catch(()=>{});
+  if(msAvailable())msInit().then(()=>{renderTop();setTimeout(autoMail,3000)}).catch(()=>{});
   renderTop();scheduleRender();
   const refresh=()=>{if(document.hidden||$("#modal-root .scrim"))return;serverLoad(false).then(ok=>{if(ok)scheduleRender()}).catch(()=>{})};
   setInterval(refresh,60000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
@@ -577,7 +577,7 @@ function renderTop(){
      </div></div>`;
   bindSearch();
   $("#b-load").onclick=()=>openLoad();
-  $("#b-sync").onclick=()=>openSync(route(),"mail");$("#b-teams").onclick=()=>openSync(route(),"teams");
+  $("#b-sync").onclick=()=>openMailAll();$("#b-teams").onclick=()=>openSync(route(),"teams");
   $("#b-new").onclick=()=>openAccountForm();if($("#b-zoho"))$("#b-zoho").onclick=()=>openZohoSync();if($("#b-desk"))$("#b-desk").onclick=()=>openLoad(null,true);
   $("#b-bk").onclick=e=>{e.stopPropagation();$("#m-bk").classList.toggle("open")};
   if($("#b-me"))$("#b-me").onclick=()=>openProfile();
@@ -725,7 +725,7 @@ function renderDetail(a){
   if(serverMode()&&!GEN.list&&!GEN.busy)cargarGen().then(()=>scheduleRender());
   const s=accStats(a);const tk=ticketIndex()[a.id]||[];
   const mt=byAcc("meetings",a.id),ts=byAcc("tasks",a.id),ct=byAcc("contacts",a.id),dc=byAcc("documents",a.id);
-  const tabs=[["resumen","Resumen",null,"spark"],["tickets","Tickets",s.open,"ticket"],["actas","Actas",mt.length+(GEN.list?genDeCuenta(a).length:0),"cal"],["documentos","Documentos",dc.length,"file"],["pendientes","Pendientes",s.pend,"list"],["contactos","Contactos",ct.length,"users"]];
+  const tabs=[["resumen","Resumen",null,"spark"],["tickets","Tickets",s.open,"ticket"],["actas","Actas",mt.length+(GEN.list?genDeCuenta(a).length:0),"cal"],["documentos","Documentos",dc.length,"file"],["pendientes","Pendientes",s.pend,"list"],["contactos","Contactos",ct.length,"users"],["correos","Correos",correosDe(a.id).length,"mail"]];
   $("#main").innerHTML=`
    <div class="crumbs"><a class="btn ghost sm" href="#">${ic("back")}Cartera</a></div>
    <div class="dhead">
@@ -747,10 +747,10 @@ function renderDetail(a){
   $$(".tab").forEach(b=>b.onclick=()=>{UI.tab=b.dataset.t;render()});
   $("#d-edit").onclick=()=>openAccountForm(a);
   $("#d-ing").onclick=()=>openIngest(a);
-  $("#d-sync").onclick=()=>openSync(a.id,"mail");$("#d-teams").onclick=()=>openSync(a.id,"teams");
+  $("#d-sync").onclick=()=>{UI.tab="correos";scheduleRender();syncCorreos([a],{silencioso:false})};$("#d-teams").onclick=()=>openSync(a.id,"teams");
   $("#d-hand").onclick=()=>openHandover(a);
   const body=$("#tabbody");
-  ({resumen:tabResumen,tickets:tabTickets,actas:tabActas,documentos:tabDocs,pendientes:tabPend,contactos:tabContacts})[UI.tab](body,a,{tk,mt,ts,ct,dc,s});
+  ({resumen:tabResumen,tickets:tabTickets,actas:tabActas,documentos:tabDocs,pendientes:tabPend,contactos:tabContacts,correos:tabCorreos})[UI.tab](body,a,{tk,mt,ts,ct,dc,s});
   // Actualización automática del contexto al abrir una cuenta con cambios
   if(AI&&!ST.readOnly&&a.contextStale&&!UI.autoCtx[a.id]){UI.autoCtx[a.id]=true;refreshContext(a,true)}
 }
@@ -1037,6 +1037,87 @@ function openAccountForm(a){
     if(isNew){data.createdAt=now;data.aliases=[norm(data.name)];data.gvIds=/^\d+$/.test(id)?[id]:[];data.source="manual"}
     m.close();await put("accounts",id,data);if(isNew)location.hash="c-"+id;
   };
+}
+/* ---------- Correo de todas las empresas (Outlook de cada CSS) ---------- */
+const MAILSYNC={run:false,hecho:0,total:0,cancel:false,errores:[]};
+const mailKey=()=>String(ME.id||"yo").toLowerCase().replace(/[^a-z0-9]/g,"_").slice(0,60);
+function correosDe(accId){
+  const out={};
+  for(const d of Object.values(S.emails||{})){if(d.accountId!==accId)continue;for(const m of d.items||[]){const k=m.mid||(m.subject+"|"+m.date+"|"+m.fromEmail);if(!out[k])out[k]={...m,owner:d.owner}}}
+  return Object.values(out).sort((x,y)=>String(y.date).localeCompare(String(x.date)));
+}
+function ultimaSync(){try{return localStorage.getItem("gv-mail-sync-"+mailKey())||""}catch(e){return ""}}
+function marcarSync(at){try{localStorage.setItem("gv-mail-sync-"+mailKey(),at)}catch(e){}}
+async function correosCuenta(a,since){
+  if(MCP){const terms=mailTerms(a,a.keyword||defaultKeyword(a.name));const out=[];
+    for(const q of [...terms.words,...terms.emails,...terms.doms]){try{const r=await MCP.callTool(M365,"outlook_email_search",{query:q,afterDateTime:since||undefined,limit:50});out.push(...parseItems(r).map(x=>({kind:"Correo",title:x.subject||"(sin asunto)",from:x.senderName||x.sender||"",date:x.receivedDateTime||x.sentDateTime,text:x.summary||"",link:x.webLink})))}catch(e){}}
+    return out}
+  return msSearchMail(a.keyword||defaultKeyword(a.name),since,a);
+}
+/** Busca el correo de cada empresa y lo guarda en su pestaña Correos (sin pedir cuenta por cuenta). */
+async function syncCorreos(accs,{silencioso,dias}={}){
+  if(MAILSYNC.run||ST.readOnly)return;
+  if(!MCP){if(!msAvailable()||!msConfig()){if(!silencioso)toast("Falta configurar la conexión con Microsoft 365.",true);return}
+    try{await msInit();if(!MSX.acc){if(silencioso)return;await msLogin()}}catch(e){if(!silencioso)toast(msErr(e),true);return}}
+  const prev=ultimaSync();
+  const since=dias?new Date(Date.now()-dias*864e5).toISOString().slice(0,10):prev?new Date(Date.parse(prev)-2*864e5).toISOString().slice(0,10):new Date(Date.now()-90*864e5).toISOString().slice(0,10);
+  Object.assign(MAILSYNC,{run:true,hecho:0,total:accs.length,cancel:false,errores:[]});renderTop();
+  const inicio=new Date().toISOString();let nuevos=0;let i=0;
+  const uno=async a=>{
+    try{
+      const items=await correosCuenta(a,since);
+      const id=`${a.id}__${mailKey()}`.slice(0,200);const cur=S.emails[id]||{accountId:a.id,owner:ME.id||"",items:[]};
+      const map={};(cur.items||[]).forEach(m=>map[m.mid||m.subject+m.date]=m);
+      for(const it of items){const k=it.mid||it.title+it.date;if(!map[k])nuevos++;map[k]={mid:it.mid||"",subject:String(it.title||"").slice(0,200),from:String(it.from||"").slice(0,80),fromEmail:String(it.fromEmail||"").slice(0,120),date:it.date,preview:String(it.text||"").slice(0,240),link:/^https:\/\//.test(it.link||"")?it.link:""}}
+      const lista=Object.values(map).sort((x,y)=>String(y.date).localeCompare(String(x.date))).slice(0,300);
+      if(lista.length!==(cur.items||[]).length||items.length)await put("emails",id,{accountId:a.id,owner:ME.id||"",ownerName:ME.name||"",items:lista,syncedAt:inicio});
+    }catch(e){MAILSYNC.errores.push(a.name);if(e&&/graph_40[13]/.test(e.code||"")){MAILSYNC.cancel=true;if(!silencioso)toast(msErr(e),true)}}
+    MAILSYNC.hecho++;renderMailProg();
+  };
+  const workers=Array.from({length:3},async()=>{while(i<accs.length&&!MAILSYNC.cancel){await uno(accs[i++])}});
+  await Promise.all(workers);
+  MAILSYNC.run=false;if(!MAILSYNC.cancel&&accs.length>1)marcarSync(inicio);renderTop();scheduleRender();
+  if(!silencioso||nuevos)toast(MAILSYNC.cancel?"Se detuvo la sincronización de correo.":`Correo sincronizado: ${nuevos} correo${nuevos===1?"":"s"} nuevo${nuevos===1?"":"s"} en ${accs.length} empresa${accs.length===1?"":"s"}${MAILSYNC.errores.length?` · ${MAILSYNC.errores.length} con error`:""}.`,MAILSYNC.errores.length>0&&!nuevos);
+}
+function renderMailProg(){const b=$("#b-sync");if(b&&MAILSYNC.run)b.innerHTML=`${ic("mail")}Correo ${MAILSYNC.hecho}/${MAILSYNC.total}`;const d=$("#ml-prog");if(d)d.textContent=MAILSYNC.run?`Buscando correo… ${MAILSYNC.hecho} de ${MAILSYNC.total} empresas`:""}
+function openMailAll(){
+  if(MAILSYNC.run){toast(`Ya estoy sincronizando el correo (${MAILSYNC.hecho} de ${MAILSYNC.total}).`);return}
+  const mc=myCss();const todas=Object.values(S.accounts);const mias=mc?todas.filter(a=>a.css===mc):[];
+  const prev=ultimaSync();
+  const m=modal({title:"Sincronizar correo de todas las empresas",body:`
+    <p style="margin:0 0 12px">Busca en <b>tu</b> Outlook los correos de cada empresa (por su nombre, los correos de sus contactos y su dominio) y los deja en la pestaña <b>Correos</b> de cada una. No tienes que elegir empresa por empresa.</p>
+    <div class="grid2"><label class="f">Empresas<select class="select" name="scope">${mias.length?`<option value="mias" selected>Mi cartera (${mias.length})</option>`:""}<option value="todas" ${mias.length?"":"selected"}>Todas (${todas.length})</option></select></label>
+    <label class="f">Periodo<select class="select" name="dias"><option value="">${prev?"Desde la última vez ("+fD(prev)+")":"Últimos 3 meses"}</option><option value="30">Últimos 30 días</option><option value="90">Últimos 3 meses</option><option value="180">Últimos 6 meses</option><option value="365">Último año</option></select></label></div>
+    <p class="meta" style="margin:10px 0 0">Después se repite sola cada vez que abras la cartera (si pasaron más de 6 horas), mientras tengas tu sesión de Microsoft abierta. Cada CSS sincroniza su propio correo.</p>`,
+    foot:`<button class="btn" data-c>Cancelar</button><button class="btn primary" data-ok>${ic("mail")}Sincronizar</button>`});
+  m.$("[data-c]").onclick=m.close;
+  m.$("[data-ok]").onclick=()=>{const sc=m.$("[name=scope]").value;const d=+m.$("[name=dias]").value||0;m.close();
+    try{localStorage.setItem("gv-mail-auto-"+mailKey(),sc)}catch(e){}
+    syncCorreos(sc==="mias"?mias:todas,{silencioso:false,dias:d})};
+}
+/** Sincronización automática al abrir la cartera: solo si ya hay sesión de Microsoft y pasaron 6 horas. */
+function autoMail(){
+  if(ST.readOnly||MAILSYNC.run||!serverMode())return;
+  let sc=null;try{sc=localStorage.getItem("gv-mail-auto-"+mailKey())}catch(e){}
+  if(!sc)return;const prev=ultimaSync();if(prev&&Date.now()-Date.parse(prev)<6*3600e3)return;
+  const mc=myCss();const accs=sc==="mias"&&mc?Object.values(S.accounts).filter(a=>a.css===mc):Object.values(S.accounts);
+  if(accs.length)syncCorreos(accs,{silencioso:true});
+}
+function tabCorreos(el,a){
+  const cs=correosDe(a.id);
+  el.innerHTML=`<div class="toolbar"><div class="muted">Correos de tu Outlook${Object.values(S.emails).some(d=>d.accountId===a.id&&d.owner!==ME.id)?" y de otras CSS":""} relacionados con la cuenta.</div><div class="spacer"></div><span class="meta" id="ml-prog"></span>
+    <button class="btn secondary" id="ml-sync" ${ST.readOnly||MAILSYNC.run?"disabled":""}>${ic("refresh")}Actualizar correo</button>
+    <button class="btn ${AI?"ai":""}" id="ml-an" disabled>${AI?ic("spark")+"Analizar seleccionados":ic("file")+"Guardar seleccionados como acta"}</button></div>
+  ${cs.length?`<div class="stack" style="gap:6px">${cs.map((it,i)=>`<label class="sugg"><input type="checkbox" data-mi="${i}"><div style="min-width:0;flex:1"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${h(it.subject)}</b><span class="meta">${h(it.from)} · ${fD(it.date)}</span>${it.owner&&it.owner!==ME.id?`<span class="badge b-mute">${h(String(it.owner).split("@")[0])}</span>`:""}${it.link&&it.owner===ME.id?`<a href="${h(it.link)}" target="_blank" rel="noopener" class="meta">Abrir</a>`:""}</div><div class="meta" style="margin-top:2px">${h(it.preview)}</div></div></label>`).join("")}</div>`
+   :`<div class="empty"><h3>Sin correos todavía</h3><p>Pulsa <b>Sincronizar correo</b> arriba para traer los correos de todas las empresas, o <b>Actualizar correo</b> para esta.</p></div>`}`;
+  renderMailProg();
+  $("#ml-sync").onclick=()=>syncCorreos([a],{silencioso:false,dias:ultimaSync()?0:90});
+  const an=$("#ml-an");const upd=()=>{an.disabled=!$$("[data-mi]:checked").length};$$("[data-mi]").forEach(x=>x.onchange=upd);
+  an.onclick=()=>{const chosen=$$("[data-mi]:checked").map(x=>cs[+x.dataset.mi]);if(!chosen.length)return;
+    const txt=chosen.map(it=>`[Correo] ${fD(it.date)} · ${it.from}\nAsunto: ${it.subject}\n${it.preview}`).join("\n\n---\n\n");
+    if(!AI){openMeeting(a,txt,{title:"Seguimiento por correo"});return}
+    openIngest(a,txt,`<div class="note info">${ic("mail")}<span>${chosen.length} correos listos para analizar. Outlook entrega un extracto de cada uno; si necesitas el correo completo, ábrelo y pega el texto aquí.</span></div>`);
+    setTimeout(()=>{const b=$("#modal-root [data-go]");if(b)b.click()},50)};
 }
 /* ---------- Tickets desde Zoho Desk ---------- */
 async function traerDesk(m,listo){

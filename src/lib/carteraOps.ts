@@ -1,7 +1,7 @@
 /**
  * Cartera Customer Success: colecciones y validación de escrituras (sin dependencias, para poder probarla).
  */
-export const CARTERA_COLS = ["accounts", "tickets", "ticketNotes", "meetings", "tasks", "contacts", "documents", "meta"] as const;
+export const CARTERA_COLS = ["accounts", "tickets", "ticketNotes", "meetings", "tasks", "contacts", "documents", "emails", "meta"] as const;
 export type CarteraCol = (typeof CARTERA_COLS)[number];
 export type CarteraOp = { op: "set"; col: CarteraCol; id: string; data: Record<string, unknown> } | { op: "del"; col: CarteraCol; id: string };
 

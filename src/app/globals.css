@@ -748,3 +748,8 @@ body:has(.sidenav) .topbar { margin-left: -232px; }
 .am-item { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; text-decoration: none; color: var(--text); flex-wrap: wrap; }
 .am-item:hover { border-color: var(--gv-blue); background: var(--gv-blue-50); }
 .am-item small { display: block; color: var(--text-muted); font-size: 12.5px; }
+.am-ia { border-color: var(--gv-blue-100, #bfeafc); background: linear-gradient(180deg, #f3fbff, #fff 60%); }
+.am-ia h2 span { background: var(--gv-blue); font-size: 14px; }
+.am-relato { width: 100%; min-height: 150px; line-height: 1.5; }
+.am-ia-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.am-tip { margin: 10px 0 0; font-size: 12.5px; color: var(--text-muted); }

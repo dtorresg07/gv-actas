@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AccountPicker, type Account } from "./AccountPicker";
@@ -14,6 +14,18 @@ type UsuarioGV = { nombre: string; email: string; rol: string };
 const hoy = () => new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
 const vacioP = (): Persona => ({ nombre: "", rol: "", email: "" });
 const vacioC = (): Compromiso => ({ compromiso: "", responsable: "", responsableEmail: "", fecha: "" });
+
+// ---------- Dictado por voz (navegador) ----------
+type Rec = { lang: string; continuous: boolean; interimResults: boolean; start(): void; stop(): void; onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error: string }) => void) | null };
+function nuevoRec(): Rec | null {
+  if (typeof window === "undefined") return null;
+  const W = window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec };
+  const C = W.SpeechRecognition ?? W.webkitSpeechRecognition;
+  return C ? new C() : null;
+}
+const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+/** Coincide si el nombre dicho está contenido en el nombre completo (o al revés), ignorando tildes. */
+const mismaPersona = (a: string, b: string) => { const x = norm(a), y = norm(b); return !!x && !!y && (x === y || (x.length >= 4 && y.includes(x)) || (y.length >= 4 && x.includes(y))); };
 
 /** Acta manual para reuniones presenciales (sin grabación en Samu). */
 export function ActaManual({ user }: { user: { name: string; email: string } }) {
@@ -43,6 +55,99 @@ export function ActaManual({ user }: { user: { name: string; email: string } }) 
   const [pasos, setPasos] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  // Relato libre (escrito o dictado) para que la IA arme el acta
+  const [relato, setRelato] = useState("");
+  const [escuchando, setEscuchando] = useState(false);
+  const [parcial, setParcial] = useState("");
+  const [micOk, setMicOk] = useState(true);
+  const [ia, setIa] = useState<boolean | null>(null);
+  const [armando, setArmando] = useState(false);
+  const [aviso, setAviso] = useState<{ ok: boolean; texto: string; faltan?: string[] } | null>(null);
+  const rec = useRef<Rec | null>(null);
+  useEffect(() => { setMicOk(!!nuevoRec()); fetch("/api/actas/manual/redactar").then((r) => (r.ok ? r.json() : { ia: false })).then((d) => setIa(!!d.ia)).catch(() => setIa(false)); }, []);
+
+  function dictar() {
+    if (escuchando) { rec.current?.stop(); return; }
+    const r = nuevoRec(); if (!r) { setMicOk(false); return; }
+    r.lang = "es-CO"; r.continuous = true; r.interimResults = true;
+    r.onresult = (e) => {
+      let tmp = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const x = e.results[i];
+        if (x.isFinal) { const t = x[0].transcript.trim(); setRelato((v) => (v ? v.replace(/\s*$/, "") + (/[.!?]$/.test(v.trim()) ? " " : ". ") : "") + t.charAt(0).toUpperCase() + t.slice(1)); }
+        else tmp += x[0].transcript;
+      }
+      setParcial(tmp);
+    };
+    r.onerror = (e) => setAviso({ ok: false, texto: e.error === "not-allowed" ? "Permite el uso del micrófono en el navegador para dictar." : e.error === "no-speech" ? "No escuchamos nada. Intenta de nuevo." : "El dictado se detuvo. Puedes seguir dictando o escribir." });
+    r.onend = () => { setEscuchando(false); setParcial(""); rec.current = null; };
+    rec.current = r; setAviso(null); setEscuchando(true);
+    try { r.start(); } catch { setEscuchando(false); }
+  }
+
+  /** La IA ordena el relato y llena el formulario; la persona revisa antes de crear el acta. */
+  async function armar() {
+    rec.current?.stop();
+    if (relato.trim().length < 20) { setAviso({ ok: false, texto: "Cuéntanos un poco más de la reunión para poder armar el acta." }); return; }
+    setArmando(true); setAviso(null);
+    try {
+      const r = await fetch("/api/actas/manual/redactar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+        relato, cliente: cliente || undefined, contactos: (contactos ?? []).map((c) => c.name), equipo: usuarios.map((u) => u.nombre),
+      }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error ?? "No pudimos armar el acta con IA.");
+      aplicar(d.campos ?? {});
+    } catch (e) { setAviso({ ok: false, texto: (e as Error).message }); }
+    finally { setArmando(false); }
+  }
+
+  function aplicar(c: Record<string, unknown>) {
+    const txt = (k: string) => (typeof c[k] === "string" ? (c[k] as string).trim() : "");
+    const lista = (k: string) => (Array.isArray(c[k]) ? (c[k] as unknown[]) : []);
+    const fechaOk = (x: string) => /^\d{4}-\d{2}-\d{2}$/.test(x);
+    const horaOk = (x: string) => /^\d{2}:\d{2}$/.test(x);
+    if (TIPOS.includes(txt("tipo"))) setTipo(txt("tipo"));
+    if (txt("objetivo")) setObjetivo(txt("objetivo"));
+    if (fechaOk(txt("fecha"))) setFecha(txt("fecha"));
+    if (horaOk(txt("horaInicio"))) setHIni(txt("horaInicio"));
+    if (horaOk(txt("horaFin"))) setHFin(txt("horaFin"));
+    if (txt("lugar")) setDireccion(txt("lugar"));
+    if (txt("ciudad")) setCiudad(txt("ciudad"));
+    const temasIa = lista("temas").filter((t): t is string => typeof t === "string" && !!t.trim());
+    if (temasIa.length) setTemas(temasIa);
+    setDecisiones(lista("decisiones").filter((t): t is string => typeof t === "string" && !!t.trim()));
+    // Participantes del cliente: los que están en el CRM se marcan; los demás quedan como adicionales.
+    const pc = lista("asistentesCliente") as { nombre?: string; rol?: string }[];
+    const marcados = new Set(elegidos); const nuevos: Persona[] = [];
+    for (const p of pc) {
+      if (!p?.nombre?.trim()) continue;
+      const c2 = (contactos ?? []).find((x) => mismaPersona(x.name, p.nombre!));
+      if (c2) marcados.add(c2.crmId);
+      else if (!extra.some((x) => mismaPersona(x.nombre, p.nombre!))) nuevos.push({ nombre: p.nombre.trim(), rol: (p.rol ?? "").trim(), email: "" });
+    }
+    setElegidos(marcados); if (nuevos.length) setExtra((x) => [...x.filter((y) => y.nombre.trim()), ...nuevos]);
+    // Equipo GeoVictoria: se completa con su correo si está entre los usuarios de Zoho.
+    const pg = lista("asistentesGV") as { nombre?: string; rol?: string }[];
+    const masGv: Persona[] = [];
+    for (const p of pg) {
+      if (!p?.nombre?.trim() || gv.some((g) => mismaPersona(g.nombre, p.nombre!)) || masGv.some((g) => mismaPersona(g.nombre, p.nombre!))) continue;
+      const u = usuarios.find((x) => mismaPersona(x.nombre, p.nombre!));
+      masGv.push(u ? { nombre: u.nombre, rol: p.rol || u.rol, email: u.email } : { nombre: p.nombre.trim(), rol: (p.rol ?? "").trim(), email: "" });
+    }
+    if (masGv.length) setGv((x) => [...x, ...masGv]);
+    const comp = (lista("compromisos") as { compromiso?: string; responsable?: string; fecha?: string }[]).filter((x) => x?.compromiso?.trim()).map((x) => {
+      const resp = (x.responsable ?? "").trim() || "Por definir";
+      const quien = [...gv, ...masGv, ...asistentesCliente].find((p) => mismaPersona(p.nombre, resp));
+      return { compromiso: x.compromiso!.trim(), responsable: quien?.nombre ?? resp, responsableEmail: quien?.email ?? "", fecha: fechaOk(x.fecha ?? "") ? x.fecha! : "" };
+    });
+    if (comp.length) setCompromisos(comp);
+    if (txt("proximosPasos")) setPasos(txt("proximosPasos"));
+    if (fechaOk(txt("proximaReunion"))) setProxima(txt("proximaReunion"));
+    const faltan = lista("faltantes").filter((t): t is string => typeof t === "string" && !!t.trim());
+    if (!direccion.trim() && !txt("lugar")) faltan.unshift("La dirección o sede de la reunión");
+    if (!cuenta && !clienteLibre.trim()) faltan.unshift("El cliente");
+    setAviso({ ok: true, texto: `Listo: armé el acta con lo que contaste (${temasIa.length} tema${temasIa.length === 1 ? "" : "s"}, ${comp.length} compromiso${comp.length === 1 ? "" : "s"}). Revisa los campos de abajo, ajusta lo que haga falta y pulsa Crear acta.`, faltan: faltan.slice(0, 6) });
+  }
 
   useEffect(() => { fetch("/api/zoho/usuarios").then((r) => (r.ok ? r.json() : { usuarios: [] })).then((d) => setUsuarios(d.usuarios ?? [])).catch(() => {}); }, [conn.zoho]);
   useEffect(() => {
@@ -95,10 +200,36 @@ export function ActaManual({ user }: { user: { name: string; email: string } }) 
         <div>
           <div className="eyebrow">Generador de actas</div>
           <h1>Acta manual de reunión presencial</h1>
-          <p>Para reuniones sin grabación. Llena lo que se habló y la app arma el acta con el formato de GeoVictoria; después puedes editarla, descargarla y registrarla en Zoho CRM como cualquier otra.</p>
+          <p>Para reuniones sin grabación. Cuenta o dicta lo que pasó y la IA arma el acta con el formato de GeoVictoria; también puedes llenar el formulario a mano. Después puedes editarla, descargarla y registrarla en Zoho CRM como cualquier otra.</p>
         </div>
         <Link className="btn btn-secondary btn-sm" href="/">Volver a mis reuniones</Link>
       </div>
+      <section className="card am-sec am-ia">
+        <h2><span>✦</span>Cuéntanos qué pasó en la reunión</h2>
+        <p className="muted" style={{ margin: "0 0 10px" }}>Escribe o dicta con tus palabras: con quién te reuniste, dónde, qué se habló, qué se decidió y quién quedó con qué tarea. La IA arma el acta y llena el formulario; tú solo revisas.</p>
+        <textarea className="am-relato" rows={7} value={relato + (parcial ? (relato ? " " : "") + parcial : "")} onChange={(e) => { if (!escuchando) setRelato(e.target.value); }} readOnly={escuchando}
+          placeholder="Ej.: Hoy a las 9 estuve en la oficina de Bond Energy en la calle 93 con Paul Orjuela, gerente de TI, y Soledad de nómina. Fui con Juan, el KAM. Revisamos la configuración de turnos de diciembre y quedamos en usar la plantilla de turnos rotativos. Paul envía la planilla el viernes y yo la cargo el lunes. Nos volvemos a ver el 15 de enero." aria-label="Relato de la reunión" />
+        <div className="am-ia-bar">
+          {micOk ? (
+            <button type="button" className={`tk-mic ${escuchando ? "on" : ""}`} onClick={dictar} aria-pressed={escuchando}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3" /><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8" /></svg>
+              <span>{escuchando ? "Escuchando… toca para parar" : "Dictar con el micrófono"}</span>
+            </button>
+          ) : <span className="muted">Tu navegador no permite dictar: usa Chrome o Edge, o escribe el relato.</span>}
+          {relato && !escuchando && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setRelato("")}>Borrar</button>}
+          <span style={{ flex: 1 }} />
+          <button type="button" className="btn btn-primary" onClick={armar} disabled={armando || ia === false || relato.trim().length < 20}>{armando ? "Armando el acta…" : "✨ Armar el acta con IA"}</button>
+        </div>
+        {ia === false && <div className="notice warn" style={{ marginTop: 10 }}>La redacción con IA no está activada en la app. Puedes llenar el formulario a mano.</div>}
+        {aviso && (
+          <div className={`notice ${aviso.ok ? "ok" : "err"}`} role="status" style={{ marginTop: 10 }}>
+            {aviso.texto}
+            {aviso.faltan && aviso.faltan.length > 0 && <><br /><b>Revisa o completa:</b><ul>{aviso.faltan.map((f, i) => <li key={i}>{f}</li>)}</ul></>}
+          </div>
+        )}
+        <p className="am-tip">Consejo: elige primero el cliente abajo; así la IA reconoce a sus contactos del CRM por su nombre.</p>
+      </section>
+
       {zohoOff && <div className="notice ud-notice"><span>Conecta tu Zoho CRM para buscar el cliente y sus contactos.</span><button type="button" className="btn btn-blue btn-sm" onClick={connectZoho}>Conectar Zoho</button></div>}
 
       <section className="card am-sec">

@@ -543,7 +543,7 @@ function renderTop(){
    <button class="btn ${route()?"":"primary"}" id="b-load" ${ST.readOnly?"disabled":""}>${ic("upload")}Carga semanal</button>
    <button class="btn secondary" id="b-sync" ${ST.readOnly?"disabled":""}>${ic("mail")}Sincronizar correo / Teams</button>
    ${MCP?`<a class="btn ${location.hash==="#actas"?"ai":""}" href="#actas">${ic("cal")}Actas Samu</a>`:""}
-   ${serverMode()?`<button class="btn secondary" id="b-zoho" ${ST.readOnly?"disabled":""}>${ic("refresh")}Traer cuentas de Zoho CRM</button>`:""}
+   ${serverMode()?`<button class="btn secondary" id="b-zoho" ${ST.readOnly?"disabled":""}>${ic("refresh")}Cuentas CRM</button><button class="btn secondary" id="b-desk" ${ST.readOnly?"disabled":""}>${ic("ticket")}Tickets Desk</button>`:""}
    <button class="btn" id="b-new" ${ST.readOnly?"disabled":""}>${ic("plus")}Nueva cuenta</button>
    ${ME.id||msAvailable()?`<button class="me-btn" id="b-me" title="Mi perfil y conexión con Correo / Teams">${/^(data:|\/|https:)/.test(ME.avatar)?`<img src="${h(ME.avatar)}" alt="">`:""}<span style="text-align:left;line-height:1.1">${h(ME.name||(MSX.acc&&MSX.acc.name)||"Mi perfil")}<br><span class="cs">${h(myCss()||"Elige tu cartera")}</span></span></button>`:""}
    <div class="menu" id="m-bk"><button class="btn icon" id="b-bk" aria-label="Respaldo">${ic("more")}</button>
@@ -556,7 +556,7 @@ function renderTop(){
   bindSearch();
   $("#b-load").onclick=()=>openLoad();
   $("#b-sync").onclick=()=>openSync(route());
-  $("#b-new").onclick=()=>openAccountForm();if($("#b-zoho"))$("#b-zoho").onclick=()=>openZohoSync();
+  $("#b-new").onclick=()=>openAccountForm();if($("#b-zoho"))$("#b-zoho").onclick=()=>openZohoSync();if($("#b-desk"))$("#b-desk").onclick=()=>openLoad(null,true);
   $("#b-bk").onclick=e=>{e.stopPropagation();$("#m-bk").classList.toggle("open")};
   if($("#b-me"))$("#b-me").onclick=()=>openProfile();
   $("#b-exp").onclick=exportBackup;if($("#b-html"))$("#b-html").onclick=exportHtml;$("#b-imp").onclick=importBackup;$("#b-cp").onclick=copyBackup;
@@ -820,7 +820,7 @@ function tabTickets(el,a,{tk}){
     <button class="btn" id="tk-new" ${ST.readOnly?"disabled":""}>${ic("plus")}Nuevo ticket</button></div>
    ${total?`<div class="tblwrap"><table class="tbl"><thead><tr><th>ID</th><th>Asunto / módulo</th><th>Estado</th><th>Prioridad</th><th>Responsable técnico</th><th>Actualización</th><th>Notas</th></tr></thead><tbody>
     ${list.map(t=>{const notes=(S.ticketNotes[String(t.id)]?.notes)||[];const op=UI.openTicket===String(t.id);return `
-     <tr class="r ${op?"x":""}" data-id="${h(t.id)}"><td class="num"><b>${h(t.id)}</b>${t.manual?`<div><span class="badge ${t.seenInFile?"b-ok":"b-mute"}" title="${t.seenInFile?"Creado a mano y ya vinculado al Excel":"Creado a mano; se vincula cuando llegue en el Excel"}">${t.seenInFile?"Manual · en Excel":"Manual"}</span></div>`:""}</td>
+     <tr class="r ${op?"x":""}" data-id="${h(t.id)}"><td class="num"><b>${t.url&&/^https:\/\/desk\.zoho\./.test(t.url)?`<a href="${h(t.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${h(t.id)}</a>`:h(t.id)}</b>${t.manual?`<div><span class="badge ${t.seenInFile?"b-ok":"b-mute"}" title="${t.seenInFile?"Creado a mano y ya vinculado al Excel":"Creado a mano; se vincula cuando llegue en el Excel"}">${t.seenInFile?"Manual · en Excel":"Manual"}</span></div>`:""}</td>
       <td><div class="trunc" title="${h(t.asunto)}">${h(t.asunto||"Sin asunto")}</div><div class="mod">${h([t.cat,t.sub,t.subEsp].filter(Boolean).join(" › ")||"Sin categorizar")}</div></td>
       <td>${tStatusBadge(t)}</td><td>${prioBadge(tPriority(t))}</td><td>${h(t.owner||"—")}</td>
       <td class="num">${fDs(t.updatedAt||t.closed||t.created)}${t.open&&t.age?`<div class="meta">${h(t.age)}</div>`:""}</td><td>${notes.length?`<span class="badge b-info">${notes.length}</span>`:""}</td></tr>
@@ -971,6 +971,30 @@ function openAccountForm(a){
     if(isNew){data.createdAt=now;data.aliases=[norm(data.name)];data.gvIds=/^\d+$/.test(id)?[id]:[];data.source="manual"}
     m.close();await put("accounts",id,data);if(isNew)location.hash="c-"+id;
   };
+}
+/* ---------- Tickets desde Zoho Desk ---------- */
+async function traerDesk(m,listo){
+  const box=m.$("[data-prev]");const accs=Object.values(S.accounts);
+  if(!accs.length){box.innerHTML=`<p class="muted">Primero trae las cuentas de Zoho CRM.</p>`;return}
+  const idx=ticketIndex();const lotes=[];
+  const cuentas=accs.map(a=>({id:a.id,names:[...new Set([a.crmName,a.name].filter(Boolean))].slice(0,3),gvIds:[...new Set([...(a.gvIds||[]),/^\d+$/.test(a.id)?a.id:null].filter(x=>x&&/^\d{1,12}$/.test(String(x))).map(String))].slice(0,20),
+    numeros:(idx[a.id]||[]).filter(t=>t.open&&/^\d{1,20}$/.test(String(t.id))).map(t=>String(t.id)).slice(0,200)}));
+  for(let i=0;i<cuentas.length;i+=4)lotes.push(cuentas.slice(i,i+4));
+  box.innerHTML=`<div class="meta" data-dt>Leyendo tickets de Zoho Desk… 0 de ${cuentas.length} cuentas</div><div class="prog" style="margin-top:6px"><i data-db style="width:0%"></i></div>`;
+  const rows=[],errs=[];let hechas=0;
+  const uno=async lote=>{
+    const r=await fetch("/api/cartera/desk",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",cache:"no-store",body:JSON.stringify({cuentas:lote})});
+    const j=await r.json().catch(()=>({}));
+    if(r.status===409)throw {desk:true,activar:j.activar};
+    if(!r.ok){lote.forEach(c=>errs.push({id:c.id,error:j.error||("Error "+r.status)}))}else{rows.push(...(j.filas||[]));errs.push(...(j.errores||[]))}
+    hechas+=lote.length;const dt=m.$("[data-dt]");if(dt){dt.textContent=`Leyendo tickets de Zoho Desk… ${hechas} de ${cuentas.length} cuentas`;m.$("[data-db]").style.width=(hechas/cuentas.length*100)+"%"}
+  };
+  try{let i=0;const workers=Array.from({length:3},async()=>{while(i<lotes.length){const l=lotes[i++];await uno(l)}});await Promise.all(workers)}
+  catch(e){
+    if(e&&e.desk){box.innerHTML=`<div class="note" style="margin-bottom:12px">${ic("alert")}<span>Zoho Desk todavía no está conectado a la cartera. Alguien del grupo piloto debe autorizarlo una vez.</span></div><a class="btn primary" href="${h(e.activar||"/api/cartera/activar-desk")}" target="_blank" rel="noopener">Conectar Zoho Desk</a><p class="meta" style="margin-top:10px">Cuando veas «Listo», cierra esa pestaña y vuelve a pulsar «Tickets Desk».</p>`;return}
+    box.innerHTML=`<p style="color:var(--bad-fg)">No pude leer Zoho Desk: ${h(e.message||"revisa tu conexión")}</p>`;return}
+  const uniq={};rows.forEach(r=>{if(!uniq[r.id]||(!uniq[r.id].forAcc&&r.forAcc))uniq[r.id]=r});
+  box.innerHTML="";listo(Object.values(uniq),errs);
 }
 /* ---------- Cuentas desde Zoho CRM (CSS Asignado) ---------- */
 function planZoho(cuentas){
@@ -1665,15 +1689,16 @@ function buildMatcher(extraAccounts){
 function readFile(file){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{try{if(typeof XLSX==="undefined")throw new Error("No cargó el lector de Excel. Recarga la página.");const wb=XLSX.read(fr.result,{type:"array",cellDates:true,raw:false,dateNF:"yyyy-mm-dd hh:mm:ss"});const ws=wb.Sheets[wb.SheetNames[0]];res(XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null}))}catch(e){rej(e)}};fr.onerror=rej;fr.readAsArrayBuffer(file)})}
 function weekFromName(n){const m=String(n).match(/(\d{4})-(\d{2})-(\d{2})/);return m?`${m[1]}-${m[2]}-${m[3]}`:todayISO()}
 
-function openLoad(seed){
-  const m=modal({wide:true,title:seed?"Carga inicial de la cartera":"Carga semanal",body:`
-    ${seed?"":`<div class="drop" data-drop tabindex="0"><div style="font-family:var(--display);font-weight:600;font-size:16px">Arrastra aquí el Excel de salud y el de tickets</div><div class="meta" style="margin-top:4px">.xlsx o .csv · puedes subir uno o los dos · detecto el tipo por las columnas</div><input type="file" accept=".xlsx,.xls,.csv" multiple hidden data-file></div>`}
+function openLoad(seed,desk){
+  const m=modal({wide:true,title:seed?"Carga inicial de la cartera":desk?"Tickets desde Zoho Desk":"Carga semanal",body:`
+    ${seed||desk?"":`<div class="drop" data-drop tabindex="0"><div style="font-family:var(--display);font-weight:600;font-size:16px">Arrastra aquí el Excel de salud y el de tickets</div><div class="meta" style="margin-top:4px">.xlsx o .csv · puedes subir uno o los dos · detecto el tipo por las columnas</div><input type="file" accept=".xlsx,.xls,.csv" multiple hidden data-file></div>`}
     <div data-files></div><div data-prev></div>`,
     foot:`<span class="meta" data-msg style="margin-right:auto"></span><button class="btn" data-c>Cancelar</button><button class="btn primary" data-ok disabled>${ic("check")}Confirmar actualización</button>`});
   const P={salud:null,tickets:null};let PLAN=null;
   m.$("[data-c]").onclick=m.close;
   const addParsed=(kind,rows,fileName,week)=>{P[kind]={rows:kind==="salud"?parseSalud(rows):parseTickets(rows),fileName,week};preview()};
   if(seed){addParsed("salud",seed.salud.rows,seed.salud.fileName,seed.salud.week);addParsed("tickets",seed.tickets.rows,seed.tickets.fileName,seed.tickets.week)}
+  else if(desk){traerDesk(m,(rows,errs)=>{P.tickets={rows,fileName:"Zoho Desk",week:todayISO()};preview();if(errs.length)m.$("[data-files]").insertAdjacentHTML("beforeend",`<div class="note" style="margin-bottom:6px">${ic("alert")}<span>No pude leer los tickets de ${errs.length} cuenta${errs.length===1?"":"s"}: ${h(errs.slice(0,5).map(e=>(S.accounts[e.id]||{}).name||e.id).join(", "))}${errs.length>5?"…":""}. Puedes volver a intentarlo después.</span></div>`)})}
   else{
     const drop=m.$("[data-drop]"),inp=m.$("[data-file]");
     const handle=async files=>{for(const f of files){try{const rows=await readFile(f);const kind=detectKind(rows[0]||[]);if(!kind){toast(`No reconozco las columnas de ${f.name}. Debe ser el Excel de salud o el de tickets.`,true);continue}addParsed(kind,rows,f.name,weekFromName(f.name))}catch(e){toast(`No pude leer ${f.name}: ${e.message||e}`,true)}}};
@@ -1682,7 +1707,7 @@ function openLoad(seed){
     drop.ondrop=e=>{e.preventDefault();drop.classList.remove("over");handle([...e.dataTransfer.files])};
   }
   function preview(){
-    m.$("[data-files]").innerHTML=["salud","tickets"].filter(k=>P[k]).map(k=>`<div class="note info" style="margin-bottom:6px">${ic("file")}<span><b>${k==="salud"?"Salud de cuentas":"Tickets"}</b> · ${h(P[k].fileName)} · ${P[k].rows.length} filas · semana ${h(fD(P[k].week))}</span></div>`).join("");
+    m.$("[data-files]").innerHTML=["salud","tickets"].filter(k=>P[k]).map(k=>`<div class="note info" style="margin-bottom:6px">${ic("file")}<span><b>${k==="salud"?"Salud de cuentas":"Tickets"}</b> · ${h(P[k].fileName)} · ${P[k].rows.length} ${P[k].fileName==="Zoho Desk"?"tickets del último año y abiertos":"filas · semana "+h(fD(P[k].week))}</span></div>`).join("");
     PLAN=planImport(P);
     m.$("[data-prev]").innerHTML=planHTML(PLAN);
     m.$("[data-ok]").disabled=!(PLAN.writes>0);
@@ -1728,7 +1753,7 @@ function planImport(P){
     const match=buildMatcher(plan.accounts);
     const where={};for(const [aid,list] of Object.entries(ticketIndex()))for(const t of list)where[String(t.id)]=aid;
     const groups={};
-    for(const t of P.tickets.rows){let id=where[String(t.id)]||match(t);if(!id){const k=norm(t.accName)||"sin-cuenta";plan.unmatched[k]=plan.unmatched[k]||{name:t.accName||"(sin nombre)",rows:[],css:t.css,kam:t.kam,country:t.country,segment:t.segment,gvIds:new Set(),target:"new"};plan.unmatched[k].rows.push(t);if(t.gvId)plan.unmatched[k].gvIds.add(t.gvId);continue}
+    for(const t of P.tickets.rows){let id=where[String(t.id)]||(t.forAcc&&S.accounts[t.forAcc]?t.forAcc:null)||match(t);if(!id){const k=norm(t.accName)||"sin-cuenta";plan.unmatched[k]=plan.unmatched[k]||{name:t.accName||"(sin nombre)",rows:[],css:t.css,kam:t.kam,country:t.country,segment:t.segment,gvIds:new Set(),target:"new"};plan.unmatched[k].rows.push(t);if(t.gvId)plan.unmatched[k].gvIds.add(t.gvId);continue}
       (groups[id]=groups[id]||[]).push(t)}
     for(const [id,rows] of Object.entries(groups))plan.ticketAcc[id]=diffTickets(id,rows,P.tickets.week);
     plan.summary.tickets={rows:P.tickets.rows.length};
@@ -1739,7 +1764,7 @@ function planImport(P){
 function diffTickets(accId,rows,week){
   const cur={};for(const t of ticketIndex()[accId]||[])cur[t.id]=t;
   const now=new Date().toISOString();const out={...cur};const ch={nuevos:0,cambios:0,resueltos:0,list:[]};const inFile=new Set();
-  for(const r of rows){inFile.add(r.id);const {accName,gvName,gvId,country,css,kam,segment,...t}=r;const old=cur[r.id];
+  for(const r of rows){inFile.add(r.id);const {accName,gvName,gvId,country,css,kam,segment,forAcc,...t}=r;const old=cur[r.id];
     if(!old){out[r.id]={...t,seenInFile:true,updatedAt:r.closed||r.created};ch.nuevos++;if(t.open)ch.list.push(`Nuevo #${t.id} · ${t.subEsp||t.cat||t.asunto||""}`)}
     else{const changed=old.status!==t.status||old.open!==t.open;const linked=old.manual&&!old.seenInFile;
       const merged={...old,...t,seenInFile:true,updatedAt:changed?(t.closed||now):old.updatedAt};

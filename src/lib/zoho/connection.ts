@@ -36,12 +36,13 @@ export function redirectUri(req: Request) {
 }
 
 export const BOOKINGS_SCOPE = "zohobookings.data.CREATE";
+export const DESK_SCOPE = "Desk.tickets.READ,Desk.search.READ,Desk.basic.READ";
 
-export function startFlow(req: Request, email: string, kind: "crm" | "bookings" = "crm"): string {
+export function startFlow(req: Request, email: string, kind: "crm" | "bookings" | "desk" = "crm"): string {
   const state = crypto.randomBytes(16).toString("base64url");
   cookies().set(FLOW_COOKIE, seal({ state, email, kind }, "zoho-flow"), cookieOpts(600));
   const q = new URLSearchParams({
-    scope: kind === "bookings" ? BOOKINGS_SCOPE : SCOPES, client_id: config.zoho.clientId, response_type: "code", access_type: "offline",
+    scope: kind === "bookings" ? BOOKINGS_SCOPE : kind === "desk" ? DESK_SCOPE : SCOPES, client_id: config.zoho.clientId, response_type: "code", access_type: "offline",
     prompt: "consent", redirect_uri: redirectUri(req), state,
   });
   return `${config.zoho.accountsUrl}/oauth/v2/auth?${q}`;

@@ -543,6 +543,7 @@ function renderTop(){
    <button class="btn ${route()?"":"primary"}" id="b-load" ${ST.readOnly?"disabled":""}>${ic("upload")}Carga semanal</button>
    <button class="btn secondary" id="b-sync" ${ST.readOnly?"disabled":""}>${ic("mail")}Sincronizar correo / Teams</button>
    ${MCP?`<a class="btn ${location.hash==="#actas"?"ai":""}" href="#actas">${ic("cal")}Actas Samu</a>`:""}
+   ${serverMode()?`<button class="btn secondary" id="b-zoho" ${ST.readOnly?"disabled":""}>${ic("refresh")}Traer cuentas de Zoho CRM</button>`:""}
    <button class="btn" id="b-new" ${ST.readOnly?"disabled":""}>${ic("plus")}Nueva cuenta</button>
    ${ME.id||msAvailable()?`<button class="me-btn" id="b-me" title="Mi perfil y conexión con Correo / Teams">${/^(data:|\/|https:)/.test(ME.avatar)?`<img src="${h(ME.avatar)}" alt="">`:""}<span style="text-align:left;line-height:1.1">${h(ME.name||(MSX.acc&&MSX.acc.name)||"Mi perfil")}<br><span class="cs">${h(myCss()||"Elige tu cartera")}</span></span></button>`:""}
    <div class="menu" id="m-bk"><button class="btn icon" id="b-bk" aria-label="Respaldo">${ic("more")}</button>
@@ -555,7 +556,7 @@ function renderTop(){
   bindSearch();
   $("#b-load").onclick=()=>openLoad();
   $("#b-sync").onclick=()=>openSync(route());
-  $("#b-new").onclick=()=>openAccountForm();
+  $("#b-new").onclick=()=>openAccountForm();if($("#b-zoho"))$("#b-zoho").onclick=()=>openZohoSync();
   $("#b-bk").onclick=e=>{e.stopPropagation();$("#m-bk").classList.toggle("open")};
   if($("#b-me"))$("#b-me").onclick=()=>openProfile();
   $("#b-exp").onclick=exportBackup;if($("#b-html"))$("#b-html").onclick=exportHtml;$("#b-imp").onclick=importBackup;$("#b-cp").onclick=copyBackup;
@@ -622,12 +623,12 @@ function renderDash(){
   if(!accs.length){
     main.innerHTML=`<div class="empty" style="padding:48px">
       <div class="eyebrow">Primer paso</div><h3 style="font-size:22px;margin:8px 0">Tu cartera está vacía</h3>
-      <p class="muted" style="max-width:560px;margin:0 auto 18px">${serverMode()?"Importa el respaldo que exportaste desde la cartera en Claude (menú ⋯ → Exportar respaldo JSON), o sube el Excel de salud y el de tickets.":""}</p><p class="muted ${serverMode()?"hide":""}" style="max-width:560px;margin:0 auto 18px">Carga el directorio de salud y el reporte de tickets del 23 de noviembre que ya compartiste (42 cuentas y 893 tickets), o sube archivos nuevos. Antes de guardar vas a ver el detalle de los cambios.</p>
+      <p class="muted" style="max-width:560px;margin:0 auto 18px">${serverMode()?"Trae las cuentas de Daniela Torres Garzón, Clara Toro y Lizeth Pachón desde Zoho CRM, importa el respaldo que exportaste desde la cartera en Claude (menú ⋯ → Exportar respaldo JSON), o sube el Excel de salud y el de tickets.":""}</p><p class="muted ${serverMode()?"hide":""}" style="max-width:560px;margin:0 auto 18px">Carga el directorio de salud y el reporte de tickets del 23 de noviembre que ya compartiste (42 cuentas y 893 tickets), o sube archivos nuevos. Antes de guardar vas a ver el detalle de los cambios.</p>
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
-        ${serverMode()?`<button class="btn primary" id="b-imp0" ${ST.readOnly?"disabled":""}>${ic("upload")}Importar respaldo JSON</button>`:`<button class="btn primary" id="b-seed" ${ST.readOnly?"disabled":""}>${ic("db")}Cargar cartera inicial</button>`}
+        ${serverMode()?`<button class="btn primary" id="b-zoho0" ${ST.readOnly?"disabled":""}>${ic("refresh")}Traer cuentas de Zoho CRM</button><button class="btn" id="b-imp0" ${ST.readOnly?"disabled":""}>${ic("upload")}Importar respaldo JSON</button>`:`<button class="btn primary" id="b-seed" ${ST.readOnly?"disabled":""}>${ic("db")}Cargar cartera inicial</button>`}
         <button class="btn" id="b-load2" ${ST.readOnly?"disabled":""}>${ic("upload")}Subir otros archivos</button>
       </div></div>`;
-    if($("#b-seed"))$("#b-seed").onclick=loadSeed;if($("#b-imp0"))$("#b-imp0").onclick=importBackup;$("#b-load2").onclick=()=>openLoad();return;
+    if($("#b-seed"))$("#b-seed").onclick=loadSeed;if($("#b-imp0"))$("#b-imp0").onclick=importBackup;if($("#b-zoho0"))$("#b-zoho0").onclick=()=>openZohoSync();$("#b-load2").onclick=()=>openLoad();return;
   }
   const cssList=[...new Set(accs.map(a=>a.css).filter(Boolean))].sort();
   const q=nh(UI.q);
@@ -693,7 +694,7 @@ function cardHTML(a,s){
     <div class="foot"><span>${ic("cal")} ${h(last)}</span><span title="CSS: ${h(a.css||"")}" class="avatar">${h(initials(a.css))}</span></div>
   </button>`;
 }
-function importLogHTML(){const log=(S.meta.imports&&S.meta.imports.log)||[];if(!log.length)return "";return `<details style="margin-top:28px"><summary class="muted" style="cursor:pointer;font-weight:600">Historial de cargas (${log.length})</summary><div style="margin-top:8px">${log.slice().reverse().slice(0,15).map(l=>`<div class="meta" style="padding:4px 0">${fD(l.at)} · ${h(l.kind==="salud"?"Salud":"Tickets")} · ${h(l.file)} · ${h(l.summary)}</div>`).join("")}</div></details>`}
+function importLogHTML(){const log=(S.meta.imports&&S.meta.imports.log)||[];if(!log.length)return "";return `<details style="margin-top:28px"><summary class="muted" style="cursor:pointer;font-weight:600">Historial de cargas (${log.length})</summary><div style="margin-top:8px">${log.slice().reverse().slice(0,15).map(l=>`<div class="meta" style="padding:4px 0">${fD(l.at)} · ${h(l.kind==="salud"?"Salud":l.kind==="zoho"?"Cuentas":"Tickets")} · ${h(l.file)} · ${h(l.summary)}</div>`).join("")}</div></details>`}
 
 /* =========================================================
    Vista de detalle
@@ -970,6 +971,62 @@ function openAccountForm(a){
     if(isNew){data.createdAt=now;data.aliases=[norm(data.name)];data.gvIds=/^\d+$/.test(id)?[id]:[];data.source="manual"}
     m.close();await put("accounts",id,data);if(isNew)location.hash="c-"+id;
   };
+}
+/* ---------- Cuentas desde Zoho CRM (CSS Asignado) ---------- */
+function planZoho(cuentas){
+  const now=new Date().toISOString();const byGv={},byCrm={},byNm={};
+  for(const a of Object.values(S.accounts)){if(/^\d+$/.test(a.id))byGv[a.id]=a.id;(a.gvIds||[]).forEach(g=>byGv[String(g)]=a.id);if(a.crmId)byCrm[a.crmId]=a.id;[a.name,a.crmName,...(a.aliases||[])].filter(Boolean).forEach(n=>{const k=norm(n);if(k&&!byNm[k])byNm[k]=a.id})}
+  const writes={},nuevas=[],actualizadas=[];
+  for(const c of cuentas){
+    const ids=new Set();if(byCrm[c.crmId])ids.add(byCrm[c.crmId]);c.gvIds.forEach(g=>byGv[g]&&ids.add(byGv[g]));
+    if(!ids.size)[c.name,...c.gvNames].forEach(n=>{const k=norm(n);if(k&&byNm[k])ids.add(byNm[k])});
+    const aliases=x=>[...new Set([...(x||[]),norm(c.name),...c.gvNames.map(norm)].filter(Boolean))];
+    const datosCrm={crmId:c.crmId,crmName:c.name,crmEstado:c.estado,css:c.css,cssEmail:c.cssEmail,kam:c.kam,kamEmail:c.kamEmail,crmSyncAt:now};
+    if(ids.size){
+      for(const id of ids){const cur=writes[id]||S.accounts[id];
+        const prof=cur.profile||{};
+        writes[id]={...cur,...datosCrm,rut:cur.rut||c.nit,country:cur.country||c.country,segment:cur.segment||c.segment,partner:cur.partner||c.partner,
+          gvIds:[...new Set([...(cur.gvIds||[]),...c.gvIds])],aliases:aliases(cur.aliases),
+          profile:{...prof,nit:prof.nit||c.nit,industry:prof.industry||c.industry},updatedAt:now};
+        if(!actualizadas.includes(cur.name))actualizadas.push(cur.name)}
+    }else{
+      const id=c.gvIds.find(g=>!S.accounts[g]&&!writes[g])||("crm-"+c.crmId);
+      writes[id]={id,name:c.name,...datosCrm,rut:c.nit,country:c.country,segment:c.segment,partner:c.partner,holding:"",gvIds:c.gvIds,aliases:aliases([]),
+        keyword:defaultKeyword(c.name),notes:"",profile:{nit:c.nit,industry:c.industry,status:/client/i.test(c.estado)?"Activo":"",source:"Zoho CRM",updatedAt:now},
+        source:"zoho",createdAt:now,updatedAt:now};
+      nuevas.push(c.name)}
+  }
+  return {writes,nuevas,actualizadas};
+}
+async function openZohoSync(){
+  const m=modal({title:"Traer cuentas de Zoho CRM",wide:true,body:`<p class="muted" style="margin:0">Buscando en Zoho CRM las cuentas de Daniela Torres Garzón, Clara Toro y Lizeth Pachón…</p>`,foot:`<button class="btn" data-c>Cancelar</button>`});
+  m.$("[data-c]").onclick=m.close;
+  let j;
+  try{const r=await fetch("/api/cartera/zoho",{cache:"no-store",credentials:"same-origin"});j=await r.json().catch(()=>({}));
+    if(r.status===409){m.$(".mb").innerHTML=`<p style="margin:0 0 12px">Para traer las cuentas, conecta tu Zoho CRM y vuelve a intentarlo.</p><button class="btn primary" data-z>Conectar Zoho CRM</button>`;
+      m.$("[data-z]").onclick=()=>{const w=(window.top||window).open("/api/zoho/connect","gv-zoho","width=520,height=720");if(!w)(window.top||window).location.href="/api/zoho/connect";m.close()};return}
+    if(!r.ok)throw new Error(j.error||("Error "+r.status))}
+  catch(e){m.$(".mb").innerHTML=`<p style="margin:0;color:var(--bad-fg)">No pudimos leer Zoho CRM: ${h(e.message||"revisa tu conexión")}</p>`;return}
+  const cs=j.cuentas||[];const plan=planZoho(cs);
+  const porCss={};cs.forEach(c=>{const k=c.css||"Sin CSS";porCss[k]=porCss[k]||{t:0,cli:0};porCss[k].t++;if(/client/i.test(c.estado))porCss[k].cli++});
+  const fueraCrm=Object.values(S.accounts).filter(a=>j.css.includes(a.css)&&!a.crmId&&!plan.writes[a.id]).length;
+  m.$(".mb").innerHTML=`<p style="margin:0 0 12px">Encontramos <b>${cs.length} cuentas</b> en Zoho CRM:</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">${Object.entries(porCss).map(([k,v])=>`<span style="border:1px solid var(--g100);border-radius:999px;padding:4px 12px;font-size:13px">${h(k)}: <b>${v.t}</b> (${v.cli} facturando)</span>`).join("")}</div>
+    <p style="margin:0 0 6px"><b>${plan.nuevas.length}</b> cuentas nuevas en la cartera · <b>${plan.actualizadas.length}</b> ya estaban y se actualizan (CSS, KAM, NIT, estado en CRM, IDs GeoVictoria).</p>
+    <p class="muted" style="margin:0 0 12px">No se borra nada ni se tocan la salud, los tickets, las actas ni los pendientes.${fueraCrm?` Hay ${fueraCrm} cuenta${fueraCrm===1?"":"s"} de estas CSS en la cartera que no se encontró en el CRM; quedan como están.`:""}</p>
+    <details><summary class="muted" style="cursor:pointer">Ver el detalle</summary><div style="max-height:320px;overflow:auto;margin-top:8px">
+    <table class="tbl"><thead><tr><th>Cuenta en Zoho</th><th>CSS</th><th>KAM</th><th>NIT</th><th>Estado</th><th>ID GV</th></tr></thead><tbody>
+    ${cs.map(c=>`<tr><td>${h(c.name)}</td><td>${h(c.css)}</td><td>${h(c.kam||"—")}</td><td class="num">${h(c.nit||"—")}</td><td>${h(c.estado||"—")}</td><td class="num">${h(c.gvIds.join(", ")||"—")}</td></tr>`).join("")}
+    </tbody></table></div></details>`;
+  m.$(".mf").innerHTML=`<button class="btn" data-c>Cancelar</button><button class="btn primary" data-ok ${ST.readOnly||!cs.length?"disabled":""}>${ic("check")}Guardar ${Object.keys(plan.writes).length} cuentas en la cartera</button>`;
+  m.$("[data-c]").onclick=m.close;
+  m.$("[data-ok]").onclick=async()=>{const b=m.$("[data-ok]");b.disabled=true;b.textContent="Guardando…";
+    try{await Promise.all(Object.entries(plan.writes).map(([id,d])=>put("accounts",id,d)));
+      const log=((S.meta.imports&&S.meta.imports.log)||[]).slice(-49);
+      log.push({at:new Date().toISOString(),kind:"zoho",file:"Zoho CRM · CSS asignado",summary:`${cs.length} cuentas · ${plan.nuevas.length} nuevas · ${plan.actualizadas.length} actualizadas`});
+      await put("meta","imports",{...(S.meta.imports||{}),log});
+      m.close();toast(`Listo: ${plan.nuevas.length} cuentas nuevas y ${plan.actualizadas.length} actualizadas desde Zoho CRM.`)}
+    catch(e){b.disabled=false;b.textContent="Reintentar"}};
 }
 function defaultKeyword(n){const w=norm(n).split(" ").filter(x=>x.length>2&&!["cadena","comercial","inversiones","servicios","distribuidora","corporacion","grupo","empresa","logistica","cedi","nuevo"].includes(x));return (w[0]||norm(n).split(" ")[0]||"").toUpperCase()}
 

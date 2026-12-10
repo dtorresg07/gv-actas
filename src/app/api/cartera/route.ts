@@ -19,7 +19,7 @@ export async function GET(req: Request) {
       canWrite: canWriteCss(user.email),
       ia: aiDisponible(req),
       // Inicio de sesión con Microsoft en el navegador (lectura de correo y Teams). Requiere registrar /cartera como SPA en Entra ID.
-      ms: process.env.CARTERA_MS_CLIENT_ID ? { clientId: process.env.CARTERA_MS_CLIENT_ID, tenantId: process.env.CARTERA_MS_TENANT_ID || process.env.AZURE_AD_TENANT_ID || "organizations" } : null,
+      ms: (process.env.CARTERA_MS_CLIENT_ID || process.env.AZURE_AD_CLIENT_ID) ? { clientId: (process.env.CARTERA_MS_CLIENT_ID || process.env.AZURE_AD_CLIENT_ID)!, tenantId: process.env.CARTERA_MS_TENANT_ID || process.env.AZURE_AD_TENANT_ID || "organizations" } : null,
       at: new Date().toISOString(),
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {

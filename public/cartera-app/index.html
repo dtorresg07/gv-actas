@@ -371,14 +371,16 @@ const ME={id:null,name:"",avatar:"",asked:false};
 const PROF={};let profBusy=false;
 function myCss(){if(ME.id)return S.meta.people&&S.meta.people.map?S.meta.people.map[ME.id]||null:null;try{return localStorage.getItem("gv-my-css")||null}catch(e){return null}}
 /* ---------- Microsoft 365 directo (versión HTML fuera de Claude) ---------- */
-const MS_SCOPES=["User.Read","Mail.Read","Chat.Read","ChannelMessage.Read.All"];
+// Permisos que cada persona puede aceptar por sí misma (sin aprobación de administrador).
+const MS_SCOPES=["User.Read","Mail.Read"];
+const MS_TEAMS=["Chat.Read"];
 const MSX={app:null,acc:null,err:""};
 function msConfig(){try{const c=window.GV_MS_CONFIG||JSON.parse(localStorage.getItem("gv-ms-config")||"null");return c&&c.clientId?c:null}catch(e){return null}}
 function msAvailable(){return !MCP&&!!window.msal}
 async function msInit(){
   if(!msAvailable()||!msConfig())return null;if(MSX.app)return MSX.app;
   const c=msConfig();
-  MSX.app=new msal.PublicClientApplication({auth:{clientId:c.clientId,authority:"https://login.microsoftonline.com/"+(c.tenantId||"organizations"),redirectUri:location.origin+location.pathname},cache:{cacheLocation:"localStorage"}});
+  MSX.app=new msal.PublicClientApplication({auth:{clientId:c.clientId,authority:"https://login.microsoftonline.com/"+(c.tenantId||"organizations"),redirectUri:location.origin+"/cartera-app/ms-redirect.html"},cache:{cacheLocation:"localStorage"}});
   await MSX.app.initialize();
   try{const r=await MSX.app.handleRedirectPromise();if(r&&r.account)MSX.acc=r.account}catch(e){}
   if(!MSX.acc)MSX.acc=MSX.app.getAllAccounts()[0]||null;
@@ -386,11 +388,14 @@ async function msInit(){
 }
 async function msLogin(){const app=await msInit();if(!app)throw {code:"ms_not_configured"};const r=await app.loginPopup({scopes:MS_SCOPES,prompt:"select_account"});MSX.acc=r.account;renderTop();return r.account}
 async function msLogout(){if(!MSX.app||!MSX.acc)return;try{await MSX.app.logoutPopup({account:MSX.acc})}catch(e){}MSX.acc=null;renderTop()}
-async function msToken(){const app=await msInit();if(!app)throw {code:"ms_not_configured"};if(!MSX.acc)await msLogin();
-  try{return (await app.acquireTokenSilent({scopes:MS_SCOPES,account:MSX.acc})).accessToken}catch(e){return (await app.acquireTokenPopup({scopes:MS_SCOPES,account:MSX.acc})).accessToken}}
-async function graph(path,opts={}){const t=await msToken();const r=await fetch("https://graph.microsoft.com/v1.0"+path,{...opts,headers:{Authorization:"Bearer "+t,"Content-Type":"application/json",...(opts.headers||{})}});
+async function msToken(scopes){scopes=scopes||MS_SCOPES;const app=await msInit();if(!app)throw {code:"ms_not_configured"};if(!MSX.acc)await msLogin();
+  try{return (await app.acquireTokenSilent({scopes,account:MSX.acc})).accessToken}catch(e){return (await app.acquireTokenPopup({scopes,account:MSX.acc})).accessToken}}
+async function graph(path,opts={}){const t=await msToken(opts.scopes);delete opts.scopes;const r=await fetch("https://graph.microsoft.com/v1.0"+path,{...opts,headers:{Authorization:"Bearer "+t,"Content-Type":"application/json",...(opts.headers||{})}});
   if(!r.ok){let m="";try{m=(await r.json()).error.message}catch(e){}throw {code:"graph_"+r.status,message:m}}return r.json()}
-function msErr(e){const c=e&&e.code||"";if(c==="ms_not_configured")return "Falta configurar la conexión con Microsoft (lo hace TI una sola vez).";if(/user_cancelled|popup_window_error/.test(c))return "Se cerró la ventana de inicio de sesión. Vuelve a intentarlo y permite ventanas emergentes.";if(c==="graph_401")return "Tu sesión de Microsoft venció. Inicia sesión de nuevo.";if(c==="graph_403")return "Microsoft no dio permiso para leer correo o Teams. Pide a TI que apruebe los permisos de la aplicación.";return "No se pudo consultar Microsoft 365"+(e&&e.message?": "+String(e.message).slice(0,140):".")}
+function msErr(e){const c=e&&e.code||"";const em=String(e&&(e.errorMessage||e.message)||"");
+  if(/AADSTS90094|AADSTS65001|admin(istrador)? (approval|consent)|need admin/i.test(em))return "Tu organización exige que un administrador de Microsoft 365 apruebe el acceso al correo. Pide a TI que lo apruebe una vez para toda la empresa.";
+  if(/AADSTS50011|redirect URI/i.test(em))return "Falta registrar la dirección de regreso en Microsoft (lo hace TI una sola vez).";
+  if(/AADSTS700016|application.*not found/i.test(em))return "La aplicación de Microsoft no existe en el directorio de la empresa. Revisa la configuración con TI.";if(c==="ms_not_configured")return "Falta configurar la conexión con Microsoft (lo hace TI una sola vez).";if(/user_cancelled|popup_window_error/.test(c))return "Se cerró la ventana de inicio de sesión. Vuelve a intentarlo y permite ventanas emergentes.";if(c==="graph_401")return "Tu sesión de Microsoft venció. Inicia sesión de nuevo.";if(c==="graph_403")return "Microsoft no dio permiso para leer correo o Teams. Pide a TI que apruebe los permisos de la aplicación.";return "No se pudo consultar Microsoft 365"+(e&&e.message?": "+String(e.message).slice(0,140):".")}
 const MAIL_GENERICOS=/^(gmail|hotmail|outlook|live|yahoo|icloud|msn|aol|geovictoria|geo-victoria)\./i;
 /** Términos para encontrar todos los correos de una cuenta: palabra clave, nombres, correos de sus contactos y su dominio. */
 function mailTerms(a,kw){
@@ -417,7 +422,7 @@ async function msSearchMail(q,since,a){
 }
 async function msSearchTeams(q,since){
   const hits=[];
-  for(let from=0;from<200;from+=50){const d=await graph("/search/query",{method:"POST",body:JSON.stringify({requests:[{entityTypes:["chatMessage"],query:{queryString:q},from,size:50}]})});
+  for(let from=0;from<200;from+=50){const d=await graph("/search/query",{method:"POST",scopes:MS_TEAMS,body:JSON.stringify({requests:[{entityTypes:["chatMessage"],query:{queryString:q},from,size:50}]})});
     const hc=(((d.value||[])[0]||{}).hitsContainers||[])[0]||{};hits.push(...(hc.hits||[]));if(!hc.moreResultsAvailable)break}
   return hits.map(hh=>{const r=hh.resource||{};const fr=r.from&&(r.from.emailAddress||r.from.user)||{};return {kind:"Teams",title:"Mensaje de chat",from:fr.name||fr.displayName||"",date:r.createdDateTime||r.lastModifiedDateTime,text:String(hh.summary||"").replace(/<[^>]+>/g,""),link:r.webLink||""}}).filter(x=>!since||String(x.date)>=since);
 }
@@ -486,7 +491,7 @@ async function serverLoad(first){
 async function serverInit(){
   ST.mode="server";
   try{if(!(await serverLoad(true)))return;COLS.forEach(c=>ST.loaded.add(c))}catch(e){ST.stale=true;COLS.forEach(c=>ST.loaded.add(c));toast("No pude cargar la cartera: "+e.message,true)}
-  if(msAvailable())msInit().then(()=>{renderTop();setTimeout(autoMail,3000)}).catch(()=>{});
+  if(msAvailable())msInit().then(()=>{renderTop();setTimeout(()=>{if(MSX.acc)autoMail();else invitarMicrosoft()},2500)}).catch(()=>{});
   renderTop();scheduleRender();
   const refresh=()=>{if(document.hidden||$("#modal-root .scrim"))return;serverLoad(false).then(ok=>{if(ok)scheduleRender()}).catch(()=>{})};
   setInterval(refresh,60000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
@@ -1038,6 +1043,32 @@ function openAccountForm(a){
     if(isNew){data.createdAt=now;data.aliases=[norm(data.name)];data.gvIds=/^\d+$/.test(id)?[id]:[];data.source="manual"}
     m.close();await put("accounts",id,data);if(isNew)location.hash="c-"+id;
   };
+}
+/* ---------- Invitación a conectar Microsoft 365 (a cada persona, una vez) ---------- */
+function invitarMicrosoft(forzar){
+  if(!serverMode()||MCP||!msAvailable()||!msConfig()||MSX.acc||ST.readOnly)return;
+  if($("#modal-root .scrim"))return void(forzar||setTimeout(()=>invitarMicrosoft(),4000));
+  let hasta=0;try{hasta=+localStorage.getItem("gv-ms-luego-"+mailKey())||0}catch(e){}
+  if(!forzar&&Date.now()<hasta)return;
+  const mc=myCss();const mias=mc?Object.values(S.accounts).filter(a=>a.css===mc):[];
+  const m=modal({title:"Conecta tu correo de Microsoft 365",body:`
+    <p style="margin:0 0 10px">Para traer a la cartera los correos de tus clientes, necesitamos que autorices una vez el acceso de <b>lectura</b> a tu Outlook.</p>
+    <ul style="margin:0 0 10px;padding-left:18px">
+      <li>Se abre la ventana de Microsoft: entras con tu cuenta de GeoVictoria y pulsas <b>Aceptar</b>.</li>
+      <li>Solo leemos los correos relacionados con las empresas de la cartera (por su nombre, sus contactos y su dominio). No enviamos ni borramos nada.</li>
+      <li>De cada correo guardamos el asunto, el remitente, la fecha y un extracto, para que el equipo vea la historia con el cliente.</li>
+      <li>Después se sincroniza solo cada vez que abres la cartera. Puedes desconectarte cuando quieras desde <b>Mi perfil</b>.</li>
+    </ul>
+    <div data-st></div>`,
+    foot:`<button class="btn" data-l>Ahora no</button><button class="btn primary" data-ok>${ic("mail")}Conectar mi correo</button>`,
+    onClose:()=>{try{localStorage.setItem("gv-ms-luego-"+mailKey(),String(Date.now()+3*864e5))}catch(e){}}});
+  m.$("[data-l]").onclick=m.close;
+  m.$("[data-ok]").onclick=async()=>{const b=m.$("[data-ok]");b.disabled=true;b.textContent="Esperando a Microsoft…";
+    try{await msLogin();
+      try{localStorage.removeItem("gv-ms-luego-"+mailKey());localStorage.setItem("gv-mail-auto-"+mailKey(),mias.length?"mias":"todas")}catch(e){}
+      m.close();toast("Correo conectado. Estoy trayendo los correos de tus empresas…");
+      syncCorreos(mias.length?mias:Object.values(S.accounts),{silencioso:false,dias:90});
+    }catch(e){b.disabled=false;b.innerHTML=ic("mail")+"Conectar mi correo";m.$("[data-st]").innerHTML=`<div class="note bad">${ic("alert")}<span>${h(msErr(e))}</span></div>`}};
 }
 /* ---------- Correo de todas las empresas (Outlook de cada CSS) ---------- */
 const MAILSYNC={run:false,hecho:0,total:0,cancel:false,errores:[]};

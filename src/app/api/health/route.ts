@@ -17,6 +17,7 @@ export async function GET(req: Request) {
     catch (e) { console.error("Health: base de datos", (e as Error).message); db = "error"; }
   }
   const out: Record<string, unknown> = { db, version: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "local", ia: aiDisponible(req) ? "configurada" : "no" };
+  out.microsoft365 = process.env.CARTERA_MS_CLIENT_ID || process.env.AZURE_AD_CLIENT_ID ? "configurado" : "no";
   out.bookings = db === "ok" && (await bookingsActivo().catch(() => null)) ? "conectado" : "no";
   if (new URL(req.url).searchParams.get("bookings") === "1" && out.bookings === "conectado") out.pruebaBookings = await probarBookings().catch((e) => ({ error: (e as Error).message }));
   const modelo = new URL(req.url).searchParams.get("modelo")?.replace(/[^\w.\-/]/g, "").slice(0, 60) || undefined;

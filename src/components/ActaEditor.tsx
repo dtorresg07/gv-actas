@@ -425,7 +425,7 @@ function Editor({ initial, meeting, user, guardada, vista, onRegenerate }: { ini
             <a className="btn btn-secondary" href={`/mesa?empresa=${encodeURIComponent(a.cliente)}&asunto=${encodeURIComponent(`Seguimiento: ${a.titulo}`)}`} target="_blank" rel="noopener">Pedir apoyo a la mesa</a>
           </div>
           <ExportCard acta={a} />
-          <CrmCard acta={a} prev={guardada?.gestion ?? null} onAccount={(acc) => setA((x) => (esTituloPorDefecto(x.titulo) && x.titulo !== tituloActa(acc.name) ? { ...x, titulo: tituloActa(acc.name) } : x))} />
+          <CrmCard meetingPlatform={meeting.platformShort} acta={a} prev={guardada?.gestion ?? null} onAccount={(acc) => setA((x) => (esTituloPorDefecto(x.titulo) && x.titulo !== tituloActa(acc.name) ? { ...x, titulo: tituloActa(acc.name) } : x))} />
           {meeting.platformShort === "Presencial" ? <div className="notice">Acta manual de una reunión presencial: edítala aquí directamente.</div> : confirmRegen ? (
             <div className="notice warn">
               <b>¿Generar de nuevo?</b> Se reemplaza el acta guardada y perderás los cambios que hiciste.{guardada?.gestion ? " Lo ya registrado en CSS Tareas no se duplica." : ""}
@@ -476,7 +476,7 @@ function ExportCard({ acta }: { acta: Acta }) {
   );
 }
 
-function CrmCard({ acta, prev, onAccount }: { acta: Acta; prev: Guardada["gestion"] | null; onAccount: (a: Account) => void }) {
+function CrmCard({ acta, prev, onAccount, meetingPlatform }: { acta: Acta; prev: Guardada["gestion"] | null; onAccount: (a: Account) => void; meetingPlatform?: string }) {
   const valid = useMemo(() => acta.acuerdos.filter((t) => t.compromiso.trim()), [acta.acuerdos]);
   const [selected, setSelected] = useState<string[]>(() => acta.acuerdos.map((t) => t.id));
   const [busy, setBusy] = useState(false);
@@ -546,6 +546,18 @@ function CrmCard({ acta, prev, onAccount }: { acta: Acta; prev: Guardada["gestio
     const w = window.open("/api/zoho/connect", "gv-zoho", "width=520,height=720");
     if (!w) window.location.href = "/api/zoho/connect";
   }
+
+  // Acta manual: cada compromiso nuevo o completado después se agrega solo a la gestión en Zoho (a nombre de quien registra).
+  const manual = meetingPlatform === "Presencial";
+  useEffect(() => {
+    if (!manual || !account || !gestion || !["creada", "omitida", "existente"].includes(gestion.status) || gestionSent.current !== acta.meetingId) return;
+    const hechos = new Set([...ya, ...(results ?? []).filter((r) => r.status === "creada" || r.status === "omitida").map((r) => r.externalId.split(":")[1])]);
+    const nuevos = valid.filter((t) => !hechos.has(t.id) && t.compromiso.trim().length >= 6 && t.responsable.trim()).map((t) => t.id);
+    if (!nuevos.length) return;
+    const timer = setTimeout(() => { syncGestion(account, nuevos).catch(() => {}); }, 6000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [valid, gestion, account, ya, results]);
 
   const ids = selected.filter((id) => valid.some((t) => t.id === id));
   const blocked = valid.filter((t) => ids.includes(t.id) && !t.verificada);

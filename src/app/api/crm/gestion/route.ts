@@ -39,10 +39,12 @@ export async function POST(req: Request) {
     if (esTituloPorDefecto(acta.titulo)) acta.titulo = tituloActa(account.name);
 
     const valid = acta.acuerdos.filter((t) => t.compromiso.trim());
-    const selected = taskIds ? valid.filter((t) => taskIds.includes(t.id)) : valid.filter((t) => t.verificada);
-    const blocked = selected.filter((t) => !t.verificada);
+    // En el acta manual todo lo escribió la persona: todos los compromisos van al CRM.
+    const manual = meeting.platformShort === "Presencial";
+    const selected = taskIds ? valid.filter((t) => taskIds.includes(t.id)) : valid.filter((t) => manual || t.verificada);
+    const blocked = manual ? [] : selected.filter((t) => !t.verificada);
     if (blocked.length) throw new HttpError(422, `Revisa primero los compromisos marcados: ${blocked.map((t) => t.id).join(", ")}.`);
-    const pendientes = taskIds ? [] : valid.filter((t) => !t.verificada).map((t) => t.id);
+    const pendientes = taskIds || manual ? [] : valid.filter((t) => !t.verificada).map((t) => t.id);
 
     const auth = perUserMode() ? await userAuth(user.email) : await teamAuth();
     const { gestion, actividades } = await syncGestion(auth, {

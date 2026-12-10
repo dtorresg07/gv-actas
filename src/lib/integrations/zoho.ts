@@ -8,9 +8,8 @@ import { matchName } from "./names";
  * por reunión, con los compromisos como actividades abiertas (Tareas de Zoho) dentro de él.
  *
  * Reglas de asignación:
- *  - Responsable de GeoVictoria con usuario activo en Zoho → Owner = ese usuario.
- *  - Responsable del cliente o "Por definir" → Owner = quien generó el acta
- *    (es quien hace el seguimiento); el responsable real queda en la descripción.
+ *  - Todas las actividades quedan a nombre de quien registra el acta en Zoho (es quien hace el
+ *    seguimiento); el responsable acordado (de GeoVictoria o del cliente) queda en la descripción.
  *  - Fecha de vencimiento solo si la reunión fijó una fecha explícita. Nunca se inventa.
  */
 
@@ -51,7 +50,7 @@ export function toCrmTasks(acta: Acta, tasks: Acuerdo[] = acta.acuerdos): CrmTas
       ].filter(Boolean).join("\n"),
       status: "Not Started",
       dueDate: d ? d.toISOString().slice(0, 10) : undefined,
-      ownerEmail: internal ? t.responsableEmail! : acta.generadoPor.email,
+      ownerEmail: acta.generadoPor.email,
       responsableNombre: t.responsable,
       responsableEsCliente: !internal,
       accountName: acta.cliente,
@@ -103,9 +102,14 @@ async function zoho<T>(auth: ZohoAuth, pathname: string, init: RequestInit = {})
 export const zohoApi = <T,>(auth: ZohoAuth, pathname: string, init: RequestInit = {}) => zoho<T>(auth, pathname, init);
 
 async function findUserId(auth: ZohoAuth, email: string): Promise<string | undefined> {
-  const data = await zoho<{ users?: { id: string; email: string }[] }>(auth, `/users?type=ActiveUsers&per_page=200`);
   const variants = emailVariants(email);
-  return data?.users?.find((u) => variants.includes(u.email.toLowerCase()))?.id;
+  for (let page = 1; page <= 5; page++) {
+    const data = await zoho<{ users?: { id: string; email: string }[]; info?: { more_records?: boolean } }>(auth, `/users?type=ActiveUsers&per_page=200&page=${page}`);
+    const u = data?.users?.find((x) => variants.includes(x.email.toLowerCase()));
+    if (u) return u.id;
+    if (!data?.info?.more_records) break;
+  }
+  return undefined;
 }
 
 /** Módulo destino: "CSS Tareas" (API Tareas_Customer_Success). Configurable con ZOHO_TASKS_MODULE. */

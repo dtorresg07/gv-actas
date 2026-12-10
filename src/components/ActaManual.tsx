@@ -123,7 +123,9 @@ export function ActaManual({ user }: { user: { name: string; email: string } }) 
     const decIa = lista("decisiones").filter((t): t is string => typeof t === "string" && !!t.trim());
     setDecisiones(decIa);
     // Participantes del cliente: los que están en el CRM se marcan; los demás quedan como adicionales.
-    const pc = lista("asistentesCliente") as { nombre?: string; rol?: string }[];
+    // Los participantes del cliente son los que registraste en el formulario. La IA solo los propone si aún no hay ninguno.
+    const yaRegistrados = elegidos.size > 0 || extra.some((x) => x.nombre.trim());
+    const pc = yaRegistrados ? [] : (lista("asistentesCliente") as { nombre?: string; rol?: string }[]);
     const marcados = new Set(elegidos); const nuevos: Persona[] = [];
     for (const p of pc) {
       if (!p?.nombre?.trim()) continue;

@@ -723,9 +723,10 @@ function importLogHTML(){const log=(S.meta.imports&&S.meta.imports.log)||[];if(!
    ========================================================= */
 function renderDetail(a){
   if(serverMode()&&!GEN.list&&!GEN.busy)cargarGen().then(()=>scheduleRender());
+  if(serverMode()&&a.crmId&&!MESA[a.crmId])cargarMesa(a);
   const s=accStats(a);const tk=ticketIndex()[a.id]||[];
   const mt=byAcc("meetings",a.id),ts=byAcc("tasks",a.id),ct=byAcc("contacts",a.id),dc=byAcc("documents",a.id);
-  const tabs=[["resumen","Resumen",null,"spark"],["tickets","Tickets",s.open,"ticket"],["actas","Actas",mt.length+(GEN.list?genDeCuenta(a).length:0),"cal"],["documentos","Documentos",dc.length,"file"],["pendientes","Pendientes",s.pend,"list"],["contactos","Contactos",ct.length,"users"],["correos","Correos",correosDe(a.id).length,"mail"]];
+  const tabs=[["resumen","Resumen",null,"spark"],["tickets","Tickets",s.open,"ticket"],["actas","Actas",mt.length+(GEN.list?genDeCuenta(a).length:0),"cal"],["documentos","Documentos",dc.length,"file"],["pendientes","Pendientes",s.pend,"list"],["contactos","Contactos",ct.length,"users"],["correos","Correos",correosDe(a.id).length,"mail"],["mesa","Mesa de solicitudes",MESA[a.crmId]&&MESA[a.crmId].list?MESA[a.crmId].list.filter(x=>!["resuelto","cerrado"].includes(x.estado)).length:null,"list"]];
   $("#main").innerHTML=`
    <div class="crumbs"><a class="btn ghost sm" href="#">${ic("back")}Cartera</a></div>
    <div class="dhead">
@@ -750,7 +751,7 @@ function renderDetail(a){
   $("#d-sync").onclick=()=>{UI.tab="correos";scheduleRender();syncCorreos([a],{silencioso:false})};$("#d-teams").onclick=()=>openSync(a.id,"teams");
   $("#d-hand").onclick=()=>openHandover(a);
   const body=$("#tabbody");
-  ({resumen:tabResumen,tickets:tabTickets,actas:tabActas,documentos:tabDocs,pendientes:tabPend,contactos:tabContacts,correos:tabCorreos})[UI.tab](body,a,{tk,mt,ts,ct,dc,s});
+  ({resumen:tabResumen,tickets:tabTickets,actas:tabActas,documentos:tabDocs,pendientes:tabPend,contactos:tabContacts,correos:tabCorreos,mesa:tabMesa})[UI.tab](body,a,{tk,mt,ts,ct,dc,s});
   // Actualización automática del contexto al abrir una cuenta con cambios
   if(AI&&!ST.readOnly&&a.contextStale&&!UI.autoCtx[a.id]){UI.autoCtx[a.id]=true;refreshContext(a,true)}
 }
@@ -1118,6 +1119,47 @@ function tabCorreos(el,a){
     if(!AI){openMeeting(a,txt,{title:"Seguimiento por correo"});return}
     openIngest(a,txt,`<div class="note info">${ic("mail")}<span>${chosen.length} correos listos para analizar. Outlook entrega un extracto de cada uno; si necesitas el correo completo, ábrelo y pega el texto aquí.</span></div>`);
     setTimeout(()=>{const b=$("#modal-root [data-go]");if(b)b.click()},50)};
+}
+/* ---------- Mesa de solicitudes (reuniones y revisiones de la empresa) ---------- */
+const MESA={};let MESA_KIND="apoyo";
+function cargarMesa(a,force){
+  if(!serverMode()||!a.crmId)return Promise.resolve(null);
+  const c=MESA[a.crmId];if(c&&c.busy)return c.busy;if(c&&c.list&&!force&&Date.now()-c.at<120000)return Promise.resolve(c.list);
+  const st=MESA[a.crmId]=c||{};
+  st.busy=fetch("/api/cartera/mesa?crmId="+encodeURIComponent(a.crmId),{cache:"no-store",credentials:"same-origin"}).then(async r=>{const j=await r.json().catch(()=>({}));
+    if(r.status===409){st.err="zoho";return null}if(!r.ok){st.err=j.error||("Error "+r.status);return null}
+    st.err=null;st.list=j.solicitudes||[];st.at=Date.now();return st.list}).catch(e=>{st.err=e.message||"Sin conexión";return null}).finally(()=>{st.busy=null;scheduleRender()});
+  return st.busy;
+}
+const MESA_EST={abierto:["Abierta","b-info"],en_progreso:["En proceso","b-warn"],resuelto:["Resuelta","b-ok"],cerrado:["Cerrada","b-mute"]};
+function tabMesa(el,a){
+  if(!serverMode()){el.innerHTML=`<div class="empty"><h3>Disponible en la app</h3><p>La Mesa de solicitudes se ve desde Cartera CS dentro de gv-actas.</p></div>`;return}
+  const nueva=`<a class="btn primary" href="/mesa?empresa=${encodeURIComponent(a.crmName||a.name)}" target="_blank" rel="noopener">${ic("plus")}Nueva solicitud</a>`;
+  if(!a.crmId){el.innerHTML=`<div class="toolbar"><div class="muted">Esta cuenta todavía no está enlazada con Zoho CRM.</div><div class="spacer"></div>${nueva}</div><div class="empty"><h3>Sin enlace con el CRM</h3><p>Pulsa <b>Cuentas CRM</b> arriba para enlazar las cuentas y ver sus solicitudes de la Mesa.</p></div>`;return}
+  const st=MESA[a.crmId];
+  if(!st||(!st.list&&!st.err)){cargarMesa(a);el.innerHTML=`<div class="meta"><span class="spin"></span> Buscando solicitudes de la Mesa…</div>`;return}
+  if(!st.list){el.innerHTML=st.err==="zoho"?`<div class="note warn">${ic("alert")}<span>Conecta tu Zoho CRM para ver las solicitudes.</span></div><button class="btn primary" id="ms-z" style="margin-top:10px">Conectar Zoho CRM</button>`:`<div class="note bad">${ic("alert")}<span>No pude leer la Mesa: ${h(st.err)}</span></div><button class="btn" id="ms-r" style="margin-top:10px">${ic("refresh")}Reintentar</button>`;
+    if($("#ms-z"))$("#ms-z").onclick=()=>{(window.top||window).open("/api/zoho/connect","gv-zoho","width=520,height=720");delete MESA[a.crmId]};
+    if($("#ms-r"))$("#ms-r").onclick=()=>{delete MESA[a.crmId];scheduleRender()};return}
+  const L=st.list,rev=L.filter(x=>x.modo!=="sesion"),ses=L.filter(x=>x.modo==="sesion");
+  const ver=MESA_KIND==="sesion"?ses:rev;
+  const abiertas=x=>!["resuelto","cerrado"].includes(x.estado);
+  const fS=x=>{if(!x)return "";const t=Date.parse(x);return isNaN(t)?h(x):new Date(t).toLocaleString("es-CO",{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})};
+  el.innerHTML=`<div class="toolbar"><div class="muted">Solicitudes de esta empresa en la Mesa de solicitudes.</div><div class="spacer"></div>
+    <button class="btn" id="ms-up">${ic("refresh")}Actualizar</button>${nueva}</div>
+   <div class="seg" style="margin-bottom:12px;display:inline-flex;gap:6px">
+     <button class="btn sm ${MESA_KIND!=="sesion"?"primary":""}" data-mk="apoyo">Solicitudes de revisión · ${rev.length}${rev.filter(abiertas).length?` (${rev.filter(abiertas).length} abiertas)`:""}</button>
+     <button class="btn sm ${MESA_KIND==="sesion"?"primary":""}" data-mk="sesion">Reuniones agendadas · ${ses.length}</button></div>
+   ${ver.length?`<div class="stack" style="gap:8px">${ver.map(x=>{const e=MESA_EST[x.estado]||[x.estado,"b-mute"];return `<article class="meeting" style="padding:12px 16px">
+     <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-start"><div style="min-width:0;flex:1">
+       <div class="eyebrow">${h(x.code)} · ${fD(new Date(x.createdAt).toISOString())}${x.tipo?" · "+h(x.tipo):""}${x.prioridad?" · Prioridad "+h(x.prioridad):""}</div>
+       <h4 style="margin-top:4px">${h(x.asunto||"Solicitud")}</h4>
+       <div class="meta">${x.modo==="sesion"&&x.sesion?`${ic("cal")} Sesión: <b>${fS(x.sesion)}</b> · `:""}${x.css?"CSS "+h(x.css):""}${x.solicitante?" · Pidió "+h(x.solicitante):""}${x.contacto?" · Contacto "+h(x.contacto):""}</div>
+       ${x.descripcion?`<div class="meta" style="margin-top:4px">${h(x.descripcion)}</div>`:""}</div>
+       <div style="display:flex;gap:6px;align-items:center"><span class="badge ${e[1]}">${h(e[0])}</span><a class="btn sm" href="/mesa?ver=${encodeURIComponent(x.code)}" target="_blank" rel="noopener">Abrir en la Mesa</a></div></div></article>`}).join("")}</div>`
+   :`<div class="empty"><h3>${MESA_KIND==="sesion"?"Sin reuniones agendadas":"Sin solicitudes de revisión"}</h3><p>Cuando alguien cree una solicitud para esta empresa en la Mesa, aparecerá aquí.</p></div>`}`;
+  $$("[data-mk]").forEach(b=>b.onclick=()=>{MESA_KIND=b.dataset.mk;scheduleRender()});
+  $("#ms-up").onclick=()=>{cargarMesa(a,true);$("#ms-up").disabled=true};
 }
 /* ---------- Tickets desde Zoho Desk ---------- */
 async function traerDesk(m,listo){

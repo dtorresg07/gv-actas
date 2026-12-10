@@ -2496,6 +2496,7 @@ setInterval(()=>{renderClock();renderKPIs();renderList();if(sel&&!typing())rende
   db.collection("tickets").orderBy("createdAt","desc").limit(1000).onSnapshot(s=>{
     if(!s.metadata.fromCache){clearTimeout(timer);if($("#globalMsg .err"))setMsg($("#globalMsg"),"")}
     tickets=s.docs.map(d=>d.data()).filter(t=>t&&t.code&&t.createdAt);lastLoad=Date.now();
+    {const ver=new URLSearchParams(location.search).get("ver");if(ver&&!window.__gvVer){const tv=tickets.find(t=>t.code===ver);if(tv){window.__gvVer=1;fKind=isSes(tv)?"sesion":"apoyo";setTimeout(()=>{try{document.querySelectorAll("#fk [data-v]").forEach(b=>b.classList.toggle("on",b.dataset.v===fKind));select(ver);const d=document.getElementById("detail");if(d)d.scrollIntoView({behavior:"smooth",block:"start"})}catch(e){}},50)}}}
     renderKPIs();renderList();if(sel&&!typing())renderDetail();
     resolveNames(tickets.map(t=>t.createdBy));
   },err=>{clearTimeout(timer);if(!(err&&/module/i.test(String(err.message))))setMsg($("#globalMsg"),"No se pudieron cargar las solicitudes.",true)});

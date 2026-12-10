@@ -753,3 +753,11 @@ body:has(.sidenav) .topbar { margin-left: -232px; }
 .am-relato { width: 100%; min-height: 150px; line-height: 1.5; }
 .am-ia-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
 .am-tip { margin: 10px 0 0; font-size: 12.5px; color: var(--text-muted); }
+.am-auto-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; }
+.am-auto-full { grid-column: 1 / -1; }
+.am-auto ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }
+.am-auto-empty { border: 1px dashed var(--border); border-radius: 10px; padding: 16px; text-align: center; color: var(--text-muted); font-size: 14px; }
+.am-comp { width: 100%; border-collapse: collapse; font-size: 14px; }
+.am-comp th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.am-comp td { padding: 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+@media (max-width: 760px) { .am-auto-grid { grid-template-columns: 1fr; } }

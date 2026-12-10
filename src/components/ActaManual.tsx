@@ -27,6 +27,9 @@ const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").t
 /** Coincide si el nombre dicho está contenido en el nombre completo (o al revés), ignorando tildes. */
 const mismaPersona = (a: string, b: string) => { const x = norm(a), y = norm(b); return !!x && !!y && (x === y || (x.length >= 4 && y.includes(x)) || (y.length >= 4 && x.includes(y))); };
 
+type Aplicado = { tipo: string; objetivo: string; fecha: string; hIni: string; hFin: string; direccion: string; ciudad: string; asistentesCliente: Persona[]; gv: Persona[];
+  temas: string[]; decisiones: string[]; compromisos: Compromiso[]; pasos: string; proxima: string };
+
 /** Acta manual para reuniones presenciales (sin grabación en Samu). */
 export function ActaManual({ user }: { user: { name: string; email: string } }) {
   const router = useRouter();
@@ -63,6 +66,7 @@ export function ActaManual({ user }: { user: { name: string; email: string } }) 
   const [ia, setIa] = useState<boolean | null>(null);
   const [armando, setArmando] = useState(false);
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string; faltan?: string[] } | null>(null);
+  const [armadoDe, setArmadoDe] = useState("");
   const rec = useRef<Rec | null>(null);
   useEffect(() => { setMicOk(!!nuevoRec()); fetch("/api/actas/manual/redactar").then((r) => (r.ok ? r.json() : { ia: false })).then((d) => setIa(!!d.ia)).catch(() => setIa(false)); }, []);
 
@@ -86,9 +90,9 @@ export function ActaManual({ user }: { user: { name: string; email: string } }) 
   }
 
   /** La IA ordena el relato y llena el formulario; la persona revisa antes de crear el acta. */
-  async function armar() {
+  async function armar(): Promise<Aplicado | null> {
     rec.current?.stop();
-    if (relato.trim().length < 20) { setAviso({ ok: false, texto: "Cuéntanos un poco más de la reunión para poder armar el acta." }); return; }
+    if (relato.trim().length < 20) { setAviso({ ok: false, texto: "Cuéntanos un poco más de la reunión para poder armar el acta." }); return null; }
     setArmando(true); setAviso(null);
     try {
       const r = await fetch("/api/actas/manual/redactar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
@@ -96,12 +100,13 @@ export function ActaManual({ user }: { user: { name: string; email: string } }) 
       }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error ?? "No pudimos armar el acta con IA.");
-      aplicar(d.campos ?? {});
-    } catch (e) { setAviso({ ok: false, texto: (e as Error).message }); }
+      setArmadoDe(relato.trim());
+      return aplicar(d.campos ?? {});
+    } catch (e) { setAviso({ ok: false, texto: (e as Error).message }); return null; }
     finally { setArmando(false); }
   }
 
-  function aplicar(c: Record<string, unknown>) {
+  function aplicar(c: Record<string, unknown>): Aplicado {
     const txt = (k: string) => (typeof c[k] === "string" ? (c[k] as string).trim() : "");
     const lista = (k: string) => (Array.isArray(c[k]) ? (c[k] as unknown[]) : []);
     const fechaOk = (x: string) => /^\d{4}-\d{2}-\d{2}$/.test(x);
@@ -114,8 +119,9 @@ export function ActaManual({ user }: { user: { name: string; email: string } }) 
     if (txt("lugar")) setDireccion(txt("lugar"));
     if (txt("ciudad")) setCiudad(txt("ciudad"));
     const temasIa = lista("temas").filter((t): t is string => typeof t === "string" && !!t.trim());
-    if (temasIa.length) setTemas(temasIa);
-    setDecisiones(lista("decisiones").filter((t): t is string => typeof t === "string" && !!t.trim()));
+    setTemas(temasIa);
+    const decIa = lista("decisiones").filter((t): t is string => typeof t === "string" && !!t.trim());
+    setDecisiones(decIa);
     // Participantes del cliente: los que están en el CRM se marcan; los demás quedan como adicionales.
     const pc = lista("asistentesCliente") as { nombre?: string; rol?: string }[];
     const marcados = new Set(elegidos); const nuevos: Persona[] = [];
@@ -125,7 +131,8 @@ export function ActaManual({ user }: { user: { name: string; email: string } }) 
       if (c2) marcados.add(c2.crmId);
       else if (!extra.some((x) => mismaPersona(x.nombre, p.nombre!))) nuevos.push({ nombre: p.nombre.trim(), rol: (p.rol ?? "").trim(), email: "" });
     }
-    setElegidos(marcados); if (nuevos.length) setExtra((x) => [...x.filter((y) => y.nombre.trim()), ...nuevos]);
+    const extraFinal = [...extra.filter((y) => y.nombre.trim()), ...nuevos];
+    setElegidos(marcados); if (nuevos.length) setExtra(extraFinal);
     // Equipo GeoVictoria: se completa con su correo si está entre los usuarios de Zoho.
     const pg = lista("asistentesGV") as { nombre?: string; rol?: string }[];
     const masGv: Persona[] = [];
@@ -140,13 +147,20 @@ export function ActaManual({ user }: { user: { name: string; email: string } }) 
       const quien = [...gv, ...masGv, ...asistentesCliente].find((p) => mismaPersona(p.nombre, resp));
       return { compromiso: x.compromiso!.trim(), responsable: quien?.nombre ?? resp, responsableEmail: quien?.email ?? "", fecha: fechaOk(x.fecha ?? "") ? x.fecha! : "" };
     });
-    if (comp.length) setCompromisos(comp);
+    setCompromisos(comp);
     if (txt("proximosPasos")) setPasos(txt("proximosPasos"));
     if (fechaOk(txt("proximaReunion"))) setProxima(txt("proximaReunion"));
     const faltan = lista("faltantes").filter((t): t is string => typeof t === "string" && !!t.trim());
     if (!direccion.trim() && !txt("lugar")) faltan.unshift("La dirección o sede de la reunión");
     if (!cuenta && !clienteLibre.trim()) faltan.unshift("El cliente");
-    setAviso({ ok: true, texto: `Listo: armé el acta con lo que contaste (${temasIa.length} tema${temasIa.length === 1 ? "" : "s"}, ${comp.length} compromiso${comp.length === 1 ? "" : "s"}). Revisa los datos de abajo y pulsa Crear acta; los temas, acuerdos y compromisos los ajustas en el acta.`, faltan: faltan.slice(0, 6) });
+    setAviso({ ok: true, texto: `Listo: armé el acta con lo que contaste (${temasIa.length} tema${temasIa.length === 1 ? "" : "s"}, ${decIa.length} acuerdo${decIa.length === 1 ? "" : "s"}, ${comp.length} compromiso${comp.length === 1 ? "" : "s"}). Revisa el resumen de abajo y pulsa Crear acta.`, faltan: faltan.slice(0, 6) });
+    const asisCli = [...(contactos ?? []).filter((x) => marcados.has(x.crmId)).map((x) => ({ nombre: x.name, rol: x.cargo, email: x.email })), ...extraFinal];
+    return {
+      tipo: TIPOS.includes(txt("tipo")) ? txt("tipo") : tipo, objetivo: txt("objetivo") || objetivo, fecha: fechaOk(txt("fecha")) ? txt("fecha") : fecha,
+      hIni: horaOk(txt("horaInicio")) ? txt("horaInicio") : hIni, hFin: horaOk(txt("horaFin")) ? txt("horaFin") : hFin,
+      direccion: txt("lugar") || direccion, ciudad: txt("ciudad") || ciudad, asistentesCliente: asisCli, gv: [...gv, ...masGv],
+      temas: temasIa, decisiones: decIa, compromisos: comp, pasos: txt("proximosPasos") || pasos, proxima: fechaOk(txt("proximaReunion")) ? txt("proximaReunion") : proxima,
+    };
   }
 
   useEffect(() => { fetch("/api/zoho/usuarios").then((r) => (r.ok ? r.json() : { usuarios: [] })).then((d) => setUsuarios(d.usuarios ?? [])).catch(() => {}); }, [conn.zoho]);
@@ -170,18 +184,26 @@ export function ActaManual({ user }: { user: { name: string; email: string } }) 
   async function crear(e: React.FormEvent) {
     e.preventDefault(); setErr(null);
     if (!cliente) return setErr("Elige el cliente.");
-    if (!direccion.trim()) return setErr("Escribe la dirección o sede de la reunión.");
-    if (!gv.some((p) => p.nombre.trim())) return setErr("Agrega al menos una persona de GeoVictoria.");
+    // Temas, acuerdos y compromisos se arman solos con el relato (si cambió desde la última vez).
+    let o: Aplicado | null = null;
+    if (ia && relato.trim().length >= 20 && relato.trim() !== armadoDe) {
+      o = await armar();
+      if (!o) return setErr("No pudimos armar el acta con tu relato. Intenta de nuevo.");
+    }
+    const v = o ?? { tipo, objetivo, fecha, hIni, hFin, direccion, ciudad, asistentesCliente, gv, temas, decisiones, compromisos, pasos, proxima };
+    if (!v.direccion.trim()) return setErr("Escribe la dirección o sede de la reunión.");
+    if (!v.gv.some((p) => p.nombre.trim())) return setErr("Agrega al menos una persona de GeoVictoria.");
+    if (!v.temas.some((t) => t.trim()) && !relato.trim()) return setErr("Cuéntanos qué pasó en la reunión para armar los temas, acuerdos y compromisos.");
     setEnviando(true);
     try {
       const r = await fetch("/api/actas/manual", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          tipo, modalidad, cuenta: cuenta ? { id: cuenta.id, name: cuenta.name } : null, cliente, pais, fecha, horaInicio: hIni, horaFin: hFin,
-          lugar: [direccion.trim(), ciudad.trim()].filter(Boolean).join(", "), objetivo,
-          asistentesCliente, asistentesGV: gv.filter((p) => p.nombre.trim()),
-          temas: temas.map((t) => t.trim()).filter(Boolean), decisiones: decisiones.map((t) => t.trim()).filter(Boolean),
-          compromisos: compromisos.filter((c) => c.compromiso.trim()).map((c) => ({ ...c, responsable: c.responsable.trim() || "Por definir" })), proximaReunion: proxima, proximosPasos: pasos,
+          tipo: v.tipo, modalidad, cuenta: cuenta ? { id: cuenta.id, name: cuenta.name } : null, cliente, pais, fecha: v.fecha, horaInicio: v.hIni, horaFin: v.hFin,
+          lugar: [v.direccion.trim(), v.ciudad.trim()].filter(Boolean).join(", "), objetivo: v.objetivo,
+          asistentesCliente: v.asistentesCliente, asistentesGV: v.gv.filter((p) => p.nombre.trim()),
+          temas: v.temas.map((t) => t.trim()).filter(Boolean), decisiones: v.decisiones.map((t) => t.trim()).filter(Boolean),
+          compromisos: v.compromisos.filter((c) => c.compromiso.trim()).map((c) => ({ ...c, responsable: c.responsable.trim() || "Por definir" })), proximaReunion: v.proxima, proximosPasos: v.pasos,
         }),
       });
       const d = await r.json().catch(() => ({}));
@@ -291,10 +313,28 @@ export function ActaManual({ user }: { user: { name: string; email: string } }) 
         </div>
       </section>
 
+      <section className="card am-sec am-auto">
+        <h2><span>3</span>Temas, acuerdos y compromisos</h2>
+        <p className="muted" style={{ margin: "0 0 12px" }}>Se arman automáticamente con lo que contaste arriba. {relato.trim() && relato.trim() !== armadoDe ? "Al pulsar Crear acta se arman con tu relato." : "Puedes ajustarlos después en el acta."}</p>
+        {temas.some((t) => t.trim()) || decisiones.length || compromisos.some((c) => c.compromiso.trim()) ? (
+          <div className="am-auto-grid">
+            <div><div className="am-lbl">Temas tratados</div>{temas.some((t) => t.trim()) ? <ul>{temas.filter((t) => t.trim()).map((t, i) => <li key={i}>{t}</li>)}</ul> : <p className="muted">Sin temas.</p>}</div>
+            <div><div className="am-lbl">Acuerdos</div>{decisiones.length ? <ul>{decisiones.map((t, i) => <li key={i}>{t}</li>)}</ul> : <p className="muted">Sin acuerdos.</p>}</div>
+            <div className="am-auto-full"><div className="am-lbl">Compromisos y próximos pasos</div>
+              {compromisos.some((c) => c.compromiso.trim()) ? (
+                <table className="am-comp"><thead><tr><th>Compromiso</th><th>Responsable</th><th>Fecha</th></tr></thead>
+                  <tbody>{compromisos.filter((c) => c.compromiso.trim()).map((c, i) => <tr key={i}><td>{c.compromiso}</td><td>{c.responsable || "Por definir"}</td><td>{c.fecha ? c.fecha.split("-").reverse().join("/") : "Por definir"}</td></tr>)}</tbody></table>
+              ) : <p className="muted">Sin compromisos.</p>}
+              {(pasos || proxima) && <p style={{ margin: "8px 0 0" }}>{pasos}{pasos && proxima ? " · " : ""}{proxima ? `Próxima reunión: ${proxima.split("-").reverse().join("/")}` : ""}</p>}
+            </div>
+          </div>
+        ) : <div className="am-auto-empty">Aparecerán aquí cuando pulses <b>✨ Armar el acta con IA</b> o <b>Crear acta</b>.</div>}
+      </section>
+
       {err && <div className="notice err" role="alert" style={{ marginBottom: 12 }}>{err}</div>}
       <div className="am-actions">
         <Link className="btn btn-secondary" href="/">Cancelar</Link>
-        <button className="btn btn-primary" disabled={enviando}>{enviando ? "Creando el acta…" : "Crear acta"}</button>
+        <button className="btn btn-primary" disabled={enviando || armando}>{armando ? "Armando el acta…" : enviando ? "Creando el acta…" : "Crear acta"}</button>
       </div>
     </form>
   );

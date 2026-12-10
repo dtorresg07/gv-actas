@@ -38,7 +38,7 @@ export async function actaToDocx(a: Acta): Promise<Buffer> {
     readFile(path.join(dir, "brand/logo.png")),
   ]);
   const fecha = longDate(a.fecha);
-  const sub = [a.pais, fecha].filter(Boolean).join(" · ");
+  const sub = [a.lugar, a.pais, fecha].filter(Boolean).join(" · ");
 
   const header = new Table({
     width: { size: 100, type: WidthType.PERCENTAGE }, borders: noBorders,

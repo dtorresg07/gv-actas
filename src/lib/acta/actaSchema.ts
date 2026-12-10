@@ -31,6 +31,7 @@ export const ActaSchema = z.object({
   })).max(50),
   generadoPor: z.object({ nombre: str(120), email: z.string().email() }),
   advertencias: z.array(z.string()).default([]),
+  lugar: str(240).optional(),
 });
 
 /** Quita filas vacías antes de exportar o enviar al CRM. */

@@ -25,7 +25,7 @@ export function actaToPdf(a: Acta): Promise<Buffer> {
   doc.image(path.join(pub, "brand/logo.png"), L, 62, { width: 118 });
   font(false, 8, DOC.muted).text(a.tipo, L, 52, { width: CW, align: "right" });
   font(true, 12, DOC.title).text(a.titulo, L + CW * 0.36, 64, { width: CW * 0.64, align: "right" });
-  font(false, 8, DOC.muted).text([a.pais, fecha].filter(Boolean).join(" · "), L, doc.y + 1, { width: CW, align: "right" });
+  font(false, 8, DOC.muted).text([a.lugar, a.pais, fecha].filter(Boolean).join(" · "), L, doc.y + 1, { width: CW, align: "right" });
   let y = Math.max(118, doc.y + 18);
   hr(y, DOC.yellow, 0.8); y += 18; hr(y, DOC.cyan, 0.8); y += 30;
 

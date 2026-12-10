@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { requireUser, errorResponse, HttpError } from "@/lib/auth";
 import { ActaSchema, compact } from "@/lib/acta/actaSchema";
-import { getMeeting } from "@/lib/integrations/samu";
+import { reunionDe } from "@/lib/actas";
 import { canSee, getSeguimiento, saveSeguimiento } from "@/lib/seguimiento";
 import { StoreUnavailable } from "@/lib/store";
 import type { Acta } from "@/lib/types";
@@ -22,7 +22,7 @@ export async function GET(_req: Request, { params }: { params: { meetingId: stri
     if (!ID.test(params.meetingId)) throw new HttpError(400, "Reunión inválida");
     const seg = await getSeguimiento(params.meetingId);
     if (!seg) return Response.json({ seguimiento: null });
-    if (!canSee(seg, user.email)) await getMeeting(user.email, params.meetingId, user.name).catch(() => { throw new HttpError(403, "No tienes acceso a esta reunión."); });
+    if (!canSee(seg, user.email)) await reunionDe(user, params.meetingId).catch(() => { throw new HttpError(403, "No tienes acceso a esta reunión."); });
     return Response.json({ seguimiento: seg });
   } catch (e) { return fail(e); }
 }
@@ -35,7 +35,7 @@ export async function PUT(req: Request, { params }: { params: { meetingId: strin
     const user = await requireUser();
     const parsed = Body.safeParse(await req.json().catch(() => null));
     if (!parsed.success || parsed.data.acta.meetingId !== params.meetingId) throw new HttpError(400, "Datos inválidos");
-    const meeting = await getMeeting(user.email, params.meetingId, user.name).catch((e) => {
+    const meeting = await reunionDe(user, params.meetingId).catch((e) => {
       if (e instanceof Error && e.name === "SamuNotConnected") throw e;
       throw new HttpError(403, "No tienes acceso a esta reunión en Samu.");
     });

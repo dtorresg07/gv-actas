@@ -2,7 +2,7 @@ import { z } from "zod";
 import { requireUser, errorResponse, HttpError } from "@/lib/auth";
 import { ActaSchema, compact } from "@/lib/acta/actaSchema";
 import { applyTerms } from "@/lib/acta/verify";
-import { getMeeting } from "@/lib/integrations/samu";
+import { reunionDe } from "@/lib/actas";
 import { toCrmTasks } from "@/lib/integrations/zoho";
 import type { Acta } from "@/lib/types";
 
@@ -27,7 +27,7 @@ export async function POST(req: Request) {
     if (!preview) throw new HttpError(410, "Los compromisos ahora se crean dentro de la gestión de acompañamiento.");
     const acta = applyTerms(compact(parsed.data.acta) as Acta);
 
-    await getMeeting(user.email, acta.meetingId, user.name).catch((e) => {
+    await reunionDe(user, acta.meetingId).catch((e) => {
       if (e instanceof Error && e.name === "SamuNotConnected") throw e;
       throw new HttpError(403, "Solo puedes enviar tareas de tus propias reuniones.");
     });

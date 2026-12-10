@@ -69,4 +69,6 @@ export type Acta = {
   acuerdos: Acuerdo[];
   generadoPor: { nombre: string; email: string };
   advertencias: string[];
+  /** Acta manual de una reunión presencial: lugar o dirección. */
+  lugar?: string;
 };

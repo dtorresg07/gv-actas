@@ -15,7 +15,10 @@ export class StoreUnavailable extends Error {
 export const storeReady = () => !!(URL_ && TOKEN) || process.env.NODE_ENV !== "production" || process.env.STORE_MEMORY === "true";
 
 type Cmd = (string | number)[];
-const mem = { kv: new Map<string, string>(), lists: new Map<string, string[]>(), sets: new Map<string, Set<string>>(), hashes: new Map<string, Map<string, string>>() };
+type Mem = { kv: Map<string, string>; lists: Map<string, string[]>; sets: Map<string, Set<string>>; hashes: Map<string, Map<string, string>> };
+// Memoria compartida entre rutas en desarrollo (cada ruta se compila por separado).
+const g = globalThis as unknown as { __gvMem?: Mem };
+const mem: Mem = g.__gvMem ?? (g.__gvMem = { kv: new Map(), lists: new Map(), sets: new Map(), hashes: new Map() });
 
 async function redis<T>(cmd: Cmd): Promise<T> {
   if (!storeReady()) throw new StoreUnavailable();

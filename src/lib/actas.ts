@@ -88,3 +88,17 @@ export async function resumenActas(email: string): Promise<ActaResumen[]> {
   });
   return out.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
 }
+
+/** Una reunión registrada a mano (presencial): su "reunión" vive en el acta guardada, no en Samu. */
+export const esManual = (g: ActaGuardada | null) => !!g && g.meeting?.platformShort === "Presencial";
+
+/** Reunión de un acta: la de Samu o, si el acta es manual, la guardada con ella. */
+export async function reunionDe(user: { email: string; name: string }, meetingId: string): Promise<Omit<MeetingSummary, "samuSummary" | "samuTasks">> {
+  const g = await getActa(meetingId).catch(() => null);
+  if (g && esManual(g)) {
+    if (!canOpen(g, user.email)) throw Object.assign(new Error("No tienes acceso a esta acta."), { name: "SinAcceso" });
+    return g.meeting;
+  }
+  const { getMeeting } = await import("./integrations/samu");
+  return getMeeting(user.email, meetingId, user.name);
+}

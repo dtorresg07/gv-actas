@@ -5,9 +5,8 @@ import { applyTerms } from "@/lib/acta/verify";
 import { resumenActa } from "@/lib/acta/resumen";
 import { esTituloPorDefecto, tituloActa } from "@/lib/acta/titulo";
 import { canWriteCss } from "@/lib/config";
-import { getMeeting } from "@/lib/integrations/samu";
 import { findGestion, syncGestion, toCrmTasks, teamAuth } from "@/lib/integrations/zoho";
-import { canOpen, getActa, markGestion } from "@/lib/actas";
+import { canOpen, getActa, markGestion, reunionDe } from "@/lib/actas";
 import { perUserMode, userAuth } from "@/lib/zoho/connection";
 import type { Acta } from "@/lib/types";
 
@@ -32,7 +31,7 @@ export async function POST(req: Request) {
     if (!parsed.success) throw new HttpError(400, "Datos inválidos");
     const { account, taskIds } = parsed.data;
     const acta = applyTerms(compact(parsed.data.acta) as Acta);
-    const meeting = await getMeeting(user.email, acta.meetingId, user.name).catch((e) => {
+    const meeting = await reunionDe(user, acta.meetingId).catch((e) => {
       if (e instanceof Error && e.name === "SamuNotConnected") throw e;
       throw new HttpError(403, "Solo puedes registrar gestiones de tus propias reuniones.");
     });

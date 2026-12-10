@@ -264,7 +264,7 @@ function Editor({ initial, meeting, user, guardada, vista, onRegenerate }: { ini
           <span className="gestion-dot" aria-hidden="true" />
           <span>
             {vista === "guardada"
-              ? <><b>Estás viendo el acta que ya se generó</b> el {fmtWhen(guardada.generadaAt)} ({guardada.generadaPor}). No se volvió a generar.{guardada.local ? " Guardada en este navegador." : ""}</>
+              ? meeting.platformShort === "Presencial" ? <><b>Acta manual de reunión presencial</b> creada el {fmtWhen(guardada.generadaAt)} ({guardada.generadaPor}). Los cambios se guardan solos.</> : <><b>Estás viendo el acta que ya se generó</b> el {fmtWhen(guardada.generadaAt)} ({guardada.generadaPor}). No se volvió a generar.{guardada.local ? " Guardada en este navegador." : ""}</>
               : <><b>Acta generada y guardada.</b> La próxima vez se abrirá esta versión.</>}
             {guardada.gestion && <> Ya está registrada en CSS Tareas para {guardada.gestion.empresa.name}.</>}
             <small className="muted"> {saved.state === "saving" ? "Guardando cambios…" : saved.state === "ok" && saved.at ? `Cambios guardados · ${fmtWhen(saved.at)}` : saved.state === "err" ? "No se pudieron guardar los últimos cambios." : ""}</small>
@@ -289,6 +289,9 @@ function Editor({ initial, meeting, user, guardada, vista, onRegenerate }: { ini
                   {[...new Set([...TIPOS, a.tipo])].map((t) => <option key={t}>{t}</option>)}
                 </select>
                 <input className="f a-title" value={a.titulo} onChange={(e) => set("titulo", e.target.value)} aria-label="Título" />
+                {a.lugar !== undefined && (
+                  <div className="a-sub"><input className="f" style={{ width: 300, textAlign: "right" }} value={a.lugar} placeholder="Lugar o dirección" onChange={(e) => set("lugar", e.target.value)} aria-label="Lugar o dirección" /></div>
+                )}
                 <div className="a-sub">
                   <input className="f" style={{ width: 110, textAlign: "right" }} value={a.pais} placeholder="País" onChange={(e) => set("pais", e.target.value)} aria-label="País" /> ·
                   <input className="f" style={{ width: 96 }} value={a.fecha} onChange={(e) => set("fecha", e.target.value)} aria-label="Fecha (DD/MM/AAAA)" />
@@ -397,7 +400,7 @@ function Editor({ initial, meeting, user, guardada, vista, onRegenerate }: { ini
                 {a.advertencias.map((w, i) => <li key={i}>{w}</li>)}
               </ul>
             </div>
-          ) : <div className="notice ok">Todo el contenido tiene respaldo en la transcripción.</div>}
+          ) : <div className="notice ok">{meeting.platformShort === "Presencial" ? "Acta registrada manualmente: revisa que todo esté completo antes de enviarla." : "Todo el contenido tiene respaldo en la transcripción."}</div>}
           <div className="card seg-card">
             <h4>Seguimiento de compromisos</h4>
             {segState.loading ? <p className="muted" style={{ margin: 0 }}>Revisando…</p>
@@ -423,7 +426,7 @@ function Editor({ initial, meeting, user, guardada, vista, onRegenerate }: { ini
           </div>
           <ExportCard acta={a} />
           <CrmCard acta={a} prev={guardada?.gestion ?? null} onAccount={(acc) => setA((x) => (esTituloPorDefecto(x.titulo) && x.titulo !== tituloActa(acc.name) ? { ...x, titulo: tituloActa(acc.name) } : x))} />
-          {confirmRegen ? (
+          {meeting.platformShort === "Presencial" ? <div className="notice">Acta manual de una reunión presencial: edítala aquí directamente.</div> : confirmRegen ? (
             <div className="notice warn">
               <b>¿Generar de nuevo?</b> Se reemplaza el acta guardada y perderás los cambios que hiciste.{guardada?.gestion ? " Lo ya registrado en CSS Tareas no se duplica." : ""}
               <div style={{ display: "flex", gap: 8, marginTop: 8 }}>

@@ -165,6 +165,7 @@ export function Dashboard() {
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           {demo ? <span className="badge demo">Datos de demostración</span> : syncedAt && !error ? <span className="badge live">Sincronizado con Samu.ai</span> : null}
           {syncedAt && <span className="muted">Actualizado {new Date(syncedAt).toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" })}</span>}
+          <Link className="btn btn-primary btn-sm" href="/acta/nueva">+ Acta manual (presencial)</Link>
           <button className="btn btn-secondary btn-sm" onClick={() => load(true)}>Actualizar</button>
           {mode === "user" && <button className="btn btn-secondary btn-sm" onClick={disconnect}>Desconectar Samu</button>}
         </div>
@@ -173,6 +174,8 @@ export function Dashboard() {
       {meetings !== null && meetings.length > 0 && <MeetingStats meetings={meetings} complete={statsComplete} />}
 
       <Pendientes />
+
+      <ActasManuales />
 
       {conn.zohoMode === "user" && conn.zoho === false && (
         <div className="setup-strip">
@@ -270,5 +273,27 @@ function MeetingCard({ m }: { m: MeetingSummary }) {
           : <span className="btn btn-secondary is-disabled" aria-disabled="true" title="Esta reunión aún no tiene un acta guardada. Genérala una vez y queda disponible aquí.">Ver acta generada</span>}
       </div>
     </article>
+  );
+}
+
+type ActaManualItem = { id: string; titulo: string; cliente: string; fecha: string; lugar: string; compromisos: number; generadaPor: string; gestion: boolean };
+
+/** Actas manuales (reuniones presenciales) a las que tienes acceso. */
+function ActasManuales() {
+  const [list, setList] = useState<ActaManualItem[] | null>(null);
+  useEffect(() => { fetch("/api/actas/manual", { cache: "no-store" }).then((r) => (r.ok ? r.json() : { actas: [] })).then((d) => setList(d.actas ?? [])).catch(() => setList([])); }, []);
+  if (!list?.length) return null;
+  return (
+    <section className="card am-list">
+      <div className="am-list-h"><h3>Actas de reuniones presenciales</h3><Link className="btn btn-secondary btn-sm" href="/acta/nueva">+ Nueva</Link></div>
+      <div className="am-list-items">
+        {list.slice(0, 8).map((a) => (
+          <Link key={a.id} href={`/acta/${a.id}`} className="am-item">
+            <div><b>{a.cliente}</b><small>{new Date(a.fecha).toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" })}{a.lugar ? ` · ${a.lugar}` : ""}</small></div>
+            <span className="muted">{a.compromisos} compromiso{a.compromisos === 1 ? "" : "s"}{a.gestion ? " · ✓ En Zoho CRM" : ""}</span>
+          </Link>
+        ))}
+      </div>
+    </section>
   );
 }

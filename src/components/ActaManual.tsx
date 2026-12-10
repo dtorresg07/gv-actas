@@ -146,7 +146,7 @@ export function ActaManual({ user }: { user: { name: string; email: string } }) 
     const faltan = lista("faltantes").filter((t): t is string => typeof t === "string" && !!t.trim());
     if (!direccion.trim() && !txt("lugar")) faltan.unshift("La dirección o sede de la reunión");
     if (!cuenta && !clienteLibre.trim()) faltan.unshift("El cliente");
-    setAviso({ ok: true, texto: `Listo: armé el acta con lo que contaste (${temasIa.length} tema${temasIa.length === 1 ? "" : "s"}, ${comp.length} compromiso${comp.length === 1 ? "" : "s"}). Revisa los campos de abajo, ajusta lo que haga falta y pulsa Crear acta.`, faltan: faltan.slice(0, 6) });
+    setAviso({ ok: true, texto: `Listo: armé el acta con lo que contaste (${temasIa.length} tema${temasIa.length === 1 ? "" : "s"}, ${comp.length} compromiso${comp.length === 1 ? "" : "s"}). Revisa los datos de abajo y pulsa Crear acta; los temas, acuerdos y compromisos los ajustas en el acta.`, faltan: faltan.slice(0, 6) });
   }
 
   useEffect(() => { fetch("/api/zoho/usuarios").then((r) => (r.ok ? r.json() : { usuarios: [] })).then((d) => setUsuarios(d.usuarios ?? [])).catch(() => {}); }, [conn.zoho]);
@@ -160,7 +160,6 @@ export function ActaManual({ user }: { user: { name: string; email: string } }) 
     ...(contactos ?? []).filter((c) => elegidos.has(c.crmId)).map((c) => ({ nombre: c.name, rol: c.cargo, email: c.email })),
     ...extra.filter((p) => p.nombre.trim()),
   ], [contactos, elegidos, extra]);
-  const todos = [...gv.filter((p) => p.nombre.trim()), ...asistentesCliente];
   const cliente = cuenta?.name ?? clienteLibre.trim();
   const zohoOff = conn.zoho === false && conn.zohoMode === "user";
 
@@ -173,9 +172,6 @@ export function ActaManual({ user }: { user: { name: string; email: string } }) 
     if (!cliente) return setErr("Elige el cliente.");
     if (!direccion.trim()) return setErr("Escribe la dirección o sede de la reunión.");
     if (!gv.some((p) => p.nombre.trim())) return setErr("Agrega al menos una persona de GeoVictoria.");
-    if (!temas.some((t) => t.trim())) return setErr("Escribe al menos un tema visto.");
-    const malos = compromisos.filter((c) => c.compromiso.trim() && !c.responsable.trim());
-    if (malos.length) return setErr("Cada compromiso necesita un responsable.");
     setEnviando(true);
     try {
       const r = await fetch("/api/actas/manual", {
@@ -185,7 +181,7 @@ export function ActaManual({ user }: { user: { name: string; email: string } }) 
           lugar: [direccion.trim(), ciudad.trim()].filter(Boolean).join(", "), objetivo,
           asistentesCliente, asistentesGV: gv.filter((p) => p.nombre.trim()),
           temas: temas.map((t) => t.trim()).filter(Boolean), decisiones: decisiones.map((t) => t.trim()).filter(Boolean),
-          compromisos: compromisos.filter((c) => c.compromiso.trim()), proximaReunion: proxima, proximosPasos: pasos,
+          compromisos: compromisos.filter((c) => c.compromiso.trim()).map((c) => ({ ...c, responsable: c.responsable.trim() || "Por definir" })), proximaReunion: proxima, proximosPasos: pasos,
         }),
       });
       const d = await r.json().catch(() => ({}));
@@ -292,45 +288,6 @@ export function ActaManual({ user }: { user: { name: string; email: string } }) 
               <li key={u.email}><button type="button" onClick={() => { setGv([...gv, { nombre: u.nombre, rol: u.rol, email: u.email }]); setBuscaGv(""); }}><b>{u.nombre}</b> <small>{u.email}{u.rol ? ` · ${u.rol}` : ""}</small></button></li>
             ))}</ul>}
           </div>
-        </div>
-      </section>
-
-      <section className="card am-sec">
-        <h2><span>3</span>Lo que se habló</h2>
-        <div className="am-lbl">Temas vistos *</div>
-        {temas.map((t, i) => (
-          <div className="am-row one" key={i}>
-            <textarea rows={2} value={t} onChange={(e) => setTemas(temas.map((x, k) => (k === i ? e.target.value : x)))} placeholder={`Tema ${i + 1}`} aria-label={`Tema ${i + 1}`} />
-            {temas.length > 1 && <button type="button" className="am-x" onClick={() => setTemas(temas.filter((_, k) => k !== i))} aria-label="Quitar">×</button>}
-          </div>
-        ))}
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setTemas([...temas, ""])}>+ Agregar tema</button>
-
-        <div className="am-lbl" style={{ marginTop: 18 }}>Acuerdos y decisiones <small>(recomendado: lo que quedó definido en la reunión)</small></div>
-        {decisiones.map((t, i) => (
-          <div className="am-row one" key={i}>
-            <textarea rows={2} value={t} onChange={(e) => setDecisiones(decisiones.map((x, k) => (k === i ? e.target.value : x)))} placeholder={`Acuerdo ${i + 1}`} aria-label={`Acuerdo ${i + 1}`} />
-            <button type="button" className="am-x" onClick={() => setDecisiones(decisiones.filter((_, k) => k !== i))} aria-label="Quitar">×</button>
-          </div>
-        ))}
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDecisiones([...decisiones, ""])}>+ Agregar acuerdo</button>
-      </section>
-
-      <section className="card am-sec">
-        <h2><span>4</span>Compromisos y próximos pasos</h2>
-        <datalist id="am-personas">{todos.map((p, i) => <option key={i} value={p.nombre} />)}<option value={cliente ? `${cliente} + GeoVictoria` : "GeoVictoria"} /></datalist>
-        {compromisos.map((c, i) => (
-          <div className="am-row comp" key={i}>
-            <input placeholder="Compromiso" value={c.compromiso} onChange={(e) => upd(compromisos, setCompromisos, i, { compromiso: e.target.value })} aria-label="Compromiso" />
-            <input placeholder="Responsable" list="am-personas" value={c.responsable} onChange={(e) => { const v = e.target.value; const p = todos.find((x) => x.nombre === v); upd(compromisos, setCompromisos, i, { responsable: v, responsableEmail: p?.email ?? "" }); }} aria-label="Responsable" />
-            <input type="date" value={c.fecha} onChange={(e) => upd(compromisos, setCompromisos, i, { fecha: e.target.value })} aria-label="Fecha límite" />
-            <button type="button" className="am-x" onClick={() => setCompromisos(compromisos.filter((_, k) => k !== i))} aria-label="Quitar">×</button>
-          </div>
-        ))}
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCompromisos([...compromisos, vacioC()])}>+ Agregar compromiso</button>
-        <div className="am-grid" style={{ marginTop: 18 }}>
-          <label className="am-f am-wide">Próximos pasos<input value={pasos} onChange={(e) => setPasos(e.target.value)} placeholder="Ej. Validar la configuración de turnos con nómina" /></label>
-          <label className="am-f">Fecha de la próxima reunión<input type="date" value={proxima} onChange={(e) => setProxima(e.target.value)} /></label>
         </div>
       </section>
 

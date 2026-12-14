@@ -25,7 +25,8 @@ test("numerar y correos", () => {
 test("faltantes señala lo importante", () => {
   const f = faltantes(ticketVacio());
   assert.ok(f.some((x) => x.campo === "empresa" && x.importante));
-  assert.equal(faltantes({ ...t, desde: "ayer", esperado: "que puedan marcar", comportamientoEsperado: "marcar", validaciones: "internet ok", impacto: "nómina" }).length, 0);
+  assert.ok(f.some((x) => x.campo === "nit" && x.importante));
+  assert.equal(faltantes({ ...t, nit: "900123456", desde: "ayer", esperado: "que puedan marcar", comportamientoEsperado: "marcar", validaciones: "internet ok", impacto: "nómina" }).length, 0);
 });
 
 import { buildEml } from "./tickets.ts";

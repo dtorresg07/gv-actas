@@ -1,4 +1,5 @@
 "use client";
+import { PageHero } from "./PageHero";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CuentaRef, TicketSoporte } from "@/lib/soporte";
 
@@ -117,13 +118,7 @@ export function SoporteTickets() {
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <div className="eyebrow">Zoho Desk</div>
-          <h1>Tickets de soporte</h1>
-          <p>Los tickets que creaste como CSS y los que tus clientes enviaron a soporte, asociados a su cuenta en Zoho CRM por el correo del contacto o por el NIT, con su KAM y CSS a cargo.</p>
-        </div>
-      </div>
+      <PageHero eyebrow="Zoho Desk" title="Tickets de soporte" lead="Los tickets que creaste como CSS y los que tus clientes enviaron a Soporte, con su cuenta, KAM y CSS a cargo." />
 
       {ctx && !ctx.desk && (
         <div className="notice ud-notice"><span>Zoho Desk todavía no está conectado a la app. Alguien del grupo piloto debe autorizarlo una vez.</span><a className="btn btn-blue btn-sm" href="/api/cartera/activar-desk" target="_blank" rel="noopener">Conectar Zoho Desk</a></div>

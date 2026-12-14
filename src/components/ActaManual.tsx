@@ -1,4 +1,5 @@
 "use client";
+import { PageHero } from "./PageHero";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -216,14 +217,9 @@ export function ActaManual({ user }: { user: { name: string; email: string } }) 
 
   return (
     <form onSubmit={crear} className="am">
-      <div className="page-head">
-        <div>
-          <div className="eyebrow">Generador de actas</div>
-          <h1>Acta manual de reunión presencial</h1>
-          <p>Para reuniones sin grabación. Cuenta o dicta lo que pasó y la IA arma el acta con el formato de GeoVictoria; también puedes llenar el formulario a mano. Después puedes editarla, descargarla y registrarla en Zoho CRM como cualquier otra.</p>
-        </div>
+      <PageHero eyebrow="Generador de actas" title="Acta manual de reunión presencial" lead="Para reuniones sin grabación: cuenta o dicta lo que pasó y la IA arma el acta con el formato de GeoVictoria.">
         <Link className="btn btn-secondary btn-sm" href="/">Volver a mis reuniones</Link>
-      </div>
+      </PageHero>
       <section className="card am-sec am-ia">
         <h2><span>✦</span>Cuéntanos qué pasó en la reunión</h2>
         <p className="muted" style={{ margin: "0 0 10px" }}>Escribe o dicta con tus palabras: con quién te reuniste, dónde, qué se habló, qué se decidió y quién quedó con qué tarea. La IA arma el acta y llena el formulario; tú solo revisas.</p>

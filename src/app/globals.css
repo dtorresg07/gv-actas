@@ -785,3 +785,14 @@ body:has(.sidenav) .topbar { margin-left: -232px; }
 .tk-cuenta { margin-top: 6px; padding: 8px 10px; border-radius: 10px; background: var(--ok-bg, #e8f7ee); display: grid; gap: 2px; font-size: 13.5px; }
 .tk-cuenta small { color: var(--text-muted); }
 .tk-req { color: var(--err-fg); font-style: normal; }
+/* ---------- Banner con robot en cada sección ---------- */
+.page-hero { align-items: center; padding: 22px 26px; }
+.page-hero h1 { font-size: 26px; }
+.page-hero .hero-robot { width: 108px; height: 108px; }
+.hero-frase { margin-top: 6px !important; font-weight: 600; color: var(--gv-gray-600, #4e4e4e) !important; font-size: 14.5px; animation: rise var(--t-slow) var(--ease) both; }
+.page-hero-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 560px) { .page-hero .hero-robot { width: 84px; height: 84px; } }
+.page-hero { flex-wrap: nowrap; }
+.page-hero .hero-main { flex: 1 1 auto; }
+.page-hero-actions { flex: none; margin-left: auto; }
+@media (max-width: 720px) { .page-hero { flex-wrap: wrap; } .page-hero-actions { margin-left: 0; } }

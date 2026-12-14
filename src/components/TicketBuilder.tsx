@@ -1,4 +1,5 @@
 "use client";
+import { PageHero } from "./PageHero";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { outlookWebUrl, mailtoUrl } from "@/lib/acta/messages";
 import { enlaceClaude, leerRespuesta, promptClaude } from "@/lib/ticketsClaude";
@@ -391,14 +392,9 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <div className="eyebrow">Soporte</div>
-          <h1>Generar tickets</h1>
-          <p>Cuéntanos qué pasa, hablando o escribiendo. Armamos un correo claro para Soporte y tú decides a quién copiar.</p>
-        </div>
+      <PageHero eyebrow="Soporte" title="Generar tickets" lead="Cuéntanos qué pasa, hablando o escribiendo. Armamos un correo claro para Soporte y tú decides a quién copiar.">
         <button className="btn btn-secondary btn-sm" onClick={nuevo}>Nuevo ticket</button>
-      </div>
+      </PageHero>
       <TicketTabs active="nuevo" />
       {base && (
         <div className="notice" style={{ marginBottom: 14 }}>

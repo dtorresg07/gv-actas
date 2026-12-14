@@ -1,4 +1,5 @@
 "use client";
+import { PageHero } from "./PageHero";
 import { useEffect, useMemo, useState } from "react";
 import type { TicketGuardado, TicketResumen } from "@/lib/ticketsStore";
 import { TicketTabs } from "./TicketTabs";
@@ -62,13 +63,7 @@ export function TicketDrafts({ user }: { user: { name: string; email: string } }
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <div className="eyebrow">Soporte</div>
-          <h1>Generar tickets</h1>
-          <p>Respaldo de los tickets creados por el equipo. Cada uno queda guardado como borrador.</p>
-        </div>
-      </div>
+      <PageHero eyebrow="Soporte" title="Generar tickets" lead="Respaldo de los tickets creados por el equipo. Cada uno queda guardado como borrador." />
       <TicketTabs active="borradores" total={rows?.length} />
 
       {err && <div className="notice warn" style={{ marginBottom: 14 }}>{err}</div>}

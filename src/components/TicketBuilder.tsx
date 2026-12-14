@@ -239,7 +239,7 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
   }
 
   /** Propuesta de redacción: se muestra antes de aplicarla, para que la persona decida. */
-  type Propuesta = { campos: Partial<Ticket>; cambios: string[]; fuente: "ia" | "reglas" | "claude" };
+  type Propuesta = { campos: Partial<Ticket>; cambios: string[]; fuente: "ia" | "reglas" | "claude"; preguntas?: string[]; pedir?: string[]; aviso?: string };
   const [propuesta, setPropuesta] = useState<Propuesta | null>(null);
   const [antes, setAntes] = useState<Ticket | null>(null);
 
@@ -252,14 +252,15 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
       return { campos: Object.fromEntries(Object.entries(campos).filter(([, v]) => typeof v === "string" && v.trim())) as Partial<Ticket>, cambios, fuente: "reglas" };
     };
     try {
-      if (!ia) { setPropuesta(local()); return; }
+      if (!ia) { setPropuesta({ ...local(), aviso: "La IA no está activada en la app, así que solo ordenamos el texto con reglas básicas (sin análisis)." }); return; }
       const r = await fetch("/api/tickets/ordenar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ relato: t.relato, empresa: t.empresa || undefined }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error ?? "IA no disponible");
-      const c = d.campos as Partial<Ticket>;
+      const c = d.campos as Partial<Ticket> & { preguntas?: string[]; pedir?: string[] };
       const campos: Partial<Ticket> = {};
-      const cambios = ["Reescribimos tu relato en lenguaje claro y cercano."];
+      const cambios = ["Analizamos el caso y reescribimos el relato con el vocabulario de la plataforma."];
       (Object.keys(c) as (keyof Ticket)[]).forEach((k) => {
+        if ((k as string) === "preguntas" || k === "pedir") return;
         const v = c[k];
         if (typeof v !== "string" || !v.trim()) return;
         if (k === "relato" || k === "tipo" || k === "urgencia" ? v.trim() !== String(t[k]).trim() : !String(t[k] ?? "").trim()) (campos as Record<string, unknown>)[k] = v.trim();
@@ -267,9 +268,13 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
       if (campos.esperado) cambios.push("Separamos lo que necesitas de Soporte.");
       if (campos.desde || campos.afectados) cambios.push("Completamos desde cuándo pasa y a quién afecta.");
       if (campos.urgencia) cambios.push(`Sugerimos urgencia ${campos.urgencia}. Cámbiala si no corresponde.`);
-      setPropuesta({ campos, cambios, fuente: "ia" });
-    } catch {
-      setPropuesta(local()); // si la IA falla, igual ordenamos con las reglas
+      if (campos.hipotesis) cambios.push("Propusimos posibles causas para que Soporte sepa por dónde empezar.");
+      const pedir = !pedirTocado.current && c.pedir?.length ? c.pedir : undefined;
+      if (pedir) cambios.push("Elegimos qué pedirle a Soporte en su respuesta.");
+      setPropuesta({ campos, cambios, fuente: "ia", preguntas: c.preguntas ?? [], pedir });
+    } catch (e) {
+      // Si la IA falla, igual ordenamos con las reglas, pero lo decimos.
+      setPropuesta({ ...local(), aviso: `La IA no respondió (${(e as Error).message}). Por ahora solo ordenamos el texto con reglas básicas; vuelve a intentarlo en un momento para el análisis completo.` });
     } finally { setOrdering(false); }
   }
 
@@ -310,7 +315,7 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
   function aplicar() {
     if (!propuesta) return;
     setAntes(t);
-    setT((x) => ({ ...x, ...propuesta.campos }));
+    setT((x) => ({ ...x, ...propuesta.campos, ...(propuesta.pedir ? { pedir: propuesta.pedir } : {}) }));
     setPropuesta(null);
     show("Listo: tu relato quedó más claro. Revísalo antes de enviar.");
   }
@@ -386,6 +391,8 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
               <div className="tk-proposal" role="region" aria-label="Propuesta de redacción">
                 <div className="tk-proposal-head"><b>Así queda más claro</b><small className="muted">{propuesta.fuente === "claude" ? "Redactado con Claude" : propuesta.fuente === "ia" ? "Redactado con IA" : "Ordenado automáticamente"}</small></div>
                 <p className="tk-proposal-text">{propuesta.campos.relato ?? t.relato}</p>
+                {propuesta.aviso && <div className="notice warn" style={{ margin: "8px 0" }}>{propuesta.aviso}</div>}
+                {propuesta.campos.resumen && <p className="tk-proposal-text"><b>Título:</b> {propuesta.campos.resumen}</p>}
                 {Object.keys(propuesta.campos).some((k) => k !== "relato") && (
                   <dl className="tk-proposal-data">
                     {propuesta.campos.esperado && <><dt>Lo que necesitas de Soporte</dt><dd>{propuesta.campos.esperado}</dd></>}
@@ -395,11 +402,15 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
                     {propuesta.campos.pasos && <><dt>Pasos</dt><dd style={{ whiteSpace: "pre-line" }}>{propuesta.campos.pasos}</dd></>}
                     {propuesta.campos.comportamientoEsperado && <><dt>Cómo debería funcionar</dt><dd>{propuesta.campos.comportamientoEsperado}</dd></>}
                     {propuesta.campos.validaciones && <><dt>Lo que ya revisaste</dt><dd>{propuesta.campos.validaciones}</dd></>}
+                    {propuesta.campos.hipotesis && <><dt>Posibles causas a revisar</dt><dd style={{ whiteSpace: "pre-line" }}>{propuesta.campos.hipotesis}</dd></>}
                     {propuesta.campos.antecedentes && <><dt>Antecedentes</dt><dd>{propuesta.campos.antecedentes}</dd></>}
                     {propuesta.campos.impacto && <><dt>Impacto</dt><dd>{propuesta.campos.impacto}</dd></>}
                     {propuesta.campos.riesgo && <><dt>Relación con el cliente</dt><dd>{propuesta.campos.riesgo}</dd></>}
                     {propuesta.campos.tipo && <><dt>Tipo de solicitud</dt><dd>{propuesta.campos.tipo}</dd></>}
                   </dl>
+                )}
+                {!!propuesta.preguntas?.length && (
+                  <div className="tk-faltan"><b>Para que Soporte no te devuelva el ticket, averigua:</b><ul>{propuesta.preguntas.map((q) => <li key={q}>{q}</li>)}</ul><small className="muted">Cuando tengas las respuestas, agrégalas a tu relato y vuelve a pulsar «Organizar y mejorar».</small></div>
                 )}
                 <ul className="tk-proposal-list">{propuesta.cambios.map((c) => <li key={c}>{c}</li>)}</ul>
                 <div className="tk-row">
@@ -488,6 +499,8 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
               <textarea ref={reg("validaciones")} className="f" rows={2} value={t.validaciones} onChange={(e) => set("validaciones", e.target.value)} placeholder="Ej.: confirmamos que el internet funciona y que el colaborador está activo y con turno asignado." /></label>
             {interimFor("validaciones")}
             <div className="tk-row">{micFor("validaciones", "Dictar")}</div>
+            <label className="tk-field"><span>Posibles causas a revisar <em>(hipótesis, una por línea; la IA las sugiere)</em></span>
+              <textarea className="f" rows={2} value={t.hipotesis ?? ""} onChange={(e) => set("hipotesis", e.target.value)} placeholder="Ej.: Revisar si el colaborador tiene turno asignado esa semana." /></label>
             <label className="tk-field"><span>Antecedentes <em>(tickets anteriores, configuraciones o acuerdos; opcional)</em></span>
               <textarea ref={reg("antecedentes")} className="f" rows={2} value={t.antecedentes} onChange={(e) => set("antecedentes", e.target.value)} placeholder="Ej.: en octubre se reportó algo parecido (ticket #1234) y se solucionó actualizando la app." /></label>
             <label className="tk-field"><span>¿Cómo afecta al cliente? <em>(impacto)</em></span>

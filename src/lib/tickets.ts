@@ -44,6 +44,8 @@ export type Ticket = {
   comportamientoEsperado: string;
   /** Qué ya se revisó y qué se encontró. */
   validaciones: string;
+  /** Posibles causas a revisar (hipótesis por confirmar, propuestas por la IA). */
+  hipotesis?: string;
   /** Cómo afecta al cliente: procesos, usuarios, reportes, liquidaciones. */
   impacto: string;
   /** Tiempo de respuesta que se necesita (opcional). */
@@ -140,6 +142,7 @@ export function ticketBody(t: Ticket, quien: { name: string; email: string }, ar
   sec("COMPORTAMIENTO ESPERADO", clean(t.comportamientoEsperado));
   sec(esError ? "COMPORTAMIENTO ACTUAL" : "DETALLE DE LA SOLICITUD", clean(t.relato), ...(pasos.length ? ["Pasos para verlo:", ...pasos.map((p, i) => `${i + 1}) ${p}`)] : []));
   sec("VALIDACIONES REALIZADAS", clean(t.validaciones));
+  sec("POSIBLES CAUSAS A REVISAR (hipótesis por confirmar)", ...numerar(t.hipotesis ?? "").map((h) => `• ${h.replace(/[.]?$/, ".")}`));
   const riesgo = t.riesgo && t.riesgo !== "Sin riesgo" ? `Relación con el cliente: ${t.riesgo === "Riesgo de cancelación" ? "hay riesgo de cancelación, por lo que agradecemos darle prioridad" : "el cliente está inconforme y estamos acompañándolo de cerca"}.` : "";
   sec("IMPACTO", clean(t.impacto), clean(t.afectados) && !clean(t.impacto).includes(clean(t.afectados)) ? `Afecta a: ${clean(t.afectados)}.` : "", riesgo);
   const pedir = PEDIR.filter((p) => t.pedir?.includes(p.id)).map((p) => `• ${p.label}.`);

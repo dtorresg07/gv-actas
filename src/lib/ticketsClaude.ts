@@ -5,12 +5,13 @@
  */
 
 export type CamposClaude = Partial<Record<
-  "relato" | "esperado" | "desde" | "afectados" | "urgencia" | "pasos" | "comportamientoEsperado" | "validaciones" | "antecedentes" | "impacto" | "riesgo" | "tipo",
+  "relato" | "esperado" | "desde" | "afectados" | "urgencia" | "pasos" | "comportamientoEsperado" | "validaciones" | "antecedentes" | "impacto" | "riesgo" | "tipo" | "resumen" | "hipotesis",
   string
 >>;
 
 /** Etiquetas del formato de respuesta, en el orden en que Claude debe escribirlas. */
 export const ETIQUETAS: [keyof CamposClaude, string][] = [
+  ["resumen", "TÍTULO"],
   ["relato", "RELATO"],
   ["esperado", "LO QUE NECESITO DE SOPORTE"],
   ["desde", "DESDE CUÁNDO"],
@@ -20,6 +21,7 @@ export const ETIQUETAS: [keyof CamposClaude, string][] = [
   ["pasos", "PASOS PARA VERLO"],
   ["comportamientoEsperado", "CÓMO DEBERÍA FUNCIONAR"],
   ["validaciones", "LO QUE YA SE REVISÓ"],
+  ["hipotesis", "POSIBLES CAUSAS A REVISAR"],
   ["antecedentes", "ANTECEDENTES"],
   ["impacto", "IMPACTO"],
   ["riesgo", "RELACIÓN CON EL CLIENTE"],
@@ -45,7 +47,9 @@ export function promptClaude(relato: string, empresa?: string): { prompt: string
 
 Cómo escribirlo:
 - Español sencillo y cercano, frases cortas, sin muletillas ni relleno. Corrige ortografía y lo que el dictado haya escrito mal.
-- Ordena las ideas: qué pasa, a quién afecta, desde cuándo y qué necesitamos de Soporte.
+- No transcribas: analiza el caso y reescribe el relato con tus palabras y el vocabulario de la plataforma (marcaciones, turnos, Libro de asistencia, reportes, relojes, app). Cada dato va en una sola línea, sin repetirse.
+- TÍTULO: síntoma + dónde ocurre, máximo 70 caracteres.
+- POSIBLES CAUSAS A REVISAR: 1 a 3 hipótesis que Soporte debería revisar («Revisar si…»), sin afirmar que son la causa.
 - Piensa en el objetivo del negocio: si hay molestia del cliente, dilo como riesgo de la relación; si es un error, arma un diagnóstico (pasos, comportamiento esperado y lo que ya se revisó).
 - No inventes datos. Si algo no está en el relato, deja esa línea vacía.
 - Deja tal cual los marcadores como [CORREO_1] o [NUMERO_1].

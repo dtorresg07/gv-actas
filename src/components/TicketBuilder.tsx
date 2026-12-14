@@ -293,10 +293,41 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
     setClaude({ mapa, copiado }); setClaudeTxt("");
   }
 
-  function usarClaude() {
+  /** ¿El texto es una respuesta de Claude con nuestro formato (y no el mensaje que le enviamos)? */
+  const esRespuestaClaude = (x: string) => /^\s*\**\s*RELATO\s*:/im.test(x) && !/Responde SOLO con estas líneas/i.test(x);
+
+  /** Lee el portapapeles: si ya copiaste la respuesta de Claude, se usa sola. */
+  async function traerDelPortapapeles(manual: boolean) {
+    try {
+      const x = await navigator.clipboard.readText();
+      if (esRespuestaClaude(x)) { usarClaude(x); return true; }
+      if (manual) setClaudeErr("En el portapapeles no hay una respuesta de Claude todavía. En Claude, pulsa el botón Copiar que aparece debajo de su respuesta y vuelve aquí.");
+    } catch {
+      if (manual) setClaudeErr("Tu navegador no nos dejó leer lo copiado. Permite el acceso al portapapeles o pega la respuesta abajo.");
+    }
+    return false;
+  }
+
+  // Al volver a esta pestaña después de copiar en Claude, la respuesta se carga sola.
+  useEffect(() => {
+    if (!claude) return;
+    const alVolver = () => { if (document.visibilityState === "visible") void traerDelPortapapeles(false); };
+    window.addEventListener("focus", alVolver);
+    document.addEventListener("visibilitychange", alVolver);
+    return () => { window.removeEventListener("focus", alVolver); document.removeEventListener("visibilitychange", alVolver); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [claude]);
+
+  // Si se pega la respuesta, se revisa sola sin pulsar ningún botón.
+  useEffect(() => {
+    if (claude && esRespuestaClaude(claudeTxt)) { const h = setTimeout(() => usarClaude(claudeTxt), 400); return () => clearTimeout(h); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [claudeTxt]);
+
+  function usarClaude(texto: string = claudeTxt) {
     let mapa = claude?.mapa ?? {};
     if (!Object.keys(mapa).length) { try { mapa = JSON.parse(sessionStorage.getItem("gv-claude-mapa") ?? "{}"); } catch { /* nada */ } }
-    const c = leerRespuesta(claudeTxt, mapa) as Partial<Ticket>;
+    const c = leerRespuesta(texto, mapa) as Partial<Ticket>;
     if (!c.relato) { setClaudeErr("No encontramos la línea RELATO en lo que pegaste. Copia la respuesta completa de Claude e inténtalo de nuevo."); return; }
     const campos: Partial<Ticket> = {};
     (Object.keys(c) as (keyof Ticket)[]).forEach((k) => {
@@ -376,12 +407,13 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
                 <ol className="tk-claude-steps">
                   <li>En la pestaña que abrimos, <b>inicia sesión en Claude</b> con tu cuenta. La cuenta gratuita sirve.</li>
                   <li>El mensaje ya va escrito. Solo pulsa <b>Enviar</b>.{claude.copiado && <> Si no aparece, pégalo con <kbd>Ctrl</kbd>+<kbd>V</kbd>: ya lo copiamos.</>}</li>
-                  <li>Copia la respuesta completa de Claude y pégala aquí abajo.</li>
+                  <li>Cuando Claude termine, pulsa su botón <b>Copiar</b> (debajo de la respuesta) y vuelve a esta pestaña. <b>La respuesta se carga sola.</b></li>
                 </ol>
-                <textarea className="f" rows={6} value={claudeTxt} onChange={(e) => setClaudeTxt(e.target.value)} placeholder={"RELATO: …\nLO QUE NECESITO DE SOPORTE: …"} aria-label="Respuesta de Claude" />
+                <div className="tk-row"><button type="button" className="btn btn-primary btn-sm" onClick={() => void traerDelPortapapeles(true)}>Traer la respuesta de Claude</button><small className="muted">Si no se cargó sola, pulsa aquí o pégala abajo.</small></div>
+                <textarea className="f" rows={3} value={claudeTxt} onChange={(e) => setClaudeTxt(e.target.value)} placeholder={"RELATO: …\nLO QUE NECESITO DE SOPORTE: …"} aria-label="Respuesta de Claude" />
                 {claudeErr && <small className="tk-err">{claudeErr}</small>}
                 <div className="tk-row">
-                  <button type="button" className="btn btn-primary btn-sm" disabled={claudeTxt.trim().length < 10} onClick={usarClaude}>Revisar la versión de Claude</button>
+                  <button type="button" className="btn btn-secondary btn-sm" disabled={claudeTxt.trim().length < 10} onClick={() => usarClaude()}>Revisar la versión de Claude</button>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={abrirClaude}>Abrir Claude de nuevo</button>
                 </div>
                 <small className="muted">Antes de enviarlo a Claude ocultamos correos y números de teléfono o documentos; al pegar la respuesta los volvemos a poner.</small>

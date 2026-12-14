@@ -18,6 +18,10 @@ const IconCartera = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
 );
 
+const IconInforme = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 3v18h18" /><path d="M7 16v-5M12 16V8M17 16v-3" /></svg>
+);
+
 const IconTicket = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4z" /><path d="M13 5v2M13 11v2M13 17v2" /></svg>
 );
@@ -35,6 +39,7 @@ export function SideNav() {
       <Link href="/soporte" className={path.startsWith("/soporte") ? "on" : ""} aria-current={path.startsWith("/soporte") ? "page" : undefined}><IconTicket /><span>Tickets de soporte</span></Link>
       <Link href="/actualizador" className={path.startsWith("/actualizador") ? "on" : ""} aria-current={path.startsWith("/actualizador") ? "page" : undefined}><IconDatos /><span>Directorio</span></Link>
       <Link href="/cartera" className={path.startsWith("/cartera") ? "on" : ""} aria-current={path.startsWith("/cartera") ? "page" : undefined}><IconCartera /><span>Cartera CS</span></Link>
+      <Link href="/informe" className={path.startsWith("/informe") ? "on" : ""} aria-current={path.startsWith("/informe") ? "page" : undefined}><IconInforme /><span>Informe de Gestión Cuentas</span></Link>
       <div className="sidenav-foot"><YoTeAyudo size={15} /></div>
     </aside>
   );

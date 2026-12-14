@@ -796,3 +796,7 @@ body:has(.sidenav) .topbar { margin-left: -232px; }
 .page-hero .hero-main { flex: 1 1 auto; }
 .page-hero-actions { flex: none; margin-left: auto; }
 @media (max-width: 720px) { .page-hero { flex-wrap: wrap; } .page-hero-actions { margin-left: 0; } }
+.obra { text-align: center; padding: 40px 24px; display: flex; flex-direction: column; align-items: center; gap: 8px; border: 1px dashed var(--gv-yellow); background: #fffdf5; }
+.obra svg { color: var(--gv-yellow); }
+.obra h2 { margin: 6px 0 0; font-size: 22px; }
+.obra p { margin: 0; max-width: 520px; }

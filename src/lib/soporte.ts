@@ -75,7 +75,7 @@ export async function ticketsDeCuentas(cuentas: CuentaBusqueda[], dias: number):
 }
 
 /** Datos de las cuentas del CRM (KAM, CSS, tipo de cliente) por id. */
-async function cuentasInfo(auth: ZohoAuth, ids: string[]): Promise<Map<string, CuentaRef>> {
+export async function cuentasInfo(auth: ZohoAuth, ids: string[]): Promise<Map<string, CuentaRef>> {
   const out = new Map<string, CuentaRef>();
   const u = [...new Set(ids)];
   for (let i = 0; i < u.length; i += 100) {

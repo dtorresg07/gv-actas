@@ -780,3 +780,8 @@ body:has(.sidenav) .topbar { margin-left: -232px; }
 .ud-card .dir-tools .dir-search { flex-basis: 100%; }
 .tk-faltan { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: var(--gv-blue-50); font-size: 13.5px; }
 .tk-faltan ul { margin: 6px 0; padding-left: 18px; }
+.tk-nit { display: flex; gap: 8px; align-items: center; }
+.tk-nit .f { flex: 1; min-width: 0; }
+.tk-cuenta { margin-top: 6px; padding: 8px 10px; border-radius: 10px; background: var(--ok-bg, #e8f7ee); display: grid; gap: 2px; font-size: 13.5px; }
+.tk-cuenta small { color: var(--text-muted); }
+.tk-req { color: var(--err-fg); font-style: normal; }

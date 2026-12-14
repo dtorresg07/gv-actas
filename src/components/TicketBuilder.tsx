@@ -6,7 +6,6 @@ import {
   MODULOS, PEDIR, RIESGOS, SOPORTE, TIPOS_TICKET, URGENCIAS, buildEml, mejorarRelato, pedirSugerido, siguientePaso, faltantes, isEmail, parseEmails, ticketBody, ticketSubject, ticketVacio, type Ticket,
 } from "@/lib/tickets";
 import { Send, X } from "./Icons";
-import { AccountPicker, type Account } from "./AccountPicker";
 import { connectZoho, useConnections } from "./useConnections";
 import { TicketTabs } from "./TicketTabs";
 
@@ -96,7 +95,6 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
   const [saving, setSaving] = useState(false);
   const conn = useConnections();
   const pedirTocado = useRef(false);
-  const [manual, setManual] = useState(false);
   const [files, setFiles] = useState<Archivo[]>([]);
   const [drag, setDrag] = useState(false);
   const [fileErr, setFileErr] = useState<string | null>(null);
@@ -186,8 +184,35 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
   const sp = siguientePaso(t);
   const falta = faltantes(t);
   const importantes = falta.filter((f) => f.importante);
-  const total = 7;
+  const total = 8;
   const pct = Math.round(((total - Math.min(total, falta.length)) / total) * 100);
+
+  /* ---------- Cuenta de Zoho CRM por NIT (obligatorio) ---------- */
+  type CuentaNit = { id: string; name: string; kam: string; css: string; segment: string; varias: boolean };
+  const [nitBusca, setNitBusca] = useState<{ estado: "idle" | "buscando" | "ok" | "no" | "error"; cuenta?: CuentaNit; msg?: string; nit?: string }>({ estado: "idle" });
+  async function buscarNit(nit = t.nit) {
+    const d = String(nit ?? "").replace(/\D/g, "");
+    if (d.length < 6) { setNitBusca({ estado: "error", msg: "Escribe el NIT completo, sin dígito de verificación (mínimo 6 dígitos)." }); return; }
+    if (nitBusca.nit === d && (nitBusca.estado === "ok" || nitBusca.estado === "buscando")) return;
+    setNitBusca({ estado: "buscando", nit: d });
+    try {
+      const r = await fetch(`/api/tickets/cuenta-nit?nit=${encodeURIComponent(d)}`, { cache: "no-store" });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error ?? "No pudimos buscar en Zoho CRM.");
+      if (!j.cuenta) { setNitBusca({ estado: "no", nit: d }); setT((x) => ({ ...x, zohoId: "" })); return; }
+      const c = j.cuenta as CuentaNit;
+      setNitBusca({ estado: "ok", cuenta: c, nit: d });
+      setT((x) => ({ ...x, empresa: c.name, zohoId: c.id }));
+    } catch (e) { setNitBusca({ estado: "error", msg: (e as Error).message, nit: d }); }
+  }
+  // Busca sola cuando el NIT ya tiene 9 dígitos o más.
+  useEffect(() => {
+    const d = String(t.nit ?? "").replace(/\D/g, "");
+    if (d.length < 9 || !conn.zoho) return;
+    const h = setTimeout(() => void buscarNit(t.nit), 600);
+    return () => clearTimeout(h);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t.nit, conn.zoho]);
 
   function addCc(raw: string) {
     const emails = parseEmails(raw);
@@ -460,24 +485,20 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
           <section className="card tk-step">
             <h3><span className="tk-n">2</span> Datos del caso</h3>
             <div className="tk-two">
-              <div className="tk-field" ref={reg("empresa")}><span>Empresa</span>
-                {conn.zoho && !manual ? (
-                  <>
-                    <AccountPicker key={t.zohoId ? "picked" : "search"} initial={t.empresa}
-                      value={t.zohoId ? { id: t.zohoId, name: t.empresa } : null}
-                      onChange={(a: Account | null) => setT((x) => ({ ...x, empresa: a?.name ?? x.empresa, zohoId: a?.id ?? "" }))} />
-                    <button type="button" className="link-btn small" onClick={() => { setManual(true); setT((x) => ({ ...x, zohoId: "" })); }}>No está en Zoho: escribirla a mano</button>
-                  </>
-                ) : (
-                  <>
-                    <input className="f" value={t.empresa} onChange={(e) => setT((x) => ({ ...x, empresa: e.target.value, zohoId: "" }))} placeholder="Nombre del cliente" />
-                    {conn.zoho && manual && <button type="button" className="link-btn small" onClick={() => setManual(false)}>Buscar en la lista de Zoho</button>}
-                    {conn.zoho === false && conn.zohoMode !== "off" && <button type="button" className="link-btn small" onClick={connectZoho}>Conecta Zoho para elegirla de la lista</button>}
-                  </>
+              <div className="tk-field" ref={reg("nit")}><span>NIT de la empresa <em className="tk-req">(obligatorio)</em></span>
+                <div className="tk-nit">
+                  <input className="f" inputMode="numeric" value={t.nit} onChange={(e) => set("nit", e.target.value)} onBlur={() => conn.zoho && String(t.nit).replace(/\D/g, "").length >= 6 && void buscarNit()} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void buscarNit(); } }} placeholder="900123456" aria-required="true" />
+                  {conn.zoho && <button type="button" className="btn btn-secondary btn-sm" onClick={() => void buscarNit()} disabled={nitBusca.estado === "buscando"}>{nitBusca.estado === "buscando" ? "Buscando…" : "Buscar en CRM"}</button>}
+                </div>
+                {nitBusca.estado === "ok" && nitBusca.cuenta && (
+                  <div className="tk-cuenta"><b>✓ {nitBusca.cuenta.name}</b><small>{[nitBusca.cuenta.kam ? `KAM ${nitBusca.cuenta.kam}` : "Sin KAM", nitBusca.cuenta.css ? `CSS ${nitBusca.cuenta.css}` : "", nitBusca.cuenta.segment].filter(Boolean).join(" · ")}{nitBusca.cuenta.varias ? " · Hay más de una cuenta con este NIT: tomamos la que tiene CSS asignado." : ""}</small></div>
                 )}
+                {nitBusca.estado === "no" && <small className="tk-err">No encontramos una cuenta con el NIT {nitBusca.nit} en Zoho CRM. Revisa el número o escribe el nombre de la empresa a mano.</small>}
+                {nitBusca.estado === "error" && <small className="tk-err">{nitBusca.msg}</small>}
+                {conn.zoho === false && conn.zohoMode !== "off" && <button type="button" className="link-btn small" onClick={connectZoho}>Conecta Zoho para traer la cuenta por NIT</button>}
               </div>
-              <label className="tk-field"><span>NIT / RUT <em>(opcional)</em></span>
-                <input className="f" value={t.nit} onChange={(e) => set("nit", e.target.value)} placeholder="900123456" /></label>
+              <label className="tk-field" ref={reg("empresa")}><span>Empresa {nitBusca.estado === "ok" && <em>(de Zoho CRM)</em>}</span>
+                <input className="f" value={t.empresa} readOnly={nitBusca.estado === "ok"} onChange={(e) => setT((x) => ({ ...x, empresa: e.target.value, zohoId: "" }))} placeholder={conn.zoho ? "Se llena sola con el NIT" : "Nombre del cliente"} /></label>
             </div>
             <div className="tk-field"><span>Tipo de solicitud</span>
               <div className="tk-chips" role="radiogroup" aria-label="Tipo de solicitud">
@@ -518,30 +539,35 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
 
           {/* 3. Detalle para el diagnóstico */}
           <section className="card tk-step">
-            <h3><span className="tk-n">3</span> Detalle para el diagnóstico <em className="muted">(ayuda a resolver más rápido)</em></h3>
+            <h3><span className="tk-n">3</span> Diagnóstico <em className="muted">(cómo verlo y qué ya revisaste)</em></h3>
             {t.tipo === "Error o falla" && (
-              <label className="tk-field"><span>¿Cómo debería funcionar? <em>(comportamiento esperado)</em></span>
+              <label className="tk-field"><span>¿Cómo debería funcionar?</span>
                 <textarea ref={reg("comportamientoEsperado")} className="f" rows={2} value={t.comportamientoEsperado} onChange={(e) => set("comportamientoEsperado", e.target.value)} placeholder="Ej.: al tocar Marcar, la marca debería quedar registrada y verse en el reporte de asistencia." /></label>
             )}
             <label className="tk-field"><span>Pasos para verlo <em>(uno por línea)</em></span>
               <textarea ref={reg("pasos")} className="f" rows={3} value={t.pasos} onChange={(e) => set("pasos", e.target.value)} placeholder={"Entrar a la app\nTocar Marcar\nAparece el error \"Sin conexión\""} /></label>
             {interimFor("pasos")}
             <div className="tk-row">{micFor("pasos", "Dictar pasos")}</div>
-            <label className="tk-field"><span>¿Qué ya revisaste? <em>(validaciones y hallazgos)</em></span>
+            <label className="tk-field"><span>¿Qué ya revisaste?</span>
               <textarea ref={reg("validaciones")} className="f" rows={2} value={t.validaciones} onChange={(e) => set("validaciones", e.target.value)} placeholder="Ej.: confirmamos que el internet funciona y que el colaborador está activo y con turno asignado." /></label>
             {interimFor("validaciones")}
             <div className="tk-row">{micFor("validaciones", "Dictar")}</div>
-            <label className="tk-field"><span>Posibles causas a revisar <em>(hipótesis, una por línea; la IA las sugiere)</em></span>
+            <label className="tk-field"><span>Posibles causas <em>(una por línea; la IA las sugiere)</em></span>
               <textarea className="f" rows={2} value={t.hipotesis ?? ""} onChange={(e) => set("hipotesis", e.target.value)} placeholder="Ej.: Revisar si el colaborador tiene turno asignado esa semana." /></label>
-            <label className="tk-field"><span>Antecedentes <em>(tickets anteriores, configuraciones o acuerdos; opcional)</em></span>
+            <label className="tk-field"><span>Antecedentes <em>(opcional)</em></span>
               <textarea ref={reg("antecedentes")} className="f" rows={2} value={t.antecedentes} onChange={(e) => set("antecedentes", e.target.value)} placeholder="Ej.: en octubre se reportó algo parecido (ticket #1234) y se solucionó actualizando la app." /></label>
-            <label className="tk-field"><span>¿Cómo afecta al cliente? <em>(impacto)</em></span>
+          </section>
+
+          {/* 4. Solicitud */}
+          <section className="card tk-step">
+            <h3><span className="tk-n">4</span> ¿Qué necesitas de Soporte?</h3>
+            <label className="tk-field"><span>¿Cómo afecta al cliente?</span>
               <textarea ref={reg("impacto")} className="f" rows={2} value={t.impacto} onChange={(e) => set("impacto", e.target.value)} placeholder="Ej.: sin las marcas no pueden liquidar la nómina del viernes." /></label>
-            <label className="tk-field"><span>¿Qué necesitas que haga Soporte? <em>(solicitud)</em></span>
+            <label className="tk-field"><span>¿Qué debe hacer Soporte?</span>
               <textarea ref={reg("esperado")} className="f" rows={2} value={t.esperado} onChange={(e) => set("esperado", e.target.value)} placeholder="Ej.: revisar por qué no se registran las marcas y recuperar las de hoy." /></label>
             {interimFor("esperado")}
             <div className="tk-row">{micFor("esperado", "Dictar")}</div>
-            <div className="tk-field"><span>Pide a Soporte que incluya en su respuesta</span>
+            <div className="tk-field"><span>Que incluya en su respuesta</span>
               <div className="tk-checks">
                 {PEDIR.map((p) => (
                   <label key={p.id} className="check"><input type="checkbox" checked={t.pedir.includes(p.id)} onChange={(e) => { pedirTocado.current = true; set("pedir", e.target.checked ? [...t.pedir, p.id] : t.pedir.filter((x) => x !== p.id)); }} /> {p.label}</label>
@@ -549,15 +575,20 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
               </div>
               <small className="muted">Las marcamos según el caso; ajústalas si hace falta.</small>
             </div>
-            <label className="tk-field"><span>Tiempo de respuesta requerido <em>(opcional)</em></span>
+            <label className="tk-field"><span>¿Para cuándo lo necesitas? <em>(opcional)</em></span>
               <input className="f" value={t.tiempoRespuesta} onChange={(e) => set("tiempoRespuesta", e.target.value)} placeholder="Ej.: antes del jueves a las 12 m. por el cierre de nómina" /></label>
+          </section>
+
+          {/* 5. Contacto y evidencia */}
+          <section className="card tk-step">
+            <h3><span className="tk-n">5</span> Contacto y evidencia</h3>
             <div className="tk-two">
               <label className="tk-field"><span>Contacto del cliente <em>(opcional)</em></span>
                 <input className="f" value={t.contactoNombre} onChange={(e) => set("contactoNombre", e.target.value)} placeholder="Nombre y cargo" /></label>
               <label className="tk-field"><span>Correo o teléfono del contacto</span>
                 <input className="f" value={t.contactoDato} onChange={(e) => set("contactoDato", e.target.value)} placeholder="nombre@cliente.com · 300 000 0000" /></label>
             </div>
-            <label className="tk-field"><span>Resumen para el asunto <em>(opcional; si lo dejas vacío usamos la primera frase)</em></span>
+            <label className="tk-field"><span>Asunto del correo <em>(opcional)</em></span>
               <input className="f" maxLength={90} value={t.resumen} onChange={(e) => set("resumen", e.target.value)} placeholder="Ej.: Sede Norte no puede marcar desde la app" /></label>
             <div className="tk-field"><span>Evidencia <em>(capturas, videos o documentos)</em></span>
               <div className={`tk-drop ${drag ? "on" : ""}`} role="button" tabIndex={0}
@@ -588,7 +619,7 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
 
           {/* 4. Copias */}
           <section className="card tk-step">
-            <h3><span className="tk-n">4</span> ¿A quién copiamos?</h3>
+            <h3><span className="tk-n">6</span> ¿A quién copiamos?</h3>
             <div className="tk-field"><span>Para</span><div className="tk-to"><span className="tk-mail fixed">{SOPORTE}</span></div></div>
             <div className="tk-field"><span>Con copia (CC)</span>
               <div className="tk-to">

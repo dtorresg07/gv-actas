@@ -194,6 +194,7 @@ export function siguientePaso(t: Ticket): { titulo: string; acciones: string[]; 
 /** Lo que le falta al ticket para que Soporte lo entienda sin volver a preguntar. */
 export function faltantes(t: Ticket): { campo: keyof Ticket; texto: string; importante: boolean }[] {
   const f: { campo: keyof Ticket; texto: string; importante: boolean }[] = [];
+  if (String(t.nit ?? "").replace(/\D/g, "").length < 6) f.push({ campo: "nit", texto: "Escribe el NIT de la empresa para traer su cuenta de Zoho CRM.", importante: true });
   if (!clean(t.empresa)) f.push({ campo: "empresa", texto: "¿De qué empresa es el caso?", importante: true });
   if (clean(t.relato).length < 25) f.push({ campo: "relato", texto: "Cuenta qué pasa con un poco más de detalle.", importante: true });
   if (!t.modulo) f.push({ campo: "modulo", texto: "Elige el módulo o producto.", importante: true });

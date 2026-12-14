@@ -63,6 +63,7 @@ export type ActaResumen = {
   id: string; titulo: string; cliente: string; fecha: string; tipo: string;
   generadaPor: string; generadaAt: string; empresa: { id: string; name: string } | null;
   acuerdos: number; puedeAbrir: boolean;
+  compromisos: { id: string; texto: string; responsable: string; fecha: string }[];
 };
 
 /** Todas las actas generadas (sin contenido), para enlazarlas desde Cartera CS. */
@@ -84,6 +85,8 @@ export async function resumenActas(email: string): Promise<ActaResumen[]> {
       id: ids[i], titulo: g.acta.titulo || g.meeting?.title || "Acta", cliente: g.acta.cliente || g.meeting?.client || "",
       fecha: g.meeting?.date || g.generadaAt, tipo: g.acta.tipo || "", generadaPor: g.generadaPor, generadaAt: g.generadaAt,
       empresa: g.gestion?.empresa ?? null, acuerdos: g.acta.acuerdos?.length ?? 0, puedeAbrir: canOpen(g, email),
+      // Los compromisos solo van a quien puede abrir el acta (para llevarlos a Pendientes en Cartera CS).
+      compromisos: canOpen(g, email) ? (g.acta.acuerdos ?? []).map((x) => ({ id: x.id, texto: x.compromiso, responsable: x.responsable, fecha: x.fecha })).filter((x) => x.texto) : [],
     });
   });
   return out.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));

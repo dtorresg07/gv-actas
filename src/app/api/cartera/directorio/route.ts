@@ -1,0 +1,25 @@
+import { errorResponse, HttpError, requireUser } from "@/lib/auth";
+import { storeReady } from "@/lib/store";
+import { leerDirectorio } from "@/lib/actualizador/directorio";
+import { nitBase } from "@/lib/actualizador/zoho";
+
+export const dynamic = "force-dynamic";
+
+/** Contactos del Directorio de administradores de una cuenta (por su id de Zoho CRM o su NIT), para Cartera CS. */
+export async function GET(req: Request) {
+  try {
+    await requireUser();
+    if (!storeReady()) return Response.json({ contactos: [] });
+    const u = new URL(req.url);
+    const crmId = u.searchParams.get("crmId") ?? "";
+    const nit = nitBase(u.searchParams.get("nit") ?? "");
+    const todos = u.searchParams.get("todos") === "1";
+    if (!todos && !crmId && nit.length < 6) throw new HttpError(400, "Falta la cuenta.");
+    const dir = await leerDirectorio();
+    const contactos = dir.contactos
+      .filter((c) => todos ? !!(c.cuentaId || c.nit) : (crmId && c.cuentaId === crmId) || (nit.length >= 6 && nitBase(c.nit) === nit))
+      .filter((c) => c.nombre || c.correo)
+      .map((c) => ({ key: c.key, crmId: c.contactoId ?? "", name: c.nombre, email: c.correo, phone: c.telefono, cargo: c.cargo, rol: c.cargo, estado: c.estado, actualizadoAt: c.actualizadoAt, cuentaId: c.cuentaId ?? "", nit: nitBase(c.nit) }));
+    return Response.json({ contactos }, { headers: { "Cache-Control": "no-store" } });
+  } catch (e) { return errorResponse(e); }
+}

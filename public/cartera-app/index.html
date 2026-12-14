@@ -495,6 +495,8 @@ async function serverInit(){
   renderTop();scheduleRender();
   const refresh=()=>{if(document.hidden||$("#modal-root .scrim"))return;serverLoad(false).then(ok=>{if(ok)scheduleRender()}).catch(()=>{})};
   setInterval(refresh,60000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
+  // Cada minuto: actas del Generador, Mesa, contactos (CRM + Directorio) y pendientes de la cuenta abierta.
+  setInterval(()=>{if(document.hidden||$("#modal-root .scrim"))return;refrescoMinuto().catch(()=>{})},60000);
 }
 async function initStore(){
   if(serverMode())return serverInit();
@@ -570,7 +572,7 @@ function renderTop(){
    <button class="btn secondary" id="b-sync" ${ST.readOnly?"disabled":""}>${ic("mail")}Sincronizar correo</button>
    <button class="btn secondary" id="b-teams" ${ST.readOnly?"disabled":""}>${ic("msg")}Sincronizar Teams</button>
    ${MCP?`<a class="btn ${location.hash==="#actas"?"ai":""}" href="#actas">${ic("cal")}Actas Samu</a>`:""}
-   ${serverMode()?`<button class="btn secondary" id="b-zoho" ${ST.readOnly?"disabled":""}>${ic("refresh")}Cuentas CRM</button><button class="btn secondary" id="b-desk" ${ST.readOnly?"disabled":""}>${ic("ticket")}Tickets Desk</button>`:""}
+   ${serverMode()?`<button class="btn primary" id="b-all" ${ST.readOnly||ALL.busy?"disabled":""} title="Trae de nuevo la información de todas las fuentes">${ic("refresh")}${ALL.busy?"Actualizando…":"Actualizar todo"}</button><button class="btn secondary" id="b-zoho" ${ST.readOnly?"disabled":""}>${ic("refresh")}Cuentas CRM</button><button class="btn secondary" id="b-desk" ${ST.readOnly?"disabled":""}>${ic("ticket")}Tickets Desk</button>`:""}
    <button class="btn" id="b-new" ${ST.readOnly?"disabled":""}>${ic("plus")}Nueva cuenta</button>
    ${ME.id||msAvailable()?`<button class="me-btn" id="b-me" title="Mi perfil y conexión con Correo / Teams">${/^(data:|\/|https:)/.test(ME.avatar)?`<img src="${h(ME.avatar)}" alt="">`:""}<span style="text-align:left;line-height:1.1">${h(ME.name||(MSX.acc&&MSX.acc.name)||"Mi perfil")}<br><span class="cs">${h(myCss()||"Elige tu cartera")}</span></span></button>`:""}
    <div class="menu" id="m-bk"><button class="btn icon" id="b-bk" aria-label="Respaldo">${ic("more")}</button>
@@ -583,7 +585,7 @@ function renderTop(){
   bindSearch();
   $("#b-load").onclick=()=>openLoad();
   $("#b-sync").onclick=()=>openMailAll();$("#b-teams").onclick=()=>openSync(route(),"teams");
-  $("#b-new").onclick=()=>openAccountForm();if($("#b-zoho"))$("#b-zoho").onclick=()=>openZohoSync();if($("#b-desk"))$("#b-desk").onclick=()=>openLoad(null,true);
+  $("#b-new").onclick=()=>openAccountForm();if($("#b-zoho"))$("#b-zoho").onclick=()=>openZohoSync();if($("#b-desk"))$("#b-desk").onclick=()=>openLoad(null,true);if($("#b-all"))$("#b-all").onclick=()=>actualizarTodo();
   $("#b-bk").onclick=e=>{e.stopPropagation();$("#m-bk").classList.toggle("open")};
   if($("#b-me"))$("#b-me").onclick=()=>openProfile();
   $("#b-exp").onclick=exportBackup;if($("#b-html"))$("#b-html").onclick=exportHtml;$("#b-imp").onclick=importBackup;$("#b-cp").onclick=copyBackup;
@@ -730,6 +732,7 @@ function importLogHTML(){const log=(S.meta.imports&&S.meta.imports.log)||[];if(!
    ========================================================= */
 function renderDetail(a){
   if(serverMode()&&!GEN.list&&!GEN.busy)cargarGen().then(()=>scheduleRender());
+  if(serverMode()&&GEN.list&&!ST.readOnly&&!PEND_SYNC.has(a.id)){PEND_SYNC.add(a.id);pendDeActas(a).then(n=>{if(n)toast(`Agregamos ${n} compromiso${n===1?"":"s"} de las actas a Pendientes.`)}).catch(()=>{})}
   if(serverMode()&&a.crmId&&!MESA[a.crmId])cargarMesa(a);
   const s=accStats(a);const tk=ticketIndex()[a.id]||[];
   const mt=byAcc("meetings",a.id),ts=byAcc("tasks",a.id),ct=byAcc("contacts",a.id),dc=byAcc("documents",a.id);
@@ -951,6 +954,69 @@ async function sendCommitments(a,mid){
 
 const OWNERS=["CSS","Cliente","Soporte","Producto","KAM","Implementación"];
 const PRIOS=["Alta","Media","Baja"];
+const PEND_SYNC=new Set();
+const ALL={busy:false,at:null};
+async function refrescoMinuto(){
+  await cargarGen(true);
+  const id=route();const a=id&&S.accounts[id];
+  if(a){
+    if(a.crmId)cargarMesa(a,true);
+    if(!ST.readOnly){await pendDeActas(a).catch(()=>0);await syncContactosCrm(a,true).catch(()=>null)}
+  }
+  scheduleRender();
+}
+/** Actualizar todo: cartera, cuentas y contactos de Zoho CRM, Directorio de administradores, actas y sus compromisos, tickets de Zoho Desk y correo. */
+async function actualizarTodo(){
+  if(ALL.busy)return;ALL.busy=true;renderTop();
+  const pasos=[["cartera","Datos de la cartera"],["crm","Cuentas y contactos de Zoho CRM"],["dir","Directorio de administradores"],["actas","Actas del Generador y sus compromisos"],["desk","Tickets de Zoho Desk"],["mesa","Mesa de solicitudes"],["mail","Correo de Outlook"]];
+  const m=modal({title:"Actualizando todas las fuentes",body:`<ul class="stack" style="list-style:none;margin:0;padding:0;gap:6px">${pasos.map(([k,l])=>`<li data-p="${k}" style="display:flex;gap:8px;align-items:center"><span data-i>○</span><span>${l}</span><span class="meta" data-m></span></li>`).join("")}</ul><div class="hidden" data-prev></div>`,foot:`<button class="btn" data-c>Cerrar</button>`});
+  m.$("[data-c]").onclick=m.close;
+  const set=(k,i,msg)=>{const li=m.$(`[data-p="${k}"]`);if(!li)return;li.querySelector("[data-i]").textContent=i;li.querySelector("[data-m]").textContent=msg?"· "+msg:""};
+  const paso=async(k,fn)=>{set(k,"…","");try{const r=await fn();set(k,"✓",r||"")}catch(e){set(k,"⚠",e&&e.message?e.message:"No se pudo")}};
+  try{
+    await paso("cartera",async()=>{await serverLoad(false);return ""});
+    await paso("crm",async()=>{const r=await fetch("/api/cartera/zoho",{cache:"no-store",credentials:"same-origin"});const j=await r.json().catch(()=>({}));
+      if(r.status===409)throw new Error("Conecta tu Zoho CRM");if(!r.ok)throw new Error(j.error||("Error "+r.status));
+      const cs=j.cuentas||[];const plan=planZoho(cs);
+      await Promise.all([...Object.entries(plan.writes).map(([id,d])=>put("accounts",id,d)),...Object.entries(plan.contactos).map(([id,d])=>put("contacts",id,d))]);
+      return `${cs.length} cuentas · ${plan.nuevas.length} nuevas · ${plan.ctNuevos} contactos nuevos`});
+    await paso("dir",async()=>{const r=await fetch("/api/cartera/directorio?todos=1",{cache:"no-store",credentials:"same-origin"});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||("Error "+r.status));
+      const porCrm={},porNit={};(j.contactos||[]).forEach(c=>{if(c.cuentaId)(porCrm[c.cuentaId]=porCrm[c.cuentaId]||[]).push({...c,fuente:"Directorio de administradores"});if(c.nit)(porNit[c.nit]=porNit[c.nit]||[]).push({...c,fuente:"Directorio de administradores"})});
+      const out={};let n=0;
+      for(const a of Object.values(S.accounts)){const nit=String((a.profile&&a.profile.nit)||"").split("-")[0].replace(/\D/g,"");const nb=nit.length===10&&/^[89]/.test(nit)?nit.slice(0,9):nit;
+        const lista=[...(a.crmId&&porCrm[a.crmId]||[]),...(nb&&porNit[nb]||[])];if(lista.length){const r=planContactos(a.id,lista,out);n+=r.nuevos}}
+      await Promise.all(Object.entries(out).map(([id,d])=>put("contacts",id,d)));return `${n} contactos nuevos`});
+    await paso("actas",async()=>{await cargarGen(true);let n=0;for(const a of Object.values(S.accounts))n+=await pendDeActas(a).catch(()=>0);return `${(GEN.list||[]).length} actas · ${n} compromisos nuevos en Pendientes`});
+    await paso("desk",()=>new Promise((ok,ko)=>{
+      traerDesk({$:sel=>m.$(sel)},async(rows,errs)=>{try{
+        const P={tickets:{rows,fileName:"Zoho Desk",week:todayISO()}};const plan=planImport(P);Object.values(plan.unmatched).forEach(u=>u.target="skip");
+        await applyImport(plan,()=>{});const T=Object.values(plan.ticketAcc).reduce((s,v)=>({n:s.n+v.ch.nuevos,c:s.c+v.ch.cambios+v.ch.resueltos}),{n:0,c:0});
+        ok(`${T.n} nuevos · ${T.c} con cambios${errs.length?` · ${errs.length} cuentas con error`:""}`)}catch(e){ko(e)}}).then(()=>{const b=m.$("[data-prev]");if(b&&b.textContent.trim())ko(new Error(b.textContent.trim().slice(0,120)))}).catch(ko)}));
+    await paso("mesa",async()=>{const id=route();const a=id&&S.accounts[id];Object.keys(MESA).forEach(k=>{if(MESA[k])MESA[k].at=0});if(a&&a.crmId)await cargarMesa(a,true);return a?"cuenta abierta al día":"se actualiza al abrir cada cuenta"});
+    await paso("mail",async()=>{if(!msAvailable()||!msConfig())throw new Error("Falta conectar Microsoft 365");if(!MSX.acc)throw new Error("Conecta tu correo");
+      const mc=myCss();const mias=mc?Object.values(S.accounts).filter(a=>a.css===mc):[];await syncCorreos(mias.length?mias:Object.values(S.accounts),{silencioso:true});return "al día"});
+    ALL.at=new Date().toISOString();
+  }finally{ALL.busy=false;renderTop();scheduleRender()}
+}
+/** dd/mm/aaaa → aaaa-mm-dd; otra cosa ("Por definir", "Post prueba") queda sin fecha. */
+const fechaActa=f=>{const m=String(f||"").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);return m?`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`:""};
+/** Lleva los compromisos de las actas del Generador a Pendientes de la cuenta (una sola vez cada uno; si lo borras, no vuelve). */
+async function pendDeActas(a){
+  const ya=new Set(Object.entries(S.tasks||{}).filter(([,t])=>t.accountId===a.id).map(([k,t])=>t.genKey||k));
+  let borrados=[];try{borrados=JSON.parse(localStorage.getItem("gv-pend-borrados")||"[]")}catch(e){}
+  const now=new Date().toISOString();let n=0;
+  for(const g of genDeCuenta(a)){
+    for(const c of g.compromisos||[]){
+      const key=("gen_"+g.id+"_"+(c.id||n)).replace(/[^A-Za-z0-9_-]/g,"").slice(0,120);
+      if(ya.has(key)||borrados.includes(key))continue;
+      const sinFecha=c.fecha&&!fechaActa(c.fecha)&&!/por definir/i.test(c.fecha)?` (${c.fecha})`:"";
+      await put("tasks",key,{accountId:a.id,desc:c.texto+(c.responsable&&!/por definir/i.test(c.responsable)?` · Responsable: ${c.responsable}`:"")+sinFecha,owner:matchOwner(c.responsable),due:fechaActa(c.fecha),priority:"Media",done:false,
+        source:"Acta "+fD(g.fecha)+" · "+String(g.titulo||"").slice(0,60),actaId:g.id,genKey:key,createdAt:now,by:ME.id});
+      ya.add(key);n++;
+    }
+  }
+  return n;
+}
 function tabPend(el,a,{ts}){
   const open=ts.filter(t=>!t.done).sort((x,y)=>(taskState(y)==="overdue")-(taskState(x)==="overdue")||String(x.due||"9").localeCompare(String(y.due||"9")));
   const done=ts.filter(t=>t.done).sort((x,y)=>String(y.doneAt).localeCompare(String(x.doneAt)));
@@ -964,32 +1030,41 @@ function tabPend(el,a,{ts}){
    ${done.length?`<details class="done-list"><summary>Completados (${done.length})</summary>${done.map(t=>taskHTML(t)).join("")}</details>`:""}`;
   if($("#t-form"))$("#t-form").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const d=String(f.get("desc")||"").trim();if(!d)return;await put("tasks",uid("t"),{accountId:a.id,desc:d,owner:f.get("owner"),due:f.get("due")||"",priority:f.get("priority"),done:false,source:"Manual",createdAt:new Date().toISOString(),by:ME.id});touch(a)};
   $$("[data-chk]").forEach(c=>c.onchange=async()=>{const id=c.dataset.chk;await patch("tasks",id,{done:c.checked,doneAt:c.checked?new Date().toISOString():null});touch(a)});
-  $$("[data-tdel]").forEach(b=>b.onclick=()=>del("tasks",b.dataset.tdel));
+  $$("[data-tdel]").forEach(b=>b.onclick=()=>{const id=b.dataset.tdel;if(/^gen_/.test(id)){try{const l=JSON.parse(localStorage.getItem("gv-pend-borrados")||"[]");l.push(id);localStorage.setItem("gv-pend-borrados",JSON.stringify(l.slice(-2000)))}catch(e){}}del("tasks",id)});
 }
 function taskHTML(t){const st=taskState(t);return `<div class="task ${st}">
   <input type="checkbox" data-chk="${h(t._id)}" ${t.done?"checked":""} ${ST.readOnly?"disabled":""} aria-label="Completar">
   <div class="d"><div class="t">${h(t.desc)}</div><div class="m">${prioBadge(t.priority)}<span class="badge b-mute">${h(t.owner||"—")}</span>
    <span class="meta" style="${st==="overdue"?"color:var(--bad-fg);font-weight:600":""}">${ic("cal")} ${t.due?fD(t.due):"Sin fecha"}${st==="overdue"?" · vencido":""}</span>
-   ${t.done?`<span class="meta">Completado ${fDs(t.doneAt)}</span>`:""}<span class="meta">· ${h(t.source||"")}</span>${whoHTML(t.by,"· ")}</div></div>
+   ${t.done?`<span class="meta">Completado ${fDs(t.doneAt)}</span>`:""}<span class="meta">· ${t.actaId?`<a href="/acta/${encodeURIComponent(t.actaId)}" target="_blank" rel="noopener">${h(t.source||"Acta")}</a>`:h(t.source||"")}</span>${whoHTML(t.by,"· ")}</div></div>
   ${ST.readOnly?"":`<button class="btn ghost sm icon" data-tdel="${h(t._id)}" aria-label="Borrar">${ic("trash")}</button>`}</div>`}
 
 const CT_SYNC=new Set();
 /** Trae los contactos de la cuenta en Zoho CRM (con su Contact Rol). silencioso: sin avisos si no hay cambios. */
+/** Contactos de la cuenta en el Directorio de administradores (cargas de Excel), por id de CRM o NIT. */
+async function contactosDirectorio(a){
+  const q=new URLSearchParams();if(a.crmId)q.set("crmId",a.crmId);const nit=(a.profile&&a.profile.nit)||"";if(nit)q.set("nit",nit);
+  if(!q.toString())return [];
+  const r=await fetch("/api/cartera/directorio?"+q,{cache:"no-store",credentials:"same-origin"}).catch(()=>null);
+  if(!r||!r.ok)return [];const j=await r.json().catch(()=>({}));
+  return (j.contactos||[]).map(c=>({...c,fuente:"Directorio de administradores"}));
+}
 async function syncContactosCrm(a,silencioso){
-  const r=await fetch("/api/cartera/zoho?crmId="+encodeURIComponent(a.crmId),{cache:"no-store",credentials:"same-origin"});const j=await r.json().catch(()=>({}));
-  if(r.status===409){if(!silencioso){toast("Conecta tu Zoho CRM y vuelve a intentarlo.",true);(window.top||window).open("/api/zoho/connect","gv-zoho","width=520,height=720")}return null}
-  if(!r.ok)throw new Error(j.error||("Error "+r.status));
-  const out={};const z=(j.cuentas||[])[0];const res=planContactos(a.id,z?z.contactos:[],out);
+  const dir=await contactosDirectorio(a);
+  const r=a.crmId?await fetch("/api/cartera/zoho?crmId="+encodeURIComponent(a.crmId),{cache:"no-store",credentials:"same-origin"}):null;const j=r?await r.json().catch(()=>({})):{};
+  if(r&&r.status===409&&!dir.length){if(!silencioso){toast("Conecta tu Zoho CRM y vuelve a intentarlo.",true);(window.top||window).open("/api/zoho/connect","gv-zoho","width=520,height=720")}return null}
+  if(r&&!r.ok&&r.status!==409&&!dir.length)throw new Error(j.error||("Error "+r.status));
+  const out={};const z=r&&r.ok?(j.cuentas||[])[0]:null;const res=planContactos(a.id,[...(z?z.contactos:[]),...dir],out);
   await Promise.all(Object.entries(out).map(([id,d])=>put("contacts",id,d)));
   return res;
 }
 function tabContacts(el,a,{ct}){
-  if(serverMode()&&a.crmId&&!ST.readOnly&&!CT_SYNC.has(a.id)){CT_SYNC.add(a.id);syncContactosCrm(a,true).then(r=>{if(r&&(r.nuevos||r.act))toast(`Contactos al día con Zoho CRM: ${r.nuevos} nuevos y ${r.act} actualizados.`)}).catch(()=>{})}
+  if(serverMode()&&(a.crmId||(a.profile&&a.profile.nit))&&!ST.readOnly&&!CT_SYNC.has(a.id)){CT_SYNC.add(a.id);syncContactosCrm(a,true).then(r=>{if(r&&(r.nuevos||r.act))toast(`Contactos al día con Zoho CRM y el Directorio de administradores: ${r.nuevos} nuevos y ${r.act} actualizados.`)}).catch(()=>{})}
   el.innerHTML=`<div class="toolbar"><div class="muted">Personas clave de la cuenta y su nivel de decisión.</div><div class="spacer"></div>${serverMode()&&a.crmId?`<button class="btn secondary" id="ct-crm" ${ST.readOnly?"disabled":""}>${ic("refresh")}Traer de Zoho CRM</button>`:""}<button class="btn" id="ct-new" ${ST.readOnly?"disabled":""}>${ic("plus")}Nuevo contacto</button></div>
   ${ct.length?`<div class="contacts">${ct.sort((x,y)=>String(x.name).localeCompare(String(y.name))).map(c=>`<div class="contact">
     <div style="display:flex;justify-content:space-between;gap:6px"><div><div class="n">${h(c.name)}</div><div class="muted" style="font-size:13px">${h(c.role||"")}</div></div>
      ${ST.readOnly?"":`<div><button class="btn ghost sm icon" data-ced="${h(c._id)}" aria-label="Editar">${ic("edit")}</button><button class="btn ghost sm icon" data-cdel="${h(c._id)}" aria-label="Borrar">${ic("trash")}</button></div>`}</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap">${c.crmRol?`<span class="badge b-warn" title="Contact Rol en Zoho CRM">${h(c.crmRol)}</span>`:""}${c.area?`<span class="badge b-info">${h(c.area)}</span>`:""}${c.decision?`<span class="badge ${c.decision==="Decisor"?"b-warn":"b-mute"}">${h(c.decision)}</span>`:""}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${c.source==="Directorio de administradores"||c.enDirectorio?`<span class="badge b-info" title="Viene del Directorio de administradores">Directorio admin.</span>`:""}${c.crmRol?`<span class="badge b-warn" title="Contact Rol en Zoho CRM">${h(c.crmRol)}</span>`:""}${c.area?`<span class="badge b-info">${h(c.area)}</span>`:""}${c.decision?`<span class="badge ${c.decision==="Decisor"?"b-warn":"b-mute"}">${h(c.decision)}</span>`:""}</div>
     ${c.email?`<div class="ln">${ic("mail")}${h(c.email)}</div>`:""}${c.phone?`<div class="ln">${ic("phone")}${h(c.phone)}</div>`:""}
     ${c.notes?`<div style="font-size:13px;margin-top:4px">${h(c.notes)}</div>`:""}</div>`).join("")}</div>`
    :`<div class="empty"><h3>Sin contactos</h3><p>Agrégalos a mano o deja que la ingesta inteligente los detecte en correos y actas.</p></div>`}`;
@@ -1239,9 +1314,10 @@ function planContactos(accId,lista,out){
   for(const z of lista||[]){
     const em=(z.email||"").toLowerCase();const clave=em||norm(z.name);if(!clave||vistos.has(clave))continue;vistos.add(clave);
     const k=porCrm[z.crmId]||(em&&porCorreo[em])||porNombre[norm(z.name)];
-    if(k){const c=out[k]||S.contacts[k];const n={...c,crmId:c.crmId||z.crmId,email:c.email||z.email,phone:c.phone||z.phone,role:c.role||z.cargo||z.rol||"",crmRol:z.rol||""};
+    if(k){const c=out[k]||S.contacts[k];const n={...c,crmId:c.crmId||z.crmId||"",email:c.email||z.email,phone:c.phone||z.phone,role:c.role||z.cargo||z.rol||"",crmRol:z.fuente?(c.crmRol||""):(z.rol||""),...(z.fuente&&!c.enDirectorio?{enDirectorio:true}:{})};
       if(JSON.stringify(n)!==JSON.stringify(c)){out[k]=n;act++}}
-    else{out["crm-"+z.crmId]={accountId:accId,name:z.name||z.email,role:z.cargo||z.rol||"",crmRol:z.rol||"",area:"",decision:"",email:z.email||"",phone:z.phone||"",notes:"",crmId:z.crmId,source:"Zoho CRM"};nuevos++}
+    else{const id=z.crmId?"crm-"+z.crmId:"dir-"+String(em||norm(z.name)).replace(/[^a-z0-9]/gi,"").slice(0,80);
+      out[id]={accountId:accId,name:z.name||z.email,role:z.cargo||z.rol||"",crmRol:z.fuente?"":(z.rol||""),area:"",decision:"",email:z.email||"",phone:z.phone||"",notes:"",crmId:z.crmId||"",source:z.fuente||"Zoho CRM"};nuevos++}
   }
   return {nuevos,act};
 }

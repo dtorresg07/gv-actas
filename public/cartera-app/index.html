@@ -301,6 +301,34 @@ details.done-list summary{cursor:pointer;font-weight:600;color:var(--fg2);paddin
 .hide{display:none!important}
 @media (max-width:1000px){.kpis{grid-template-columns:repeat(3,1fr)}.cols{grid-template-columns:1fr}.grid3{grid-template-columns:1fr 1fr}}
 @media (max-width:640px){.top-in,.wrap{padding-left:16px;padding-right:16px}.kpis{grid-template-columns:1fr 1fr}.grid2,.grid3{grid-template-columns:1fr}.brand .app{display:none}}
+
+.cw-card{display:flex;gap:20px;align-items:center;background:linear-gradient(135deg,var(--yellow-50),#fff 70%);border:1px solid var(--yellow-200);border-radius:18px;padding:18px 22px;margin-bottom:16px;position:relative;overflow:hidden}
+.cw-card::after{content:"";position:absolute;right:-60px;top:-60px;width:200px;height:200px;border-radius:50%;background:var(--yellow-100);opacity:.6;pointer-events:none}
+.cw-art{flex:none;width:118px;height:118px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(120% 120% at 25% 20%,#ffd75e 0%,var(--yellow) 50%,#ffa800 100%);position:relative;z-index:1}
+.cw-robot{overflow:visible;filter:drop-shadow(0 8px 14px rgba(150,90,0,.35))}
+.cw-txt{min-width:0;position:relative;z-index:1}
+.cw-eyebrow{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--g500)}
+.cw-txt h2{margin:2px 0 4px;font-size:22px}
+.cw-frase{margin:0 0 8px;font-size:16px;font-weight:600;color:var(--g600)}
+.cw-help{display:flex;gap:6px;align-items:flex-start;margin:2px 0;font-size:13.5px;color:var(--g500)}
+.cw-help .ico{flex:none;margin-top:2px}
+.cw-float{animation:cwFloat 3s ease-in-out infinite;transform-origin:70px 70px}
+.cw-wave{transform-origin:98px 103px;animation:cwWave 1.2s ease-in-out 400ms 4 both}
+.cw-eyes{transform-origin:70px 59px;animation:cwBlink 4s infinite}
+.cw-bulb{animation:cwBulb 1.4s ease-in-out infinite}
+.cw-heart{transform-origin:70px 111px;animation:cwHeart 1.6s ease-in-out infinite}
+.cw-halo{transform-origin:70px 72px;animation:cwHalo 2.8s ease-in-out infinite}
+.cw-sparks .sp{transform-box:fill-box;transform-origin:center;animation:cwTw 2.2s ease-in-out infinite}
+.cw-sparks .b{animation-delay:.5s}.cw-sparks .c{animation-delay:1s}.cw-sparks .d{animation-delay:1.5s}
+@keyframes cwFloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-7px) rotate(-2deg)}}
+@keyframes cwWave{0%,100%{transform:rotate(0)}25%{transform:rotate(-26deg)}75%{transform:rotate(16deg)}}
+@keyframes cwBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes cwBulb{0%,100%{fill:#00aff2}50%{fill:#fff}}
+@keyframes cwHeart{0%,100%{transform:scale(1)}15%{transform:scale(1.25)}30%{transform:scale(1)}45%{transform:scale(1.18)}}
+@keyframes cwHalo{0%,100%{transform:scale(.92);opacity:.75}50%{transform:scale(1.06);opacity:1}}
+@keyframes cwTw{0%,100%{transform:scale(.4) rotate(0);opacity:.2}50%{transform:scale(1.15) rotate(45deg);opacity:1}}
+@media (max-width:640px){.cw-card{flex-direction:column;align-items:flex-start}.cw-art{width:96px;height:96px}.cw-robot{width:84px;height:84px}}
+@media (prefers-reduced-motion:reduce){.cw-float,.cw-wave,.cw-eyes,.cw-bulb,.cw-heart,.cw-halo,.cw-sparks .sp{animation:none}}
 </style>
 </head>
 <body>
@@ -648,6 +676,33 @@ function render(){
   if(location.hash==="#actas"&&MCP){renderSamu();return}
   if(id&&S.accounts[id])renderDetail(S.accounts[id]);else renderDash();
 }
+/* ---------- Tarjeta de bienvenida (frase nueva en cada ingreso, fija mientras navegas) ---------- */
+const FRASES=[
+  "Cada cuenta es una relación: hoy es un buen día para cuidarla.",
+  "Un cliente bien acompañado es un cliente que se queda.",
+  "Anticiparte a un problema vale más que resolverlo rápido.",
+  "Lo que haces hoy por tus clientes se nota en su próxima renovación.",
+  "Pequeños seguimientos, grandes relaciones.",
+  "Escuchar al cliente es la mejor herramienta que tienes.",
+  "Una cuenta en riesgo es una oportunidad de demostrar que estamos ahí.",
+  "Hoy ayudas a que miles de personas registren bien su jornada. #YoTeAyudo",
+  "La constancia en el acompañamiento construye confianza.",
+  "Un pendiente cerrado hoy es una preocupación menos para tu cliente.",
+  "Conocer a tu cliente te permite ayudarle antes de que lo pida.",
+  "Detrás de cada ticket hay alguien esperando tu ayuda. ¡Vamos con todo!"
+];
+const FRASE=(()=>{let i=Math.floor(Math.random()*FRASES.length);try{const u=+localStorage.getItem("gv-cw-frase");if(i===u)i=(i+1)%FRASES.length;localStorage.setItem("gv-cw-frase",String(i))}catch(e){}return FRASES[i]})();
+function bienvenidaHTML(){
+  const nom=String(ME.name||"").split(" ")[0];const hr=new Date().getHours();const sal=hr<12?"Buenos días":hr<19?"Buenas tardes":"Buenas noches";
+  return `<section class="cw-card" aria-label="Bienvenida">
+    <div class="cw-art">ROBOT</div>
+    <div class="cw-txt"><div class="cw-eyebrow">Cartera CS</div>
+      <h2>${sal}${nom?", "+h(nom):""}</h2>
+      <p class="cw-frase">“${h(FRASE)}”</p>
+      <p class="cw-help">${ic("check")}Haz clic en cualquier cuenta para ver toda su información en un solo lugar: salud, tickets, actas, pendientes, contactos, correos y solicitudes de la Mesa.</p>
+      <p class="cw-help">${ic("spark")}Estamos trabajando para tener todas las herramientas del equipo disponibles en esta vista.</p>
+    </div></section>`.replace("ROBOT",`<svg class="cw-robot" width="104" height="104" viewBox="0 0 140 140" aria-hidden="true"><defs><radialGradient id="cw-halo" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff" stop-opacity=".95"/><stop offset="55%" stop-color="#fff" stop-opacity=".35"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient><linearGradient id="cw-body" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff"/><stop offset="100%" stop-color="#eef9ff"/></linearGradient><linearGradient id="cw-screen" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0a2540"/><stop offset="100%" stop-color="#123a5e"/></linearGradient></defs><circle class="cw-halo" cx="70" cy="72" r="66" fill="url(#cw-halo)"/><g class="cw-sparks" fill="#fff"><path class="sp" d="M18 30l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/><path class="sp b" d="M120 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path class="sp c" d="M124 104l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5z"/><circle class="sp d" cx="14" cy="98" r="3"/></g><g class="cw-float"><line x1="70" y1="20" x2="70" y2="34" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle class="cw-bulb" cx="70" cy="15" r="8" fill="#00aff2" stroke="#fff" stroke-width="3.5"/><rect x="20" y="50" width="12" height="22" rx="6" fill="#00aff2" stroke="#fff" stroke-width="3"/><rect x="108" y="50" width="12" height="22" rx="6" fill="#00aff2" stroke="#fff" stroke-width="3"/><rect x="30" y="32" width="80" height="58" rx="22" fill="url(#cw-body)" stroke="#fff" stroke-width="2"/><rect x="40" y="43" width="60" height="36" rx="15" fill="url(#cw-screen)"/><g class="cw-eyes"><ellipse cx="57" cy="59" rx="6.5" ry="7.5" fill="#3fd3ff"/><ellipse cx="83" cy="59" rx="6.5" ry="7.5" fill="#3fd3ff"/><circle cx="59.5" cy="56" r="2.2" fill="#fff"/><circle cx="85.5" cy="56" r="2.2" fill="#fff"/></g><path d="M60 70 q10 7 20 0" fill="none" stroke="#ffbb00" stroke-width="3.5" stroke-linecap="round"/><circle cx="47" cy="69" r="3.5" fill="#ff8fb1" opacity=".85"/><circle cx="93" cy="69" r="3.5" fill="#ff8fb1" opacity=".85"/><rect x="44" y="94" width="52" height="34" rx="14" fill="url(#cw-body)" stroke="#fff" stroke-width="2"/><circle class="cw-heart" cx="70" cy="111" r="8" fill="#ffbb00" stroke="#fff" stroke-width="2.5"/><g class="cw-wave"><path d="M96 103 q17 -7 21 -26" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/><circle cx="117" cy="74" r="8.5" fill="#fff"/></g><path d="M44 103 q-12 7 -14 19" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/></g></svg>`);
+}
 function renderDash(){
   const accs=Object.values(S.accounts);
   const main=$("#main");
@@ -682,7 +737,7 @@ function renderDash(){
   const k={n:uni.length,crit:uni.filter(a=>a.health?.category==="Crítico").length,risk:uni.filter(a=>a.health?.category==="En Riesgo").length,open:st.reduce((s,x)=>s+x.open,0),over:st.reduce((s,x)=>s+x.overdue,0)};
   const counts={};accs.forEach(a=>{const c=a.health?.category||"Sin dato";counts[c]=(counts[c]||0)+1});
   const hc=[["all","Todas",null],["Crítico","Crítico","var(--bad-fg)"],["En Riesgo","En riesgo","var(--yellow)"],["Sin Uso","Sin uso","var(--g400)"],["Saludable","Saludable","var(--ok-fg)"],["Sin dato","Sin dato de salud","var(--g300)"]];
-  main.innerHTML=`
+  main.innerHTML=`${bienvenidaHTML()}
    <div class="kpis">
      <div class="kpi"><div class="v">${k.n}</div><div class="l">Cuentas${UI.css!=="all"?" de "+h(UI.css.split(" ")[0]):""}</div></div>
      <div class="kpi ${k.crit?"bad":""}"><div class="v">${k.crit}</div><div class="l">Críticas</div></div>

@@ -589,6 +589,8 @@ function renderTop(){
   $("#b-exp").onclick=exportBackup;if($("#b-html"))$("#b-html").onclick=exportHtml;$("#b-imp").onclick=importBackup;$("#b-cp").onclick=copyBackup;
 }
 document.addEventListener("click",()=>{const m=$("#m-bk");if(m)m.classList.remove("open")});
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-copy-acta]");if(!b)return;e.preventDefault();
+  const u=b.getAttribute("data-copy-acta");(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast("Enlace del acta copiado")).catch(()=>{window.prompt("Copia el enlace del acta:",u)})});
 /* ---------- Buscador rápido de cuentas ---------- */
 function accMatches(q,limit){
   q=nh(q).trim();if(!q)return [];const words=q.split(" ");
@@ -895,6 +897,10 @@ function genDeCuenta(a){
     if(g.empresa&&a.crmId&&g.empresa.id===a.crmId)return true;
     if(g.empresa&&names.has(norm(g.empresa.name)))return true;
     const c=norm(g.cliente);if(c&&names.has(c))return true;
+    // Nombre parecido: "Cruz Verde" dentro de "Cruz Verde (Colombia) SAS", o al revés.
+    const cn=[c,norm(g.empresa?.name||"")].filter(x=>x.length>=6);
+    const sinSoc=x=>(" "+x+" ").replace(/ (s ?a ?s|s ?a|ltda|limitada|sas|bic|colombia|de|del|la|el) /g," ").trim();
+    for(const n of names){const nn=sinSoc(n);if(nn.length<6)continue;if(cn.some(x=>{const xx=sinSoc(x);return xx.length>=6&&(xx.includes(nn)||nn.includes(xx))}))return true}
     if(kw.length>=4){const t=" "+norm(g.cliente+" "+g.titulo)+" ";if(t.includes(" "+kw+" "))return true}
     return false});
 }
@@ -907,7 +913,7 @@ function genHTML(a){
     <div class="stack" style="gap:8px;margin-bottom:18px">${gl.map(g=>`<article class="meeting" style="padding:12px 16px">
       <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><div style="min-width:0"><div class="eyebrow">${fD(g.fecha)}${g.tipo?" · "+h(g.tipo):""}</div><h4 style="margin-top:4px">${h(g.titulo)}</h4>
         <div class="meta">Generada por ${h(g.generadaPor||"—")}${g.acuerdos?` · ${g.acuerdos} compromiso${g.acuerdos===1?"":"s"}`:""}${g.empresa?` · ${ic("check")} En Zoho CRM`:""}</div></div>
-      ${g.puedeAbrir?`<a class="btn secondary sm" href="/acta/${encodeURIComponent(g.id)}" target="_blank" rel="noopener">${ic("file")}Abrir acta</a>`:`<span class="badge b-mute" title="Solo la ven quienes asistieron a la reunión y quien la generó">Sin acceso</span>`}</div>
+      ${g.puedeAbrir?`<span style="display:flex;gap:6px;flex-wrap:wrap"><a class="btn secondary sm" href="/acta/${encodeURIComponent(g.id)}" target="_blank" rel="noopener">${ic("file")}Abrir acta</a><button class="btn sm" data-copy-acta="${h(location.origin+"/acta/"+encodeURIComponent(g.id))}" title="Copiar el enlace del acta">${ic("copy")}Copiar enlace</button></span>`:`<span class="badge b-mute" title="Solo la ven quienes asistieron a la reunión y quien la generó">Sin acceso</span>`}</div>
     </article>`).join("")}</div>`;
 }
 function tabActas(el,a,{mt}){

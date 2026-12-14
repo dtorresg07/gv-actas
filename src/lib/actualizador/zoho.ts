@@ -136,3 +136,31 @@ export async function aplicarCambios(auth: ZohoAuth, cambios: Cambio[]): Promise
   }
   return res;
 }
+
+/** NIT sin puntos, guiones ni dígito de verificación (el CRM guarda los 9 dígitos base). */
+export function nitBase(nit: string): string {
+  const d = String(nit ?? "").split("-")[0].replace(/\D/g, "");
+  return d.length === 10 && /^[89]/.test(d) ? d.slice(0, 9) : d;
+}
+
+/** Cuentas de Zoho CRM por NIT (RUT Empresa), de a 50 NIT por consulta. Si hay varias, gana la que tiene CSS asignado. */
+export async function cuentasPorNits(auth: ZohoAuth, nits: string[]): Promise<Map<string, { id: string; name: string; varias: boolean }>> {
+  const out = new Map<string, { id: string; name: string; varias: boolean; css: boolean }>();
+  const bases = [...new Set(nits.map(nitBase).filter((x) => x.length >= 6))];
+  for (let i = 0; i < bases.length; i += 50) {
+    const lote = bases.slice(i, i + 50);
+    const crit = `(RUT_Empresa:in:${lote.join(",")})`;
+    for (let page = 1; page <= 3; page++) {
+      const d = await zohoApi<{ data?: { id: string; Account_Name?: string; RUT_Empresa?: string; CSS_Asignado?: string | null }[]; info?: { more_records?: boolean } }>(auth, `/Accounts/search?criteria=${encodeURIComponent(crit)}&fields=Account_Name,RUT_Empresa,CSS_Asignado&per_page=200&page=${page}`).catch(() => null);
+      for (const a of d?.data ?? []) {
+        const k = nitBase(a.RUT_Empresa ?? "");
+        const prev = out.get(k);
+        const css = !!a.CSS_Asignado;
+        if (!prev) out.set(k, { id: a.id, name: a.Account_Name ?? "", varias: false, css });
+        else out.set(k, prev.css || !css ? { ...prev, varias: true } : { id: a.id, name: a.Account_Name ?? "", varias: true, css });
+      }
+      if (!d?.info?.more_records) break;
+    }
+  }
+  return new Map([...out].map(([k, v]) => [k, { id: v.id, name: v.name, varias: v.varias }]));
+}

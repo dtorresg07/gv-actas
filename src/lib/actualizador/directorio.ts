@@ -11,14 +11,14 @@ export type Evento = { at: string; por: string; archivo: string; estado: EstadoD
 export type ContactoDir = {
   key: string; nombre: string; correo: string; telefono: string; cargo: string;
   razon: string; nit: string; cuentaId: string | null; cuenta: string; contactoId: string | null;
-  estado: EstadoDir; detalle: string; actualizadoAt: string; actualizadoPor: string; archivo: string;
+  estado: EstadoDir; detalle: string; actualizadoAt: string; actualizadoPor: string; archivo: string; gvId?: string;
   historial: Evento[];
 };
 export type Carga = { id: string; at: string; por: string; archivo: string; total: number; nuevos: number; actualizados: number; sinCambios: number; novedades: number };
 
 export type RegistroFila = {
   fila: number; nombre: string; correo: string; telefono: string; cargo: string; razon: string; nit: string;
-  cuentaId: string | null; cuenta: string; contactoId: string | null; estado: EstadoDir; detalle: string;
+  cuentaId: string | null; cuenta: string; contactoId: string | null; estado: EstadoDir; detalle: string; gvId?: string;
 };
 
 const H = "directorio:contactos";
@@ -51,6 +51,7 @@ export async function registrarCarga(por: string, archivo: string, cargaId: stri
       key: k, nombre: f.nombre || prev?.nombre || "", correo: f.correo || prev?.correo || "", telefono: f.telefono || prev?.telefono || "",
       cargo: f.cargo || prev?.cargo || "", razon: f.razon || prev?.razon || "", nit: f.nit || prev?.nit || "",
       cuentaId: f.cuentaId ?? prev?.cuentaId ?? null, cuenta: f.cuenta || prev?.cuenta || "", contactoId: f.contactoId ?? prev?.contactoId ?? null,
+      gvId: f.gvId || prev?.gvId,
       estado: f.estado, detalle: f.detalle.slice(0, 300), actualizadoAt: at, actualizadoPor: por, archivo, historial,
     };
   });

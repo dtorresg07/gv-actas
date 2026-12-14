@@ -9,7 +9,7 @@ export type CuentaZoho = {
   gvIds: string[]; gvNames: string[]; lastActivity: string | null;
   contactos: ContactoZoho[];
 };
-export type ContactoZoho = { crmId: string; name: string; email: string; phone: string; cargo: string };
+export type ContactoZoho = { crmId: string; name: string; email: string; phone: string; cargo: string; rol: string };
 
 type Acc = Record<string, unknown> & { id: string };
 const s = (v: unknown) => (v == null ? "" : typeof v === "object" ? String((v as { name?: string }).name ?? "") : String(v)).trim();
@@ -30,14 +30,14 @@ export function mapCuenta(a: Acc): CuentaZoho {
   };
 }
 
-type Con = { id: string; Full_Name?: string; Email?: string; Secondary_Email?: string; Phone?: string; Mobile?: string; Title?: string; Cargo_del_contacto?: string };
+type Con = { id: string; Full_Name?: string; Email?: string; Secondary_Email?: string; Phone?: string; Mobile?: string; Title?: string; Cargo_del_contacto?: string; Contact_Rol?: string | null };
 
 /** Contactos asociados a la cuenta en Zoho CRM (lista relacionada Contactos). */
 export async function contactosDeCuenta(auth: ZohoAuth, crmId: string): Promise<ContactoZoho[]> {
   const out: ContactoZoho[] = [];
   for (let page = 1; page <= 5; page++) {
-    const d = await zohoApi<{ data?: Con[]; info?: { more_records?: boolean } }>(auth, `/Accounts/${crmId}/Contacts?fields=Full_Name,Email,Secondary_Email,Phone,Mobile,Title,Cargo_del_contacto&per_page=200&page=${page}`).catch(() => null);
-    for (const c of d?.data ?? []) out.push({ crmId: c.id, name: s(c.Full_Name), email: s(c.Email || c.Secondary_Email).toLowerCase(), phone: s(c.Mobile || c.Phone), cargo: s(c.Cargo_del_contacto || c.Title) });
+    const d = await zohoApi<{ data?: Con[]; info?: { more_records?: boolean } }>(auth, `/Accounts/${crmId}/Contacts?fields=Full_Name,Email,Secondary_Email,Phone,Mobile,Title,Cargo_del_contacto,Contact_Rol&per_page=200&page=${page}`).catch(() => null);
+    for (const c of d?.data ?? []) out.push({ crmId: c.id, name: s(c.Full_Name), email: s(c.Email || c.Secondary_Email).toLowerCase(), phone: s(c.Mobile || c.Phone), cargo: s(c.Cargo_del_contacto || c.Title), rol: s(c.Contact_Rol).replace(/^-None-$/, "") });
     if (!d?.info?.more_records) break;
   }
   return out.filter((c) => c.name || c.email);

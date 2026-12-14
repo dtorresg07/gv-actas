@@ -967,22 +967,29 @@ function taskHTML(t){const st=taskState(t);return `<div class="task ${st}">
    ${t.done?`<span class="meta">Completado ${fDs(t.doneAt)}</span>`:""}<span class="meta">· ${h(t.source||"")}</span>${whoHTML(t.by,"· ")}</div></div>
   ${ST.readOnly?"":`<button class="btn ghost sm icon" data-tdel="${h(t._id)}" aria-label="Borrar">${ic("trash")}</button>`}</div>`}
 
+const CT_SYNC=new Set();
+/** Trae los contactos de la cuenta en Zoho CRM (con su Contact Rol). silencioso: sin avisos si no hay cambios. */
+async function syncContactosCrm(a,silencioso){
+  const r=await fetch("/api/cartera/zoho?crmId="+encodeURIComponent(a.crmId),{cache:"no-store",credentials:"same-origin"});const j=await r.json().catch(()=>({}));
+  if(r.status===409){if(!silencioso){toast("Conecta tu Zoho CRM y vuelve a intentarlo.",true);(window.top||window).open("/api/zoho/connect","gv-zoho","width=520,height=720")}return null}
+  if(!r.ok)throw new Error(j.error||("Error "+r.status));
+  const out={};const z=(j.cuentas||[])[0];const res=planContactos(a.id,z?z.contactos:[],out);
+  await Promise.all(Object.entries(out).map(([id,d])=>put("contacts",id,d)));
+  return res;
+}
 function tabContacts(el,a,{ct}){
+  if(serverMode()&&a.crmId&&!ST.readOnly&&!CT_SYNC.has(a.id)){CT_SYNC.add(a.id);syncContactosCrm(a,true).then(r=>{if(r&&(r.nuevos||r.act))toast(`Contactos al día con Zoho CRM: ${r.nuevos} nuevos y ${r.act} actualizados.`)}).catch(()=>{})}
   el.innerHTML=`<div class="toolbar"><div class="muted">Personas clave de la cuenta y su nivel de decisión.</div><div class="spacer"></div>${serverMode()&&a.crmId?`<button class="btn secondary" id="ct-crm" ${ST.readOnly?"disabled":""}>${ic("refresh")}Traer de Zoho CRM</button>`:""}<button class="btn" id="ct-new" ${ST.readOnly?"disabled":""}>${ic("plus")}Nuevo contacto</button></div>
   ${ct.length?`<div class="contacts">${ct.sort((x,y)=>String(x.name).localeCompare(String(y.name))).map(c=>`<div class="contact">
     <div style="display:flex;justify-content:space-between;gap:6px"><div><div class="n">${h(c.name)}</div><div class="muted" style="font-size:13px">${h(c.role||"")}</div></div>
      ${ST.readOnly?"":`<div><button class="btn ghost sm icon" data-ced="${h(c._id)}" aria-label="Editar">${ic("edit")}</button><button class="btn ghost sm icon" data-cdel="${h(c._id)}" aria-label="Borrar">${ic("trash")}</button></div>`}</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap">${c.area?`<span class="badge b-info">${h(c.area)}</span>`:""}${c.decision?`<span class="badge ${c.decision==="Decisor"?"b-warn":"b-mute"}">${h(c.decision)}</span>`:""}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${c.crmRol?`<span class="badge b-warn" title="Contact Rol en Zoho CRM">${h(c.crmRol)}</span>`:""}${c.area?`<span class="badge b-info">${h(c.area)}</span>`:""}${c.decision?`<span class="badge ${c.decision==="Decisor"?"b-warn":"b-mute"}">${h(c.decision)}</span>`:""}</div>
     ${c.email?`<div class="ln">${ic("mail")}${h(c.email)}</div>`:""}${c.phone?`<div class="ln">${ic("phone")}${h(c.phone)}</div>`:""}
     ${c.notes?`<div style="font-size:13px;margin-top:4px">${h(c.notes)}</div>`:""}</div>`).join("")}</div>`
    :`<div class="empty"><h3>Sin contactos</h3><p>Agrégalos a mano o deja que la ingesta inteligente los detecte en correos y actas.</p></div>`}`;
   $("#ct-new").onclick=()=>openContact(a);
   if($("#ct-crm"))$("#ct-crm").onclick=async()=>{const b=$("#ct-crm");b.disabled=true;b.textContent="Buscando en Zoho CRM…";
-    try{const r=await fetch("/api/cartera/zoho?crmId="+encodeURIComponent(a.crmId),{cache:"no-store",credentials:"same-origin"});const j=await r.json().catch(()=>({}));
-      if(r.status===409){toast("Conecta tu Zoho CRM y vuelve a intentarlo.",true);const w=(window.top||window).open("/api/zoho/connect","gv-zoho","width=520,height=720");return}
-      if(!r.ok)throw new Error(j.error||("Error "+r.status));
-      const out={};const z=(j.cuentas||[])[0];const res=planContactos(a.id,z?z.contactos:[],out);
-      await Promise.all(Object.entries(out).map(([id,d])=>put("contacts",id,d)));
+    try{const res=await syncContactosCrm(a,false);if(!res)return;
       toast(res.nuevos||res.act?`${res.nuevos} contactos nuevos y ${res.act} completados desde Zoho CRM.`:"Los contactos del CRM ya estaban en la cartera.")}
     catch(e){toast("No se pudo leer Zoho CRM: "+(e.message||"revisa tu conexión"),true)}
     finally{const x=$("#ct-crm");if(x){x.disabled=false;x.innerHTML=ic("refresh")+"Traer de Zoho CRM"}}};
@@ -1226,9 +1233,9 @@ function planContactos(accId,lista,out){
   for(const z of lista||[]){
     const em=(z.email||"").toLowerCase();const clave=em||norm(z.name);if(!clave||vistos.has(clave))continue;vistos.add(clave);
     const k=porCrm[z.crmId]||(em&&porCorreo[em])||porNombre[norm(z.name)];
-    if(k){const c=out[k]||S.contacts[k];const n={...c,crmId:c.crmId||z.crmId,email:c.email||z.email,phone:c.phone||z.phone,role:c.role||z.cargo};
+    if(k){const c=out[k]||S.contacts[k];const n={...c,crmId:c.crmId||z.crmId,email:c.email||z.email,phone:c.phone||z.phone,role:c.role||z.cargo||z.rol||"",crmRol:z.rol||""};
       if(JSON.stringify(n)!==JSON.stringify(c)){out[k]=n;act++}}
-    else{out["crm-"+z.crmId]={accountId:accId,name:z.name||z.email,role:z.cargo||"",area:"",decision:"",email:z.email||"",phone:z.phone||"",notes:"",crmId:z.crmId,source:"Zoho CRM"};nuevos++}
+    else{out["crm-"+z.crmId]={accountId:accId,name:z.name||z.email,role:z.cargo||z.rol||"",crmRol:z.rol||"",area:"",decision:"",email:z.email||"",phone:z.phone||"",notes:"",crmId:z.crmId,source:"Zoho CRM"};nuevos++}
   }
   return {nuevos,act};
 }
@@ -1307,6 +1314,7 @@ function editContext(a){
 function openContact(a,cid){
   const c=cid?S.contacts[cid]:{};
   const m=modal({title:cid?"Editar contacto":"Nuevo contacto",body:`
+   ${c.crmRol||c.crmId?`<div class="note info" style="margin-bottom:10px">${ic("users")}<span>Contact Rol en Zoho CRM: <b>${h(c.crmRol||"Sin definir")}</b>. Se actualiza solo desde el CRM al abrir la cuenta.</span></div>`:""}
    <div class="grid2"><label class="f">Nombre<input class="input" name="name" value="${h(c.name)}"></label><label class="f">Cargo / rol<input class="input" name="role" value="${h(c.role)}" placeholder="Ej. Líder de nómina"></label></div>
    <div class="grid2"><label class="f">Área<select class="select" name="area">${["","Nómina","RR.HH.","TI","Operaciones","Sponsor","Finanzas","Seguridad","Otro"].map(o=>`<option ${c.area===o?"selected":""}>${o}</option>`).join("")}</select></label>
    <label class="f">Nivel de decisión<select class="select" name="decision">${["","Decisor","Influenciador","Usuario clave","Usuario"].map(o=>`<option ${c.decision===o?"selected":""}>${o}</option>`).join("")}</select></label></div>
@@ -1315,7 +1323,7 @@ function openContact(a,cid){
    foot:`<button class="btn" data-c>Cancelar</button><button class="btn primary" data-ok>Guardar</button>`});
   m.$("[data-c]").onclick=m.close;
   m.$("[data-ok]").onclick=async()=>{const v=k=>m.$(`[name=${k}]`).value.trim();if(!v("name")){m.$("[name=name]").focus();return}
-    m.close();await put("contacts",cid||uid("c"),{accountId:a.id,name:v("name"),role:v("role"),area:v("area"),decision:v("decision"),email:v("email"),phone:v("phone"),notes:v("notes")});touch(a)};
+    m.close();await put("contacts",cid||uid("c"),{...(cid?c:{}),accountId:a.id,name:v("name"),role:v("role"),area:v("area"),decision:v("decision"),email:v("email"),phone:v("phone"),notes:v("notes")});touch(a)};
 }
 
 /* ---------- Actas ---------- */

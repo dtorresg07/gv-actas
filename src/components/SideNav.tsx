@@ -32,6 +32,7 @@ export function SideNav() {
       <a href="/mesa"><IconMesa /><span>Mesa de solicitudes</span></a>
       <Link href="/" className={enActas ? "on" : ""} aria-current={enActas ? "page" : undefined}><IconActa /><span>Generador de actas</span></Link>
       <Link href="/tickets" className={path.startsWith("/tickets") ? "on" : ""} aria-current={path.startsWith("/tickets") ? "page" : undefined}><IconTicket /><span>Generar tickets</span></Link>
+      <Link href="/soporte" className={path.startsWith("/soporte") ? "on" : ""} aria-current={path.startsWith("/soporte") ? "page" : undefined}><IconTicket /><span>Tickets de soporte</span></Link>
       <Link href="/actualizador" className={path.startsWith("/actualizador") ? "on" : ""} aria-current={path.startsWith("/actualizador") ? "page" : undefined}><IconDatos /><span>Directorio</span></Link>
       <Link href="/cartera" className={path.startsWith("/cartera") ? "on" : ""} aria-current={path.startsWith("/cartera") ? "page" : undefined}><IconCartera /><span>Cartera CS</span></Link>
       <div className="sidenav-foot"><YoTeAyudo size={15} /></div>

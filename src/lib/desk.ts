@@ -42,7 +42,7 @@ async function auth() {
   return cache;
 }
 
-async function desk<T>(path: string): Promise<T | null> {
+export async function desk<T>(path: string): Promise<T | null> {
   const a = await auth();
   if (!a) throw Object.assign(new Error("Zoho Desk no está conectado."), { name: "DeskNotConnected" });
   for (let intento = 0; intento < 3; intento++) {

@@ -761,3 +761,20 @@ body:has(.sidenav) .topbar { margin-left: -232px; }
 .am-comp th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); padding: 6px 8px; border-bottom: 1px solid var(--border); }
 .am-comp td { padding: 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
 @media (max-width: 760px) { .am-auto-grid { grid-template-columns: 1fr; } }
+
+/* ---------- Tickets de soporte ---------- */
+.card.sp-bar { display: flex; flex-direction: row; justify-content: flex-start; flex-wrap: wrap; gap: 14px; align-items: flex-end; padding: 16px 18px; margin-bottom: 14px; }
+.sp-bar select, .sp-sel { border: 1px solid var(--border); border-radius: var(--r-md); padding: 8px 10px; font: inherit; font-size: 14px; background: #fff; }
+.sp-upd { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-left: auto; }
+.sp-prog { flex: 1 1 100%; display: grid; gap: 6px; font-size: 13px; color: var(--text-muted); }
+.sp-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.sp-kpis button { text-align: left; border: 1px solid var(--border); background: #fff; border-radius: 12px; padding: 12px 14px; cursor: pointer; font: inherit; }
+.sp-kpis button b { display: block; font-size: 24px; color: var(--text); }
+.sp-kpis button span { font-size: 13px; color: var(--text-muted); }
+.sp-kpis button.on { border-color: var(--gv-blue); background: var(--gv-blue-50); }
+.sp-kpis button.warn b { color: var(--err-fg); }
+.sp-asunto { font-size: 13.5px; margin-top: 2px; max-width: 360px; }
+.sp-table td { font-size: 13.5px; }
+@media (max-width: 820px) { .sp-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sp-upd { margin-left: 0; } }
+.sp-bar .am-f { min-width: 220px; }
+.ud-card .dir-tools .dir-search { flex-basis: 100%; }

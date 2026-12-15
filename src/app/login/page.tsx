@@ -4,6 +4,7 @@ import { LoginButtons } from "./LoginButtons";
 import { RoleTabs } from "./RoleTabs";
 import { ClienteAcceso } from "./ClienteAcceso";
 import { YoTeAyudo } from "@/components/YoTeAyudo";
+import { Robot } from "@/components/Robot";
 
 export const dynamic = "force-dynamic";
 
@@ -27,11 +28,11 @@ export default function LoginPage({ searchParams }: { searchParams: { error?: st
     <main className="login">
       <section className="login-art" aria-hidden="true">
         <span className="ring a" /><span className="ring b" />
-        <img className="float" src="/brand/iso-white.svg" alt="" />
         <img className="logo" src="/brand/logo-full-white.svg" alt="" />
+        <div className="login-bot"><Robot size={150} /></div>
         <div>
-          <h2>Tus reuniones, en actas claras</h2>
-          <p>Menos tiempo redactando y más tiempo acompañando a tus clientes. Temas, acuerdos y compromisos listos para enviar.</p>
+          <h2>Acompañamos a tus clientes, juntos</h2>
+          <p>Actas, tickets, solicitudes y agenda con tu CSS en un solo lugar. Menos tiempo en tareas y más tiempo para lo que importa: tus clientes.</p>
         </div>
         <div className="tag"><YoTeAyudo size={20} /></div>
       </section>

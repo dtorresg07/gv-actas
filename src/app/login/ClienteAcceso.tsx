@@ -1,7 +1,7 @@
 "use client";
 import { useState, type FormEvent } from "react";
 
-type Cuenta = { id: string | null; name: string; css: string | null };
+type Cuenta = { id: string | null; name: string; css: string | null; kam?: string | null };
 type Datos = { nombre: string; correo: string; cargo: string; telefono: string };
 
 /**
@@ -90,7 +90,7 @@ export function ClienteAcceso() {
           <small className="muted">Sin dígito de verificación también sirve. Lo buscamos en nuestro CRM.</small>
 
           {cuentas && cuentas.length === 0 && (
-            <div className="notice err" role="alert">No encontramos una empresa con ese NIT. Revisa el número o escríbele a tu CSS de GeoVictoria.</div>
+            <div className="notice err" role="alert">No encontramos una empresa con ese NIT. Revisa el número; si está bien, es posible que tu cuenta todavía no tenga un CSS asignado. Por favor valídalo con el KAM de tu cuenta en GeoVictoria.</div>
           )}
           {cuentas && cuentas.length > 0 && (
             <div className="cli-cuentas" role="radiogroup" aria-label="Tu empresa">
@@ -102,7 +102,12 @@ export function ClienteAcceso() {
                   <span><b>{c.name}</b>{c.css && <small>CSS asignada: {c.css}</small>}</span>
                 </button>
               ))}
-              <button className="btn btn-primary btn-lg" type="button" disabled={!cuenta} onClick={() => { setMsg(null); setPaso("datos"); }}>Sí, es mi empresa · Continuar</button>
+              {cuenta && !cuenta.css && (
+                <div className="notice warn cli-sincss" role="alert">
+                  <b>Tu cuenta aún no tiene un CSS asignado.</b> Por favor valida con el KAM de tu cuenta{cuenta.kam ? <>, <b>{cuenta.kam}</b>,</> : ""} para que te asignen uno y puedas agendar tus sesiones.
+                </div>
+              )}
+              <button className="btn btn-primary btn-lg" type="button" disabled={!cuenta || !cuenta.css} onClick={() => { setMsg(null); setPaso("datos"); }}>Sí, es mi empresa · Continuar</button>
             </div>
           )}
         </form>

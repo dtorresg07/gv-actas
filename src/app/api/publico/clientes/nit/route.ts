@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   if (n > 15) return Response.json({ error: "Hiciste muchas búsquedas seguidas. Espera unos minutos e intenta de nuevo." }, { status: 429 });
   try {
     const { cuentas, fuente } = await buscarCuentaPorNit(nit, new URL(req.url).origin);
-    return Response.json({ cuentas: cuentas.slice(0, 5).map((c) => ({ id: c.id ?? null, name: c.name, css: c.css ?? null })), fuente });
+    return Response.json({ cuentas: cuentas.slice(0, 5).map((c) => ({ id: c.id ?? null, name: c.name, css: c.css ?? null, kam: c.kam ?? null })), fuente });
   } catch (e) {
     console.error("Búsqueda por NIT:", e);
     return Response.json({ error: "No pudimos consultar el CRM en este momento. Intenta de nuevo en unos minutos." }, { status: 502 });

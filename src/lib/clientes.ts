@@ -12,7 +12,7 @@ import { store } from "./store";
  * Sin ninguna, usa el directorio cifrado de la Mesa (/mesa/nits.json): empresa y CSS, sin id de cuenta.
  */
 
-export type CuentaCliente = { id?: string; name: string; css?: string; nit: string };
+export type CuentaCliente = { id?: string; name: string; css?: string; kam?: string; nit: string };
 export type RegistroCliente = {
   nit: string; cuenta: CuentaCliente; nombre: string; correo: string; cargo: string; telefono: string;
   creado: string; actualizado: string; ip?: string;
@@ -68,7 +68,8 @@ async function directorioAuth(): Promise<{ token: string; apiDomain: string } | 
   return cache;
 }
 
-type Row = { id: string; Account_Name?: string; CSS_Asignado?: string | null };
+type Row = { id: string; Account_Name?: string; CSS_Asignado?: string | null; KAM_Asociado?: unknown };
+const texto = (v: unknown) => (typeof v === "string" ? v : v && typeof v === "object" && "name" in v ? String((v as { name?: string }).name ?? "") : "").trim();
 
 async function buscarEnZoho(nit: string): Promise<CuentaCliente[] | null> {
   const auth = await directorioAuth();
@@ -77,13 +78,13 @@ async function buscarEnZoho(nit: string): Promise<CuentaCliente[] | null> {
   for (const v of variantesNit(nit)) {
     for (const campo of ["RUT_Empresa", "Rut_ID_de_Facturaci_n"]) {
       const crit = encodeURIComponent(`(${campo}:equals:${v})`);
-      const r = await fetch(`${auth.apiDomain}/crm/v8/Accounts/search?criteria=${crit}&fields=Account_Name,CSS_Asignado&per_page=10`, {
+      const r = await fetch(`${auth.apiDomain}/crm/v8/Accounts/search?criteria=${crit}&fields=Account_Name,CSS_Asignado,KAM_Asociado&per_page=10`, {
         headers: { Authorization: `Zoho-oauthtoken ${auth.token}` }, cache: "no-store",
       });
       if (r.status === 204) continue;
       if (r.status === 401) { cache = null; return null; }
       const d = (await r.json().catch(() => ({}))) as { data?: Row[] };
-      for (const a of d.data ?? []) if (a.Account_Name) found.set(a.id, { id: a.id, name: a.Account_Name, css: a.CSS_Asignado ?? undefined, nit: v });
+      for (const a of d.data ?? []) if (a.Account_Name) found.set(a.id, { id: a.id, name: a.Account_Name, css: a.CSS_Asignado ?? undefined, kam: texto(a.KAM_Asociado) || undefined, nit: v });
     }
     if (found.size) break;
   }

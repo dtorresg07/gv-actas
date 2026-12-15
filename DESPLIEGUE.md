@@ -21,7 +21,7 @@
 **Por defecto** basta con escribir un correo @geovictoria.com. No hay verificación: cualquier persona que conozca un correo de la empresa puede entrar y ver las reuniones de Samu.ai de esa persona. Para cerrarlo sin TI:
 
 - **Clave del equipo:** agrega `ACCESS_KEY` en Vercel con la clave que quieras y compártela con el equipo. Haz Redeploy.
-- **Código por correo:** agrega `LOGIN_MODE=code` y configura el correo que envía los códigos (abajo).
+- **Código por correo (recomendado):** basta con configurar el correo que envía los códigos (`SMTP_USER` y `SMTP_PASS`, abajo). Con eso el ingreso de colaboradores exige el código automáticamente y se cierran las sesiones abiertas sin código. `LOGIN_MODE=email` lo desactiva (solo para emergencias).
 
 #### Correo que envía los códigos (solo con LOGIN_MODE=code)
 1. Crea una cuenta de Gmail para la herramienta (ej. `actas.geovictoria@gmail.com`).

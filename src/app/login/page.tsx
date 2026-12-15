@@ -1,4 +1,4 @@
-import { authOptions, loginMode, accessKeyRequired } from "@/lib/auth";
+import { authOptions, loginModeNow, accessKeyRequired } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { LoginButtons } from "./LoginButtons";
 import { RoleTabs } from "./RoleTabs";
@@ -12,6 +12,11 @@ const ERRORS: Record<string, string> = {
   DominioNoPermitido: "Este generador es solo para cuentas corporativas de GeoVictoria. Ingresa con tu correo de la empresa.",
   NoVerificado: "Tu correo aún no está verificado. Verifícalo con tu proveedor e intenta de nuevo.",
   ClaveIncorrecta: "La clave del equipo no es correcta.",
+  CodigoRequerido: "Para entrar necesitas el código que te enviamos a tu correo de GeoVictoria.",
+  SesionVencida: "Por seguridad, ahora el ingreso se confirma con un código enviado a tu correo. Vuelve a entrar.",
+  CodigoInvalido: "El código no es correcto. Revísalo e intenta de nuevo.",
+  CodigoVencido: "El código venció. Pide uno nuevo.",
+  DemasiadosIntentos: "Hiciste demasiados intentos. Pide un código nuevo.",
   AccessDenied: "Este generador es solo para cuentas corporativas de GeoVictoria. Ingresa con tu correo de la empresa.",
 };
 
@@ -22,6 +27,7 @@ export default function LoginPage({ searchParams }: { searchParams: { error?: st
     return { id: o?.id ?? p.id, name: o?.name ?? p.name };
   });
   const error = searchParams.error && ERRORS[searchParams.error];
+  const loginMode = loginModeNow();
   const domains = config.allowedDomains.map((d) => "@" + d).join(" o ");
 
   return (
@@ -41,7 +47,7 @@ export default function LoginPage({ searchParams }: { searchParams: { error?: st
           <h1>¿Cómo ingresas?</h1>
           <RoleTabs
             colaborador={<>
-              <p>{loginMode === "code" ? "Te enviaremos un código a tu correo de GeoVictoria para entrar." : "Usa tu correo de GeoVictoria. Así vemos solo tus reuniones."}</p>
+              <p>{loginMode === "code" ? "Por seguridad, te enviamos un código a tu correo de GeoVictoria para confirmar que eres tú." : "Usa tu correo de GeoVictoria. Así vemos solo tus reuniones."}</p>
               {error && <div className="notice err" role="alert" style={{ marginBottom: 16, textAlign: "left" }}>{error}</div>}
               <LoginButtons providers={providers} domains={domains} mode={loginMode} keyRequired={accessKeyRequired()} />
             </>}

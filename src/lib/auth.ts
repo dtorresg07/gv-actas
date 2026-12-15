@@ -42,7 +42,10 @@ if (process.env.GOOGLE_CLIENT_ID) {
  *  - "code": se envía un código de 6 dígitos al correo (requiere SMTP_USER y SMTP_PASS).
  * Microsoft o Google se suman como botones si sus credenciales están configuradas.
  */
-export const loginMode = (process.env.LOGIN_MODE ?? "email").toLowerCase() === "code" ? "code" : "email";
+export { codigoActivo } from "./loginMode";
+import { codigoActivo } from "./loginMode";
+/** Modo vigente en esta solicitud (se lee en cada request: agregar SMTP_USER/SMTP_PASS lo activa sin recompilar). */
+export const loginModeNow = (): "code" | "email" => (codigoActivo() ? "code" : "email");
 /** Se lee en cada solicitud (no al compilar), para que agregar o quitar ACCESS_KEY tenga efecto de inmediato. */
 export const accessKeyRequired = () => !!process.env["ACCESS_KEY"];
 
@@ -54,7 +57,8 @@ function sameText(a: string, b: string): boolean {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
-if (loginMode === "email") {
+// Los dos proveedores quedan registrados; el de solo correo se rechaza mientras el código esté activo.
+{
   providers.push(
     CredentialsProvider({
       id: "email-only",
@@ -62,13 +66,13 @@ if (loginMode === "email") {
       credentials: { email: { type: "email" }, name: { type: "text" }, key: { type: "password" } },
       async authorize(c) {
         const email = (c?.email ?? "").trim().toLowerCase();
+        if (codigoActivo()) throw new Error("CodigoRequerido");
         if (!/^[^\s@]+@[^\s@]+$/.test(email) || !isAllowedEmail(email)) throw new Error("DominioNoPermitido");
         if (accessKeyRequired() && !sameText(c?.key ?? "", process.env["ACCESS_KEY"] ?? "")) throw new Error("ClaveIncorrecta");
         return { id: email, email, name: nameFrom(c?.name, email) };
       },
     }),
   );
-} else {
   providers.push(
     CredentialsProvider({
       id: "email-code",
@@ -118,8 +122,9 @@ export const authOptions: NextAuthOptions = {
       if (verified === false) return "/login?error=NoVerificado";
       return isAllowedEmail(email) ? true : "/login?error=DominioNoPermitido";
     },
-    async jwt({ token, user }) {
+    async jwt({ token, user, account }) {
       if (user) {
+        token.via = account?.provider ?? "desconocido"; // con qué se verificó la identidad
         token.name = user.name ?? token.name;
         token.email = user.email?.toLowerCase() ?? token.email;
         token.loginAt = Date.now(); // solo cambia al iniciar sesión → dispara el pop-up de bienvenida
@@ -132,10 +137,14 @@ export const authOptions: NextAuthOptions = {
         session.user.email = (token.email as string) ?? session.user.email;
       }
       (session as unknown as { loginAt?: number }).loginAt = (token.loginAt as number) ?? 0;
+      (session as unknown as { via?: string }).via = (token.via as string) ?? "";
       return session;
     },
   },
 };
+
+/** Con el código activo, solo valen sesiones verificadas (código, Microsoft o Google); las de solo correo quedan cerradas. */
+export const sesionVerificada = (via: string | undefined) => !codigoActivo() || (!!via && via !== "email-only" && via !== "desconocido");
 
 export type SessionUser = { name: string; email: string };
 
@@ -143,7 +152,7 @@ export type SessionUser = { name: string; email: string };
 export async function requireUser(): Promise<SessionUser> {
   const session = await getServerSession(authOptions);
   const email = session?.user?.email ?? "";
-  if (!session || !isAllowedEmail(email)) {
+  if (!session || !isAllowedEmail(email) || !sesionVerificada((session as unknown as { via?: string }).via)) {
     throw new HttpError(401, "No autorizado");
   }
   return { name: session.user?.name ?? email.split("@")[0], email };

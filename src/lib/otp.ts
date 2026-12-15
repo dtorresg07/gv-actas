@@ -95,16 +95,16 @@ export async function sendCode(to: string, code: string, name?: string): Promise
     secure: Number(process.env.SMTP_PORT ?? 465) === 465,
     auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
   });
-  const from = process.env.MAIL_FROM ?? `Generador de actas GeoVictoria <${process.env.SMTP_USER}>`;
+  const from = process.env.MAIL_FROM ?? `GeoVictoria CS <${process.env.SMTP_USER}>`;
   const hello = name ? `Hola ${name.split(" ")[0]},` : "Hola,";
   await transporter.sendMail({
     from,
     to,
-    subject: `${code} es tu código para el generador de actas`,
-    text: `${hello}\n\nTu código para entrar al generador de actas GeoVictoria es: ${code}\n\nVence en 10 minutos. Si no lo pediste, ignora este correo.`,
+    subject: `${code} es tu código para entrar a GeoVictoria CS`,
+    text: `${hello}\n\nTu código para entrar a la plataforma del equipo CS de GeoVictoria es: ${code}\n\nVence en 10 minutos. Si no lo pediste, ignora este correo.`,
     html: `<div style="font-family:Nunito,Arial,sans-serif;color:#172b4d;max-width:480px">
       <p>${hello}</p>
-      <p>Tu código para entrar al <b>generador de actas GeoVictoria</b> es:</p>
+      <p>Tu código para entrar a la <b>plataforma del equipo CS de GeoVictoria</b> es:</p>
       <p style="font-size:32px;font-weight:800;letter-spacing:8px;color:#0c2340;margin:16px 0">${code}</p>
       <p style="color:#5e6c84;font-size:13px">Vence en 10 minutos. Si no lo pediste, ignora este correo.</p>
     </div>`,

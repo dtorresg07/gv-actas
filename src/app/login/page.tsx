@@ -31,8 +31,7 @@ export default function LoginPage({ searchParams }: { searchParams: { error?: st
         <img className="logo" src="/brand/logo-full-white.svg" alt="" />
         <div className="login-bot"><Robot size={150} /></div>
         <div>
-          <h2>Acompañamos a tus clientes, juntos</h2>
-          <p>Actas, tickets, solicitudes y agenda con tu CSS en un solo lugar. Menos tiempo en tareas y más tiempo para lo que importa: tus clientes.</p>
+          <h2>Estamos aquí para ayudarte</h2>
         </div>
         <div className="tag"><YoTeAyudo size={20} /></div>
       </section>

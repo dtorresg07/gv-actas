@@ -3,7 +3,7 @@ import { errorResponse, HttpError, requireUser } from "@/lib/auth";
 import { createFollowUpTask, teamAuth, type CrmResult } from "@/lib/integrations/zoho";
 import { perUserMode, userAuth } from "@/lib/zoho/connection";
 import { puedeActualizar } from "@/lib/colaboradores";
-import { analyticsActivo, diagnosticoAnalytics } from "@/lib/analytics";
+import { analyticsActivo, diagnosticoAnalytics, normEmpresa } from "@/lib/analytics";
 import { datosInforme, indicadores } from "@/lib/informe";
 
 export const dynamic = "force-dynamic";
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
     if (registrar && puedeActualizar(user.email) && datos.tickets.length) {
       const auth = perUserMode() ? await userAuth(user.email) : await teamAuth();
       for (const e of empresas) {
-        const tks = datos.tickets.filter((t) => t.empresa === e.name);
+        const tks = datos.tickets.filter((t) => normEmpresa(t.empresa) === normEmpresa(e.name));
         if (!tks.length) continue;
         const k = indicadores(tks);
         const r = await createFollowUpTask(auth, {

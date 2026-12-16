@@ -45,7 +45,7 @@ async function exportar(a: { token: string; base: string; orgId: string }, cfg: 
   const ini = JSON.parse(await leer(await fetch(`${bulk}/views/${VISTA}/data?CONFIG=${encodeURIComponent(JSON.stringify(cfg))}`, { headers: h, cache: "no-store" }))) as { data?: { jobId?: string } };
   const job = ini.data?.jobId;
   if (!job) throw Object.assign(new Error("Zoho Analytics no devolvió el trabajo de exportación."), { name: "AnalyticsError" });
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 50; i++) {
     await new Promise((ok) => setTimeout(ok, i < 5 ? 1000 : 2000));
     const st = JSON.parse(await leer(await fetch(`${bulk}/exportjobs/${job}`, { headers: h, cache: "no-store" }))) as { data?: { jobStatus?: string; jobCode?: string } };
     const s = String(st.data?.jobStatus ?? "").toUpperCase();
@@ -61,11 +61,27 @@ function falla(status: number, txt: string): never {
 
 const q = (s: string) => s.replace(/'/g, "''");
 /** Filas de la vista "Tickets por Cliente (CSS)" para una empresa (por nombre) y un mes ("2026-11"). */
+/** Nombre de empresa comparable entre CRM y Analytics (sin tildes, puntuación ni "S.A.S."). */
+export const normEmpresa = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase()
+  .replace(/[.,]/g, "").replace(/\b(S ?A ?S|SAS|S ?A|LTDA|LIMITADA|E ?S ?P|SPA)\b/g, " ").replace(/[^A-Z0-9]+/g, " ").trim();
+const memo = new Map<string, { at: number; filas: Record<string, string>[] }>();
+/** Todo el mes de la vista, con caché de 10 minutos (la exportación asíncrona tarda). */
+async function filasMes(a: { token: string; base: string; orgId: string }, mes: string) {
+  const k = `analytics:mes:${mes}`;
+  const m = memo.get(k);
+  if (m && Date.now() - m.at < 600_000) return m.filas;
+  const g = await store.getJSON<{ at: number; filas: Record<string, string>[] }>(k).catch(() => null);
+  if (g && Date.now() - g.at < 600_000) { memo.set(k, g); return g.filas; }
+  const filas = aFilas(await exportar(a, { responseFormat: "json", criteria: `"Mes"='${q(mes)}'` }));
+  const v = { at: Date.now(), filas };
+  memo.set(k, v); await store.setJSON(k, v).catch(() => {});
+  return filas;
+}
 export async function filasInforme(empresas: string[], mes: string): Promise<Record<string, string>[]> {
   const a = await auth();
   if (!a) throw Object.assign(new Error("Zoho Analytics no está conectado."), { name: "AnalyticsNotConnected" });
-  const CONFIG = { responseFormat: "json", criteria: `"Empresa" in (${empresas.map((e) => `'${q(e)}'`).join(",")}) AND "Mes"='${q(mes)}'` };
-  return aFilas(await exportar(a, CONFIG));
+  const buscadas = new Set(empresas.map(normEmpresa));
+  return (await filasMes(a, mes)).filter((r) => buscadas.has(normEmpresa(String(r["Empresa"] ?? ""))));
 }
 /** La API de Analytics devuelve {data:[…]} o {response:{result:{column_order,rows}}} según la versión. */
 function aFilas(j: unknown): Record<string, string>[] {

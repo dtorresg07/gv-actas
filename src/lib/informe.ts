@@ -2,7 +2,7 @@
  * Informe de Gestión Cuentas: tickets del mes desde Zoho Analytics
  * (espacio "Informes de Zoho CRM", vista "Tickets por Cliente (CSS)").
  */
-import { filasInforme } from "./analytics";
+import { normEmpresa, filasInforme } from "./analytics";
 
 export type TicketInforme = {
   id: string; numero: string; asunto: string; empresa: string;
@@ -46,8 +46,8 @@ export async function datosInforme(empresas: string[], mes: string): Promise<Dat
   if (sinTip) avisos.push(`${sinTip} ticket${sinTip === 1 ? "" : "s"} sin tipología o sin categoría: aparecen como "Sin tipología".`);
   const sinResp = tickets.filter((t) => t.primeraH === null).length;
   if (sinResp) avisos.push(`${sinResp} ticket${sinResp === 1 ? "" : "s"} sin tiempo de primera respuesta en Zoho Analytics.`);
-  const encontradas = new Set(tickets.map((t) => t.empresa));
-  const sinDatos = empresas.filter((e) => !encontradas.has(e));
+  const encontradas = new Set(tickets.map((t) => normEmpresa(t.empresa)));
+  const sinDatos = empresas.filter((e) => !encontradas.has(normEmpresa(e)));
   if (sinDatos.length && tickets.length) avisos.push(`Sin tickets en el mes para: ${sinDatos.join(", ")}.`);
   avisos.push("El informe no trae el correo del contacto: se usa la columna Canal.");
   return { empresas, mes, tickets, avisos };

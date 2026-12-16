@@ -1,0 +1,69 @@
+import { config } from "./config";
+import { seal, unseal } from "./samu/seal";
+import { store } from "./store";
+
+/**
+ * Lectura de Zoho Analytics para el Informe de Gestión Cuentas.
+ * Fuente: espacio "Informes de Zoho CRM", vista "Tickets por Cliente (CSS)".
+ * La conexión la activa una vez Daniela, Clara o Lizeth en /api/informe/activar.
+ */
+type Conn = { email: string; refreshToken: string; accountsUrl: string; at: string };
+const KEY = "zoho:analytics";
+const PURPOSE = "zoho-analytics";
+export const WORKSPACE = process.env.ANALYTICS_WORKSPACE_ID ?? "1943489000000004001";
+export const VISTA = process.env.ANALYTICS_VIEW_ID ?? "1943489000146136063";
+
+export async function guardarAnalytics(c: Omit<Conn, "at">) { await store.setJSON(KEY, { v: seal({ ...c, at: new Date().toISOString() }, PURPOSE) }); cache = null; }
+async function leer(): Promise<Conn | null> { const raw = await store.getJSON<{ v: string }>(KEY).catch(() => null); return raw ? unseal<Conn>(raw.v, PURPOSE) : null; }
+export async function analyticsActivo() { const c = await leer(); return c ? { email: c.email, at: c.at } : null; }
+
+let cache: { token: string; base: string; orgId: string; exp: number } | null = null;
+async function auth() {
+  if (cache && cache.exp > Date.now() + 60_000) return cache;
+  const c = await leer();
+  if (!c || !config.zoho.clientId || !config.zoho.clientSecret) return null;
+  const body = new URLSearchParams({ client_id: config.zoho.clientId, client_secret: config.zoho.clientSecret, grant_type: "refresh_token", refresh_token: c.refreshToken });
+  const t = (await (await fetch(`${c.accountsUrl}/oauth/v2/token`, { method: "POST", body, cache: "no-store" })).json().catch(() => ({}))) as { access_token?: string; expires_in?: number };
+  if (!t.access_token) return null;
+  const base = c.accountsUrl.replace("accounts.zoho", "analyticsapi.zoho") + "/restapi/v2";
+  let orgId = process.env.ANALYTICS_ORG_ID ?? "";
+  if (!orgId) {
+    const o = (await fetch(`${base}/orgs`, { headers: { Authorization: `Zoho-oauthtoken ${t.access_token}` }, cache: "no-store" }).then((x) => x.json()).catch(() => null)) as { data?: { orgs?: { orgId: string; isDefault?: boolean }[] } } | null;
+    const lista = o?.data?.orgs ?? [];
+    orgId = (lista.find((x) => x.isDefault) ?? lista[0])?.orgId ?? "";
+  }
+  cache = { token: t.access_token, base, orgId, exp: Date.now() + (t.expires_in ?? 3600) * 1000 };
+  return cache;
+}
+
+const q = (s: string) => s.replace(/'/g, "''");
+/** Filas de la vista "Tickets por Cliente (CSS)" para una empresa (por nombre) y un mes ("2026-11"). */
+export async function filasInforme(empresas: string[], mes: string): Promise<Record<string, string>[]> {
+  const a = await auth();
+  if (!a) throw Object.assign(new Error("Zoho Analytics no está conectado."), { name: "AnalyticsNotConnected" });
+  const CONFIG = { responseFormat: "json", criteria: `"Empresa" in (${empresas.map((e) => `'${q(e)}'`).join(",")}) AND "Mes"='${q(mes)}'` };
+  const url = `${a.base}/workspaces/${WORKSPACE}/views/${VISTA}/data?CONFIG=${encodeURIComponent(JSON.stringify(CONFIG))}`;
+  const r = await fetch(url, { headers: { Authorization: `Zoho-oauthtoken ${a.token}`, "ZANALYTICS-ORGID": a.orgId }, cache: "no-store" });
+  const txt = await r.text();
+  if (!r.ok) throw new Error(`Zoho Analytics respondió ${r.status}: ${txt.slice(0, 200)}`);
+  return aFilas(JSON.parse(txt));
+}
+/** La API de Analytics devuelve {data:[…]} o {response:{result:{column_order,rows}}} según la versión. */
+function aFilas(j: unknown): Record<string, string>[] {
+  if (Array.isArray(j)) return j as Record<string, string>[];
+  const o = j as { data?: Record<string, string>[]; response?: { result?: { column_order?: string[]; rows?: unknown[][] } } };
+  if (Array.isArray(o.data)) return o.data;
+  const r = o.response?.result;
+  if (r?.column_order && r.rows) return r.rows.map((row) => Object.fromEntries(r.column_order!.map((c, i) => [c, String(row[i] ?? "")])));
+  return [];
+}
+/** Nombres de empresas con tickets en la vista (para el selector), opcionalmente de un mes. */
+export async function empresasAnalytics(mes?: string): Promise<string[]> {
+  const a = await auth();
+  if (!a) return [];
+  const CONFIG = { responseFormat: "json", ...(mes ? { criteria: `"Mes"='${q(mes)}'` } : {}), selectedColumns: ["Empresa"] };
+  const r = await fetch(`${a.base}/workspaces/${WORKSPACE}/views/${VISTA}/data?CONFIG=${encodeURIComponent(JSON.stringify(CONFIG))}`, { headers: { Authorization: `Zoho-oauthtoken ${a.token}`, "ZANALYTICS-ORGID": a.orgId }, cache: "no-store" });
+  if (!r.ok) return [];
+  const j = (await r.json().catch(() => ({}))) as { data?: { Empresa?: string }[] };
+  return [...new Set((j.data ?? []).map((x) => String(x.Empresa ?? "").trim()).filter(Boolean))].sort();
+}

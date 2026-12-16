@@ -227,7 +227,7 @@ function isoWithOffset(iso: string): string | undefined {
  */
 export async function createFollowUpTask(
   auth: ZohoAuth,
-  input: { meetingId: string; account: { id: string; name: string }; meetingIso: string; generadoPor: string; ownerEmail: string; comentarios: string; tipoActa?: string; presencial?: boolean },
+  input: { meetingId: string; account: { id: string; name: string }; meetingIso: string; generadoPor: string; ownerEmail: string; comentarios: string; tipoActa?: string; presencial?: boolean; tipoContacto?: string; nombre?: string },
 ): Promise<CrmResult> {
   const externalId = `${input.meetingId}:GA`;
   if (config.zoho.dryRun) return { externalId, status: "simulada", detalle: "Zoho no está configurado todavía: no se creó nada en CSS Tareas." };
@@ -242,10 +242,10 @@ export async function createFollowUpTask(
   // Tipo de tarea según el tipo de acta (seguimiento/reunión → acompañamiento; capacitación → Capacitación).
   const pedido = tipoTareaCrm(input.tipoActa);
   const tipoTarea = tipos.includes(pedido) ? pedido : "Gestión de acompañamiento";
-  const contacto = tipoContactoCrm(!!input.presencial);
+  const contacto = input.tipoContacto ?? tipoContactoCrm(!!input.presencial);
 
   const record: Record<string, unknown> = {
-    Name: `${tipoTarea} ${input.account.name}`.slice(0, 120),
+    Name: (input.nombre ?? `${tipoTarea} ${input.account.name}`).slice(0, 120),
     Nombre_Empresa: { id: input.account.id },
     Estado_de_Reuni_n: "Realizado",
     // La referencia va siempre al final y completa: se recorta el resumen, nunca la referencia (evita duplicados).

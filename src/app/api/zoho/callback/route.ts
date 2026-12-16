@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { FLOW_COOKIE, exchangeCode, finishFlow } from "@/lib/zoho/connection";
 import { guardarBookings } from "@/lib/bookings";
 import { guardarDesk } from "@/lib/desk";
+import { guardarAnalytics } from "@/lib/analytics";
 import { unseal } from "@/lib/samu/seal";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,7 @@ export async function GET(req: Request) {
   let user;
   try { user = await requireUser(); } catch { return Response.redirect(new URL("/login", req.url), 302); }
   const p = new URL(req.url).searchParams;
-  const flow = unseal<{ state: string; email: string; kind?: "crm" | "bookings" | "desk" }>(cookies().get(FLOW_COOKIE)?.value, "zoho-flow");
+  const flow = unseal<{ state: string; email: string; kind?: "crm" | "bookings" | "desk" | "analytics" }>(cookies().get(FLOW_COOKIE)?.value, "zoho-flow");
   cookies().delete(FLOW_COOKIE);
 
   if (p.get("error") === "no-configurado") return page(false, "La conexión con Zoho aún no está habilitada en la app.");
@@ -32,6 +33,11 @@ export async function GET(req: Request) {
       const t = await exchangeCode(req, p.get("code")!, p.get("accounts-server"));
       await guardarBookings({ email: user.email, refreshToken: t.refreshToken, accountsUrl: t.accountsUrl, apiDomain: t.apiDomain });
       return page(true, "Listo: la Mesa ya puede leer las citas de Zoho Bookings. Cuando un cliente reserve, verá su fecha y hora sin escribirlas.");
+    }
+    if (flow.kind === "analytics") {
+      const t = await exchangeCode(req, p.get("code")!, p.get("accounts-server"));
+      await guardarAnalytics({ email: user.email, refreshToken: t.refreshToken, accountsUrl: t.accountsUrl });
+      return page(true, "Listo: el Informe de Gestión Cuentas ya puede leer Zoho Analytics. Vuelve al informe y genéralo.");
     }
     if (flow.kind === "desk") {
       const t = await exchangeCode(req, p.get("code")!, p.get("accounts-server"));

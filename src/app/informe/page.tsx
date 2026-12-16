@@ -12,7 +12,7 @@ export default async function InformePage() {
     <>
       <TopBar name={user.name} email={user.email} />
       <main className="container">
-        <PageHero eyebrow="Customer Success" title="Informe de Gestión Cuentas" lead="Busca la empresa, elige el rango de fechas y genera el informe de soporte con la marca GeoVictoria. Revísalo, ajústalo y descárgalo en PDF o envíalo por correo." />
+        <PageHero eyebrow="Customer Success" title="Informe de Gestión Cuentas" lead="Elige las empresas y el mes, y genera el informe de soporte con la marca GeoVictoria. Revisa cada diapositiva, ajusta lo que necesites y descárgalo en PowerPoint o PDF." />
         <style dangerouslySetInnerHTML={{ __html: SLIDE_CSS }} />
         <InformeCuentas />
       </main>

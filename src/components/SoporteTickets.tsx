@@ -1,4 +1,5 @@
 "use client";
+import { RespuestaCliente } from "./RespuestaCliente";
 import { PageHero } from "./PageHero";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CuentaRef, TicketSoporte } from "@/lib/soporte";
@@ -23,6 +24,7 @@ export function SoporteTickets() {
   const [css, setCss] = useState("");
   const [periodo, setPeriodo] = useState(90);
   const [data, setData] = useState<Cache | null>(null);
+  const [resp, setResp] = useState(false);
   const [prog, setProg] = useState<{ hecho: number; total: number; fase: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [origen, setOrigen] = useState<"todos" | "css" | "cliente" | "mios">("todos");
@@ -134,8 +136,10 @@ export function SoporteTickets() {
 
   return (
     <>
+      {resp && ctx && <RespuestaCliente tickets={filtrados.length ? filtrados : tks} yo={ctx.yo} onClose={() => setResp(false)} />}
       <PageHero eyebrow="Zoho Desk" title="Tickets de soporte" lead="Los tickets que creaste como CSS y los que tus clientes enviaron a Soporte, con su cuenta, KAM y CSS a cargo.">
-        <a className="btn btn-primary" href="/tickets">+ Crear ticket</a>
+        <button className="btn btn-primary" onClick={() => setResp(true)} disabled={!data?.tickets.length}>Crear respuesta al cliente</button>
+        <a className="btn btn-secondary" href="/tickets">+ Nuevo ticket</a>
       </PageHero>
 
       {ctx && !ctx.desk && (

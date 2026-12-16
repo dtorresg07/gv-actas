@@ -825,3 +825,12 @@ body:has(.sidenav) .topbar { margin-left: -232px; }
 .sp-emp { min-width: 150px; }
 .sp-emp-btn { all: unset; cursor: pointer; font-weight: 700; color: var(--text); border-bottom: 1px dashed var(--gv-blue); line-height: 1.3; }
 .sp-emp-btn:hover, .sp-emp-btn.on { color: var(--gv-blue); }
+/* ---------- Respuesta para el cliente (Tickets de soporte) ---------- */
+.rc-card { background: #fff; border-radius: 18px; width: min(760px, 100%); max-height: 92vh; overflow: auto; padding: 20px 22px; display: grid; gap: 12px; text-align: left; }
+.rc-head { display: flex; justify-content: space-between; align-items: center; }
+.rc-head h2 { margin: 0; font-size: 20px; }
+.rc-card .am-f textarea, .rc-card .am-f input, .rc-card .am-f select { width: 100%; }
+.rc-tks { display: grid; gap: 4px; max-height: 180px; overflow: auto; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+.rc-tk { display: flex; gap: 8px; align-items: flex-start; }
+.rc-prev { border: 1px dashed var(--border); border-radius: 12px; padding: 14px; background: #fcfcfd; max-height: 300px; overflow: auto; }
+.rc-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }

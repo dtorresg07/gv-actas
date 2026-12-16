@@ -170,6 +170,7 @@ input[readonly]{background:var(--g0);border-style:dashed;color:var(--g6)}
 .mode[aria-checked=true]{border-color:var(--b);background:var(--b0)}
 .nf[data-mode=""] .stc,.nf[data-mode=""] .nf-side{display:none}
 .nf[data-mode="apoyo"] [data-only="sesion"],.nf[data-mode="sesion"] [data-only="apoyo"]{display:none}
+.nf:not([data-mode="apoyo"]) #mailBox{display:none}
 .nf[data-mode=""]{grid-template-columns:minmax(0,1fr)}
 label .opt{font:600 12px var(--ui);color:var(--g5);background:var(--g1);padding:2px 8px;border-radius:999px;margin-left:4px}
 .sem.ses{background:var(--b0);color:#0081b3}.sem.ses::before{background:var(--b)}
@@ -246,7 +247,15 @@ body{background:#f7f8fa}
 @media(max-width:700px){.gb-data .grid3{grid-template-columns:1fr}}
 body.guest #nav,body.guest #ctaNew,body.guest #clock,body.guest .clock,body.guest .hero .kpis,body.guest .modes,body.guest .nf-head .hint,body.guest .reqby,body.guest #empClear,body.guest #conAddBtn,body.guest #conNew,body.guest #navAjustes,body.guest #empHint,body.guest #bkOpen{display:none!important}
 body.guest #nTel{background:var(--g1)}
-body.guest #sesCssWrap,body.guest label[for="nTema"],body.guest #nTema{display:none!important}
+body.guest #sesCssWrap,label[for="nTema"],#nTema{display:none!important}
+.mail-box{border:1px dashed #9bdcf7;background:#f3fbff;border-radius:14px;padding:12px 14px;margin:0 0 14px}
+.mail-box summary{cursor:pointer;font-weight:800;color:#0081b3;display:flex;gap:8px;align-items:center;list-style:none}
+.mail-box summary::-webkit-details-marker{display:none}
+.mail-box textarea{width:100%;min-height:120px;margin-top:8px}
+.mail-box .mb-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.mail-box .mb-soon{font-size:12.5px;color:var(--g5);margin-top:8px}
+.crm-link{display:inline-flex;align-items:center;gap:6px;margin-top:10px}
+.row .crm-mini{font:700 11.5px var(--ui);color:#0081b3;text-decoration:none;border:1px solid #bfe9fb;border-radius:999px;padding:1px 8px;margin-left:6px;white-space:nowrap}
 body.guest .hours .hchip{display:none!important}
 
 .gcard{display:flex;align-items:center;gap:14px;margin-top:4px;padding:14px 18px;background:#fff;border:1px solid var(--g2);border-left:4px solid var(--y);border-radius:14px;box-shadow:var(--sh-sm)}
@@ -559,7 +568,7 @@ body.gated #clock,body.gated #whoBox{display:none}
 </div></section>
 <nav id="nav"><div class="wrap">
   <a href="/" id="navActas" data-ext="1" style="margin-right:auto"><svg class="ic s" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>Generador de actas</a>
-  <a href="#tickets" data-v="tickets"><svg class="ic s" viewBox="0 0 24 24"><path d="M3 12h18"/><path d="M3 6h18"/><path d="M3 18h18"/></svg>Solicitudes</a>
+  <a href="#tickets" data-v="tickets"><svg class="ic s" viewBox="0 0 24 24"><path d="M3 12h18"/><path d="M3 6h18"/><path d="M3 18h18"/></svg>Historial de solicitudes</a>
   <a href="#nueva" data-v="nueva"><svg class="ic s" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Nueva solicitud</a>
   <a href="#ajustes" data-v="ajustes" id="navAjustes" hidden><svg class="ic s" viewBox="0 0 24 24"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>Ajustes</a>
 </div></nav>
@@ -639,6 +648,15 @@ body.gated #clock,body.gated #whoBox{display:none}
 
         <div class="reqby" id="whoCard" aria-live="polite"></div>
         <div class="gcard" id="guestCard" hidden></div>
+        <details class="mail-box" id="mailBox" data-only="apoyo">
+          <summary><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>¿La solicitud llegó por correo? Créala desde el correo</summary>
+          <p class="hint" style="margin:6px 0 0">Copia el correo desde Outlook (asunto, remitente y mensaje) y pégalo aquí, o carga el archivo del correo (.eml). La IA llena el asunto, las observaciones, el tipo y la situación, y busca la empresa.</p>
+          <textarea id="mbText" placeholder="Pega aquí el correo del cliente"></textarea>
+          <div class="mb-row"><button type="button" class="btn" id="mbGo">Llenar la solicitud con el correo</button>
+            <label class="btn outline" style="cursor:pointer">Cargar archivo .eml<input type="file" id="mbFile" accept=".eml,.txt,message/rfc822,text/plain" class="vh"></label>
+            <span class="hint" id="mbMsg" aria-live="polite"></span></div>
+          <p class="mb-soon">Próximamente: traer el correo directo desde Outlook, cuando Microsoft 365 quede conectado a la app.</p>
+        </details>
         <section class="stc" data-step="cliente" data-only="any">
           <header><span class="sn">1</span><div><h3>Cliente</h3><p>La empresa tal como está en Zoho CRM y su persona de contacto.</p></div></header>
           <label for="nEmp">Empresa</label>
@@ -1598,11 +1616,13 @@ function renderList(){
   if(!L.length){$("#list").innerHTML=`<div class="empty">Ninguna solicitud coincide con el filtro.</div>`;return}
   $("#list").innerHTML=L.map(t=>{const s=sla(t,now);return `<div class="row st-${s.ses?"ses":s.done?"done":(s.cls||"ok")}${sel===t.code?" sel":""}" role="button" tabindex="0" data-id="${esc(t.code)}">${s.ses?dtile(t):""}
     <div><span class="code">${esc(t.code)}</span> ${isSes(t)?"":`<span class="pp ${esc(t.prioridad||"Media")}">${esc(t.prioridad||"Media")}</span> `}<span class="pill ${esc(t.estado)}">${esc(estLbl(t))}</span> ${isSes(t)?"":`<span class="pill tipo">${esc(t.tipo)}</span>`}
-    <div class="t">${esc(t.empresa&&t.empresa.name)}</div><div class="s">${esc(t.asunto)}</div>
+    <div class="t">${esc(t.empresa&&t.empresa.name)}${crmUrlDe(t)?`<a class="crm-mini" href="${esc(crmUrlDe(t))}" target="_blank" rel="noopener" data-crm title="Abrir la tarea en Zoho CRM">CRM ↗</a>`:""}</div><div class="s">${esc(t.asunto)}</div>
     <div class="meta">${t.css?`<span>Para <b>${esc(t.css.nombre||t.css.valor)}</b></span>`:""}${t.solicitante?`<span>De <b>${esc(t.solicitante.nombre)}</b></span>`:""}<span>${esc(fmt(t.createdAt))}</span>${t.adjuntos&&t.adjuntos.length?`<span style="white-space:nowrap">${IC.clip} ${t.adjuntos.length}</span>`:""}${(t.cambiosCategoria||[]).length?`<span>Recategorizada</span>`:""}</div>
     ${t.situacion&&t.situacion!=="No aplica"?`<span class="sit">${esc(t.situacion)}</span>`:t.saludCliente?`<span class="sit">Salud: ${esc(t.saludCliente)}</span>`:""}</div>
     ${s.ses?`<div class="sla"><span class="sem ${s.done?"done":"ses"}">${s.done?"Realizada":"Agendada"}</span><div style="margin-top:6px;white-space:normal;font-size:13px">${(t.agenda&&(t.agenda.staff_name||t.agenda.assigned_to))?`con <b>${esc(t.agenda.staff_name||t.agenda.assigned_to)}</b>`:""}${t.agenda&&t.agenda.duracion?`<br>${esc(t.agenda.duracion)}`:""}${t.reunion&&t.reunion.id?`<br><span style="color:#1f9d55;font-weight:700">✓ En Zoho CRM</span>`:""}</div></div></div>`:`<div class="sla"><span class="sem ${s.done?"done":s.cls}">${s.done?(s.late?"Cerrado tarde":"Cerrado a tiempo"):SEM[s.cls]}</span><div style="margin-top:4px"><b>${esc(dur(s.used))}</b> de ${esc(hrs(s.target/H))} h</div><div class="meter"><i class="${s.cls}" style="width:${Math.min(100,s.pct*100).toFixed(1)}%"></i></div></div></div>`}`}).join("");
 }
+/** Enlace a la tarea de la solicitud en CSS Tareas (Zoho CRM). */
+function crmUrlDe(t){const ct=t&&t.cssTarea;if(!ct||!ct.id)return"";return ct.url||(((window.GV_CONFIG||{}).cssTareas||{}).urlRegistro||"https://crm.zoho.com/crm/org685875245/tab/CustomModule83/{id}").replace("{id}",ct.id)}
 function renderDetail(){
   const D=$("#detail"),t=tickets.find(x=>x.code===sel);$("#board").classList.toggle("det",!!t);
   if(!t){D.innerHTML=`<div class="empty det-empty">${IC.click}<b>Elige una solicitud de la lista</b><span>Verás su tiempo de respuesta (SLA), el plan de acción y el seguimiento. Cada seguimiento que agregues queda también en las notas de la tarea en Zoho CRM.</span><ul><li><i class="lg ok"></i>A tiempo</li><li><i class="lg warn"></i>Por vencer</li><li><i class="lg late"></i>Fuera de SLA</li></ul></div>`;return}
@@ -1612,6 +1632,7 @@ function renderDetail(){
   <div class="line" style="justify-content:space-between"><span class="code">${esc(t.code)} · ${esc(t.tipo)}${isSes(t)?"":" · Prioridad "+esc((t.prioridad||"Media").toLowerCase())}</span><span class="pill ${esc(t.estado)}">${esc(estLbl(t))}</span></div>
   <h2 style="margin-top:8px">${esc(t.empresa&&t.empresa.name)}</h2>
   <p style="margin:4px 0 0;color:var(--g5)">${esc(t.asunto)}</p>
+  ${crmUrlDe(t)?`<a class="btn outline crm-link" href="${esc(crmUrlDe(t))}" target="_blank" rel="noopener"><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>Ver la tarea en Zoho CRM</a>`:""}
   ${s.ses?`<div class="slabox ses"><span class="sem ${s.done?"done":"ses"}" style="margin-bottom:10px">${s.done?"Sesión realizada":"Sesión agendada"}</span>${(()=>{const a=t.agenda||{},w=a.start_time||a.appointment_start_time||a.booking_start_time||a.start_date_time||a.booking_date||a.date||"",who=a.staff_name||a.assigned_to||a.staff||"";return `<div class="big" style="font-size:clamp(26px,3.4vw,36px);white-space:normal">${esc(w||(a.manual?"Agendada":"Fecha por confirmar"))}</div><p style="margin:6px 0 0;font-weight:700">${esc([who&&"Con "+who,a.duracion&&"Duración "+a.duracion,a.booking_id&&"Reserva "+a.booking_id].filter(Boolean).join(" · ")||(a.manual?"Confirmada por quien solicitó":""))}</p>`})()}<p class="hint">Las sesiones no usan SLA: el compromiso es la fecha de la cita. Márcala como “Realizada” en Estado cuando ocurra.</p></div>`:`<div class="slabox ${s.cls}"><span class="sem ${s.done?"done":s.cls}" style="margin-bottom:10px">${s.done?(s.late?"Resuelto fuera de tiempo":"Resuelto a tiempo"):SEM[s.cls]}</span>
     <div class="line" style="justify-content:space-between;align-items:flex-end"><div><div class="hint">${s.done?"Tiempo de solución (hábil)":"Tiempo hábil transcurrido"}</div><div class="big">${esc(dur(s.used))}</div></div>
     <div style="text-align:right"><div class="hint">Meta SLA</div><b>${esc(hrs(s.target/H))} h hábiles</b></div></div>
@@ -1900,7 +1921,28 @@ $("#fseg").addEventListener("click",e=>{const b=e.target.closest("button[data-v]
   k.addEventListener("click",go);k.addEventListener("keydown",ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();go()}})});
 $("#fcss").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(!b)return;fCss=b.dataset.v;renderList()});
 $("#fRef").addEventListener("click",async e=>{e.target.disabled=true;e.target.textContent="Actualizando…";try{await window.GV_RT.refresh()}catch(x){}e.target.disabled=false;e.target.textContent="↻ Actualizar"});
-$("#list").addEventListener("click",e=>{const r=e.target.closest(".row");if(r)select(r.dataset.id)});
+$("#list").addEventListener("click",e=>{if(e.target.closest("[data-crm]"))return;const r=e.target.closest(".row");if(r)select(r.dataset.id)});
+/* ---------- Crear la solicitud desde un correo ---------- */
+function textoDeEml(raw){const t=String(raw||"");const i=t.search(/\r?\n\r?\n/);const head=i>0?t.slice(0,i):"";let body=i>0?t.slice(i):t;
+  const h=k=>{const m=head.match(new RegExp("^"+k+":\\s*(.+(?:\\r?\\n[ \\t].+)*)","im"));return m?m[1].replace(/\r?\n[ \t]+/g," ").trim():""};
+  body=body.replace(/<style[\s\S]*?<\/style>/gi,"").replace(/<br\s*\/?>(?![^<]*>)/gi,"\n").replace(/<[^>]+>/g," ").replace(/=\r?\n/g,"").replace(/=([0-9A-F]{2})/g,(_,x)=>String.fromCharCode(parseInt(x,16))).replace(/\n{3,}/g,"\n\n");
+  return [h("From")&&"De: "+h("From"),h("Subject")&&"Asunto: "+h("Subject"),h("Date")&&"Fecha: "+h("Date"),"",body.trim()].filter(x=>x!==false).join("\n").slice(0,20000)}
+$("#mbFile").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;if(f.size>5e6){setMsg($("#mbMsg"),"El archivo es muy grande (máx. 5 MB).","err");return}
+  $("#mbText").value=textoDeEml(await f.text());setMsg($("#mbMsg"),"Correo cargado. Ahora pulsa «Llenar la solicitud con el correo».")});
+$("#mbGo").addEventListener("click",async()=>{const txt=$("#mbText").value.trim();const M=$("#mbMsg");if(txt.length<20){setMsg(M,"Pega primero el correo del cliente.","err");return}
+  const b=$("#mbGo");b.disabled=true;setMsg(M,"Leyendo el correo con IA…");
+  try{const C=window.GV_CONFIG||{};const r=await fetch("/api/mesa/desde-correo",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({correo:txt,tipos:[...$("#nTipo").options].map(o=>o.value).filter(Boolean),situaciones:((C.situaciones)||[]).map(x=>x.nombre)})});
+    const j=await r.json().catch(()=>({}));if(r.status===401)throw new Error("Inicia sesión en la app con tu correo de GeoVictoria para usar esta opción.");if(!r.ok)throw new Error(j.error||"No pudimos leer el correo.");
+    if(j.asunto)$("#nAsunto").value=j.asunto;
+    const extra=[j.contactoNombre||j.contactoCorreo||j.contactoTelefono?"Contacto que escribe: "+[j.contactoNombre,j.contactoCorreo,j.contactoTelefono].filter(Boolean).join(" · "):""].filter(Boolean).join("\n");
+    if(j.descripcion)$("#nDesc").value=j.descripcion+(extra?"\n\n"+extra:"");
+    if(j.tipo){$("#nTipo").value=j.tipo;renderSeg("nTipo");$("#nTipo").dispatchEvent(new Event("change"))}
+    if(j.situacion){$("#nSit").value=j.situacion;$("#nSit").dispatchEvent(new Event("change"))}
+    const emp=j.nit&&j.nit.replace(/\D/g,"").length>=6?j.nit:j.empresa;if(emp&&!empSel){$("#nEmp").value=emp;searchEmp()}
+    ["nAsunto","nDesc","nSit","nEmp"].forEach(id=>{const el=$("#"+id);if(el)el.dispatchEvent(new Event("input",{bubbles:true}))});
+    setMsg(M,"Listo: revisa los datos y elige la empresa en la lista."+(j.faltantes&&j.faltantes.length?" Falta: "+j.faltantes.join("; ")+".":""));
+    $("#mailBox").open=false;document.querySelector('[data-step="cliente"]')?.scrollIntoView({behavior:"smooth",block:"start"});
+  }catch(err){setMsg(M,err.message||"No pudimos leer el correo.","err")}finally{b.disabled=false}});
 $("#list").addEventListener("keydown",e=>{const r=e.target.closest(".row");if(r&&(e.key==="Enter"||e.key===" ")){e.preventDefault();select(r.dataset.id)}});
 $("#nSit").addEventListener("change",()=>{setMsg($("#nMsg"),"");prioApply()});$("#nTipo").addEventListener("change",slaHint);$("#nCss").addEventListener("change",()=>{setMsg($("#nMsg"),"");if(typeof updSummary==="function")updSummary()});$("#nPrio").addEventListener("change",slaHint);
 $("#nEmp").addEventListener("input",()=>{clearTimeout(searchT);searchT=setTimeout(searchEmp,400)});
@@ -2447,7 +2489,7 @@ function updSummary(){
     ["Empresa",f.empresa?empSel.name:"Falta elegirla",f.empresa?"ok":"todo"],
     ["Contacto",f.c?f.c.name+($("#nTel").value?" · "+$("#nTel").value:""):f.contacto?"Sin contactos en Zoho":"Falta elegirlo",f.c?"ok":f.contacto?"opt":"todo"],
     ["Solicita",f.per?[f.perObj.nombre,f.perObj.cargo].filter(Boolean).join(" · "):"Conecta tu Zoho",f.per?"ok":"todo"]];
-  const items=fMode==="sesion"?base.concat((GUEST?[]:[["Tema",$("#nTema").value.trim()||"Sin tema (opcional)",$("#nTema").value.trim()?"ok":"opt"]]).concat([
+  const items=fMode==="sesion"?base.concat([].concat([
     ["Duración",bkDur||"—","ok"],["Día y hora",f.booked?bkWhen(booking):"Falta elegir en el calendario",f.booked?"ok":"todo"]])):base.concat([
     ["CSS responsable",$("#nCss").value||"Falta elegirlo",$("#nCss").value?"ok":"todo"],
     ["Tipo y prioridad",$("#nSit").value?$("#nTipo").value+" · "+$("#nPrio").value:"Falta la situación del cliente",$("#nSit").value?"ok":"todo"],

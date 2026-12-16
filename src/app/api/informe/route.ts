@@ -3,7 +3,7 @@ import { errorResponse, HttpError, requireUser } from "@/lib/auth";
 import { createFollowUpTask, teamAuth, type CrmResult } from "@/lib/integrations/zoho";
 import { perUserMode, userAuth } from "@/lib/zoho/connection";
 import { puedeActualizar } from "@/lib/colaboradores";
-import { analyticsActivo } from "@/lib/analytics";
+import { analyticsActivo, diagnosticoAnalytics } from "@/lib/analytics";
 import { datosInforme, indicadores } from "@/lib/informe";
 
 export const dynamic = "force-dynamic";
@@ -18,9 +18,13 @@ const Body = z.object({
 });
 
 /** Estado de la conexión con Zoho Analytics. */
-export async function GET() {
-  try { const user = await requireUser(); return Response.json({ analytics: !!(await analyticsActivo()), puedeActivar: puedeActualizar(user.email) }); }
-  catch (e) { return errorResponse(e); }
+export async function GET(req: Request) {
+  try {
+    const user = await requireUser();
+    const u = new URL(req.url);
+    if (u.searchParams.get("diag") && puedeActualizar(user.email)) return Response.json(await diagnosticoAnalytics(u.searchParams.get("empresa") ?? undefined, u.searchParams.get("mes") ?? undefined));
+    return Response.json({ analytics: !!(await analyticsActivo()), puedeActivar: puedeActualizar(user.email) });
+  } catch (e) { return errorResponse(e); }
 }
 
 /** Genera los datos del informe y, si lo crea Daniela, Clara o Lizeth, lo registra en CSS Tareas como gestión de acompañamiento. */
@@ -52,6 +56,8 @@ export async function POST(req: Request) {
   } catch (e) {
     if (e instanceof Error && e.name === "AnalyticsNotConnected") return Response.json({ error: "Zoho Analytics no está conectado a la app.", code: "analytics_not_connected", activar: "/api/informe/activar" }, { status: 409 });
     if (e instanceof Error && e.name === "ZohoNotConnected") return Response.json({ error: "Conecta tu Zoho CRM.", code: "zoho_not_connected" }, { status: 409 });
-    return errorResponse(e);
+    if (e instanceof Error && e.name === "AnalyticsError") { console.error(e); return Response.json({ error: `No pudimos leer Zoho Analytics. ${e.message}` }, { status: 502 }); }
+    console.error("informe", e);
+    return Response.json({ error: `No pudimos generar el informe: ${e instanceof Error ? e.message.slice(0, 300) : "error desconocido"}` }, { status: 500 });
   }
 }

@@ -45,7 +45,7 @@ export async function filasInforme(empresas: string[], mes: string): Promise<Rec
   const url = `${a.base}/workspaces/${WORKSPACE}/views/${VISTA}/data?CONFIG=${encodeURIComponent(JSON.stringify(CONFIG))}`;
   const r = await fetch(url, { headers: { Authorization: `Zoho-oauthtoken ${a.token}`, "ZANALYTICS-ORGID": a.orgId }, cache: "no-store" });
   const txt = await r.text();
-  if (!r.ok) throw new Error(`Zoho Analytics respondió ${r.status}: ${txt.slice(0, 200)}`);
+  if (!r.ok) throw Object.assign(new Error(`Zoho Analytics respondió ${r.status}: ${txt.slice(0, 300)}`), { name: "AnalyticsError" });
   return aFilas(JSON.parse(txt));
 }
 /** La API de Analytics devuelve {data:[…]} o {response:{result:{column_order,rows}}} según la versión. */
@@ -66,4 +66,22 @@ export async function empresasAnalytics(mes?: string): Promise<string[]> {
   if (!r.ok) return [];
   const j = (await r.json().catch(() => ({}))) as { data?: { Empresa?: string }[] };
   return [...new Set((j.data ?? []).map((x) => String(x.Empresa ?? "").trim()).filter(Boolean))].sort();
+}
+
+/** Diagnóstico de la conexión (solo para quien puede activarla): org, columnas y una consulta de prueba. */
+export async function diagnosticoAnalytics(empresa?: string, mes?: string) {
+  const out: Record<string, unknown> = { conectado: !!(await analyticsActivo()) };
+  const a = await auth().catch((e: Error) => { out.errorToken = e.message; return null; });
+  if (!a) { out.token = false; return out; }
+  out.base = a.base; out.orgId = a.orgId || "(vacío)";
+  const h = { Authorization: `Zoho-oauthtoken ${a.token}`, "ZANALYTICS-ORGID": a.orgId };
+  const pedir = async (cfg: Record<string, unknown>) => {
+    const r = await fetch(`${a.base}/workspaces/${WORKSPACE}/views/${VISTA}/data?CONFIG=${encodeURIComponent(JSON.stringify(cfg))}`, { headers: h, cache: "no-store" });
+    const t = await r.text();
+    return { status: r.status, muestra: t.slice(0, 700) };
+  };
+  out.orgs = await fetch(`${a.base}/orgs`, { headers: { Authorization: h.Authorization }, cache: "no-store" }).then(async (r) => ({ status: r.status, body: (await r.text()).slice(0, 500) })).catch((e: Error) => e.message);
+  out.sinFiltro = await pedir({ responseFormat: "json", criteria: `"Mes"='${q(mes ?? "2026-11")}'` }).catch((e: Error) => e.message);
+  if (empresa) out.conEmpresa = await pedir({ responseFormat: "json", criteria: `"Empresa" in ('${q(empresa)}') AND "Mes"='${q(mes ?? "2026-11")}'` }).catch((e: Error) => e.message);
+  return out;
 }

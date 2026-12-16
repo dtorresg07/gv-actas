@@ -134,7 +134,9 @@ export function SoporteTickets() {
 
   return (
     <>
-      <PageHero eyebrow="Zoho Desk" title="Tickets de soporte" lead="Los tickets que creaste como CSS y los que tus clientes enviaron a Soporte, con su cuenta, KAM y CSS a cargo." />
+      <PageHero eyebrow="Zoho Desk" title="Tickets de soporte" lead="Los tickets que creaste como CSS y los que tus clientes enviaron a Soporte, con su cuenta, KAM y CSS a cargo.">
+        <a className="btn btn-primary" href="/tickets">+ Crear ticket</a>
+      </PageHero>
 
       {ctx && !ctx.desk && (
         <div className="notice ud-notice"><span>Zoho Desk todavía no está conectado a la app. Alguien del grupo piloto debe autorizarlo una vez.</span><a className="btn btn-blue btn-sm" href="/api/cartera/activar-desk" target="_blank" rel="noopener">Conectar Zoho Desk</a></div>

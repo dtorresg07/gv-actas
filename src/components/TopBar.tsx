@@ -5,7 +5,7 @@ import { signOut } from "next-auth/react";
 import { Bell } from "./Bell";
 import { SideNav } from "./SideNav";
 
-export function TopBar({ name, email, section = "Generador de actas" }: { name: string; email: string; section?: string }) {
+export function TopBar({ name, email, section }: { name: string; email: string; section?: string }) {
   const initials = name.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "GV";
   return (
     <>
@@ -14,7 +14,7 @@ export function TopBar({ name, email, section = "Generador de actas" }: { name: 
     <header className="topbar">
       <Link href="/" className="brand">
         <img src="/brand/logo-full-color.svg" alt="GeoVictoria" />
-        <span>{section}</span>
+        {section && <span>{section}</span>}
       </Link>
 
       <div className="user">

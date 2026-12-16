@@ -117,3 +117,11 @@ export async function ticketsDeCuenta(c: CuentaDesk): Promise<FilaTicket[]> {
   }
   return [...out.values()];
 }
+
+/** Descarga un adjunto de Zoho Desk (solo rutas de adjuntos de tickets). */
+export async function deskArchivo(path: string): Promise<Response> {
+  if (!/^\/tickets\/\d+\/(threads\/\d+\/)?attachments\/\d+\/content$/.test(path)) throw new Error("Ruta de adjunto no válida.");
+  const a = await auth();
+  if (!a) throw Object.assign(new Error("Zoho Desk no está conectado."), { name: "DeskNotConnected" });
+  return fetch(`${a.base}${path}`, { headers: { Authorization: `Zoho-oauthtoken ${a.token}`, orgId: a.orgId }, cache: "no-store" });
+}

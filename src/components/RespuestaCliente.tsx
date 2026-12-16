@@ -38,7 +38,8 @@ export function RespuestaCliente({ tickets, yo, onClose }: { tickets: TicketSopo
   const paraTxt = para ?? correos.join(", ");
   const [aviso, setAviso] = useState("");
   /** Por ticket: qué pidió el cliente, qué respondió Soporte y el mensaje para el cliente (redactado con IA, editable). */
-  type Caso = { solicitud: string; respuesta: string; mensaje: string };
+  type Adjunto = { nombre: string; tam: number; ruta: string; fecha: string };
+  type Caso = { solicitud: string; respuesta: string; mensaje: string; adjuntos: Adjunto[] };
   const [casos, setCasos] = useState<Record<string, Caso>>({});
   const [redactando, setRedactando] = useState(false);
   async function redactar() {
@@ -49,21 +50,33 @@ export function RespuestaCliente({ tickets, yo, onClose }: { tickets: TicketSopo
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error ?? "No pudimos leer los tickets.");
       const m: Record<string, Caso> = {};
-      (j.casos as ({ id: string } & Caso)[]).forEach((c) => { m[c.id] = { solicitud: c.solicitud, respuesta: c.respuesta, mensaje: c.mensaje }; });
+      (j.casos as ({ id: string } & Caso)[]).forEach((c) => { m[c.id] = { solicitud: c.solicitud, respuesta: c.respuesta, mensaje: c.mensaje, adjuntos: c.adjuntos ?? [] }; });
       setCasos(m);
       if (lista.length > 15) setAviso("Redactamos los primeros 15 casos. Para el resto, desmárcalos o vuelve a redactar con los siguientes.");
     } catch (e) { setAviso((e as Error).message); } finally { setRedactando(false); }
   }
-  const setCaso = (id: string, k: keyof Caso, v: string) => setCasos((c) => ({ ...c, [id]: { ...(c[id] ?? { solicitud: "", respuesta: "", mensaje: "" }), [k]: v } }));
+  const setCaso = (id: string, k: "solicitud" | "respuesta" | "mensaje", v: string) => setCasos((c) => ({ ...c, [id]: { ...(c[id] ?? { solicitud: "", respuesta: "", mensaje: "", adjuntos: [] }), [k]: v } }));
+  /** Adjuntos de Soporte que se incluyen (por defecto, todos). */
+  const [sinAdj, setSinAdj] = useState<Record<string, boolean>>({});
+  const adjDe = (id: string) => (casos[id]?.adjuntos ?? []).filter((a) => !sinAdj[a.ruta]);
+  const adjuntos = lista.flatMap((t) => adjDe(t.deskId).map((a) => ({ ...a, ticket: t.id })));
+  const urlAdj = (a: Adjunto) => `/api/soporte/adjunto?ruta=${encodeURIComponent(a.ruta)}&nombre=${encodeURIComponent(a.nombre)}`;
+  const kb = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1).replace(".", ",")} MB` : n ? `${Math.max(1, Math.round(n / 1024))} KB` : "");
+  async function bajarTodos() {
+    for (const a of adjuntos) {
+      const el = document.createElement("a"); el.href = urlAdj(a); el.download = a.nombre; document.body.appendChild(el); el.click(); el.remove();
+      await new Promise((ok) => setTimeout(ok, 700));
+    }
+  }
   const hayCasos = lista.some((t) => casos[t.deskId]);
   const asunto = `Estado de sus casos de soporte · ${nombre} · ${hoy()}`;
 
   const estado = (t: TicketSoporte) => (t.abierto ? (t.vencido ? "En curso (prioritario)" : "En curso") : "Resuelto");
-  const tablaCasos = `<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;${F}"><tr>${["Ticket", "Lo que nos pidieron", "Resultado", "Estado"].map((h) => `<th style="border:1px solid #00aff2;background:#00aff2;color:#fff;text-align:left;padding:6px 10px;${F};font-weight:700">${h}</th>`).join("")}</tr>${lista.map((t, i) => { const c = casos[t.deskId]; return `<tr${i % 2 ? ' style="background:#f5fbfe"' : ""}>${[`#${t.id}`, c?.solicitud || t.asunto || "(sin asunto)", c?.mensaje || "—", estado(t)].map((v) => `<td style="border:1px solid #d0d5dd;padding:6px 10px;vertical-align:top;${F};color:#333">${esc(v)}</td>`).join("")}</tr>`; }).join("")}</table>`;
+  const tablaCasos = `<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;${F}"><tr>${["Ticket", "Lo que nos pidieron", "Solución", "Estado"].map((h) => `<th style="border:1px solid #00aff2;background:#00aff2;color:#fff;text-align:left;padding:6px 10px;${F};font-weight:700">${h}</th>`).join("")}</tr>${lista.map((t, i) => { const c = casos[t.deskId]; return `<tr${i % 2 ? ' style="background:#f5fbfe"' : ""}>${[`#${t.id}`, c?.solicitud || t.asunto || "(sin asunto)", (c?.mensaje || "—") + (adjDe(t.deskId).length ? `\nAdjunto: ${adjDe(t.deskId).map((a) => a.nombre).join(", ")}` : ""), estado(t)].map((v) => `<td style="border:1px solid #d0d5dd;padding:6px 10px;vertical-align:top;${F};color:#333">${esc(v).replace(/\n/g, "<br>")}</td>`).join("")}</tr>`; }).join("")}</table>`;
   const tabla = hayCasos ? tablaCasos : `<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;${F}"><tr>${["Ticket", "Asunto", "Estado", "Creado", "Resuelto"].map((h) => `<th style="border:1px solid #00aff2;background:#00aff2;color:#fff;text-align:left;padding:6px 10px;${F};font-weight:700">${h}</th>`).join("")}</tr>${lista.map((t, i) => `<tr${i % 2 ? ' style="background:#f5fbfe"' : ""}>${[`#${t.id}`, t.asunto || "(sin asunto)", estado(t), fecha(t.creado), t.abierto ? "—" : fecha(t.cerrado)].map((v) => `<td style="border:1px solid #d0d5dd;padding:6px 10px;vertical-align:top;${F};color:#333">${esc(v)}</td>`).join("")}</tr>`).join("")}</table>`;
   const p = (t: string) => `<p style="${F};color:#333;margin:0 0 10pt">${esc(t).replace(/\n/g, "<br>")}</p>`;
-  const cuerpo = `<div style="${F};color:#333;line-height:1.45">${p(`Hola, equipo de ${nombre}:`)}${p(introTxt)}${tabla}<div style="height:12pt"></div>${p(cierreTxt)}${p(`Saludos,\n${yo.nombre}\nCustomer Success · GeoVictoria\n${yo.email}`)}</div>`;
-  const texto = `Hola, equipo de ${nombre}:\n\n${introTxt}\n\n${lista.map((t) => { const c = casos[t.deskId]; return c ? `#${t.id} · ${estado(t)}\n   Lo que nos pidieron: ${c.solicitud}\n   Resultado: ${c.mensaje}` : `#${t.id} · ${t.asunto || "(sin asunto)"}\n   ${estado(t)} · Creado ${fecha(t.creado)}${t.abierto ? "" : ` · Resuelto ${fecha(t.cerrado)}`}`; }).join("\n\n")}\n\n${cierreTxt}\n\nSaludos,\n${yo.nombre}\nCustomer Success · GeoVictoria`;
+  const cuerpo = `<div style="${F};color:#333;line-height:1.45">${p(`Hola, equipo de ${nombre}:`)}${p(introTxt)}${tabla}<div style="height:12pt"></div>${adjuntos.length ? p(`Adjuntamos ${adjuntos.length === 1 ? "el documento" : "los documentos"} que dejó nuestro equipo de Soporte: ${adjuntos.map((a) => `${a.nombre} (ticket #${a.ticket})`).join(", ")}.`) : ""}${p(cierreTxt)}${p(`Saludos,\n${yo.nombre}\nCustomer Success · GeoVictoria\n${yo.email}`)}</div>`;
+  const texto = `Hola, equipo de ${nombre}:\n\n${introTxt}\n\n${lista.map((t) => { const c = casos[t.deskId]; return c ? `#${t.id} · ${estado(t)}\n   Lo que nos pidieron: ${c.solicitud}\n   Solución: ${c.mensaje}${adjDe(t.deskId).length ? `\n   Adjunto: ${adjDe(t.deskId).map((a) => a.nombre).join(", ")}` : ""}` : `#${t.id} · ${t.asunto || "(sin asunto)"}\n   ${estado(t)} · Creado ${fecha(t.creado)}${t.abierto ? "" : ` · Resuelto ${fecha(t.cerrado)}`}`; }).join("\n\n")}\n\n${cierreTxt}\n\nSaludos,\n${yo.nombre}\nCustomer Success · GeoVictoria`;
 
   function pdf() {
     const w = window.open("", "_blank");
@@ -79,7 +92,7 @@ export function RespuestaCliente({ tickets, yo, onClose }: { tickets: TicketSopo
     const to = paraTxt.split(/[,;\s]+/).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
     try {
       await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([cuerpo], { type: "text/html" }), "text/plain": new Blob([texto], { type: "text/plain" }) })]);
-      setAviso("Abrimos Outlook con los destinatarios y el asunto. Haz clic en el cuerpo del correo y pega con Ctrl+V: queda en Aptos 12 con la tabla de casos.");
+      setAviso(`Abrimos Outlook con los destinatarios y el asunto. Haz clic en el cuerpo del correo y pega con Ctrl+V: queda en Aptos 12 con la tabla de casos.${adjuntos.length ? ` Antes de enviar, adjunta ${adjuntos.length === 1 ? "el documento de Soporte" : `los ${adjuntos.length} documentos de Soporte`} (botón «Descargar adjuntos»).` : ""}`);
       window.open(outlookWebUrl({ subject: asunto, text: "", html: "" }, to, []), "_blank", "noopener,noreferrer");
     } catch {
       setAviso("No pudimos copiar con formato; abrimos Outlook con el texto del correo.");
@@ -102,7 +115,7 @@ export function RespuestaCliente({ tickets, yo, onClose }: { tickets: TicketSopo
               ))}
             </div>
             <div className="rc-ia">
-              <div><b>Resultado de cada ticket</b><small className="muted">Leemos lo que pidió el cliente y lo que respondió Soporte en Zoho Desk, y la IA redacta el resultado para el cliente. Puedes editarlo.</small></div>
+              <div><b>Solución de cada ticket</b><small className="muted">Leemos en Zoho Desk lo que pidió el cliente, la resolución y la respuesta de cierre de Soporte, y la IA explica la solución en palabras simples para el cliente. También traemos los documentos que dejó Soporte. Puedes editar todo.</small></div>
               <button className="btn btn-blue btn-sm" onClick={redactar} disabled={redactando || !lista.length}>{redactando ? "Leyendo los tickets…" : hayCasos ? "Volver a redactar" : "✨ Redactar con la respuesta de Soporte"}</button>
             </div>
             {hayCasos && (
@@ -111,8 +124,18 @@ export function RespuestaCliente({ tickets, yo, onClose }: { tickets: TicketSopo
                   <div key={t.deskId} className="rc-caso">
                     <b>#{t.id} · {estado(t)}</b>
                     <label>Lo que pidió el cliente<textarea className="f" rows={2} value={casos[t.deskId].solicitud} onChange={(e) => setCaso(t.deskId, "solicitud", e.target.value)} /></label>
-                    <label>Respuesta de Soporte <small className="muted">(interna, no va al cliente)</small><textarea className="f" rows={2} value={casos[t.deskId].respuesta} onChange={(e) => setCaso(t.deskId, "respuesta", e.target.value)} /></label>
-                    <label>Resultado para el cliente<textarea className="f" rows={3} value={casos[t.deskId].mensaje} onChange={(e) => setCaso(t.deskId, "mensaje", e.target.value)} /></label>
+                    <label>Solución de Soporte <small className="muted">(interna, no va al cliente)</small><textarea className="f" rows={2} value={casos[t.deskId].respuesta} onChange={(e) => setCaso(t.deskId, "respuesta", e.target.value)} /></label>
+                    <label>Solución explicada para el cliente<textarea className="f" rows={4} value={casos[t.deskId].mensaje} onChange={(e) => setCaso(t.deskId, "mensaje", e.target.value)} /></label>
+                    {casos[t.deskId].adjuntos.length > 0 ? (
+                      <div className="rc-adj"><span>Documentos que dejó Soporte</span>
+                        {casos[t.deskId].adjuntos.map((a) => (
+                          <div key={a.ruta} className="rc-adj-i">
+                            <input type="checkbox" aria-label={`Incluir ${a.nombre}`} checked={!sinAdj[a.ruta]} onChange={(e) => setSinAdj((x) => ({ ...x, [a.ruta]: !e.target.checked }))} />
+                            <a href={urlAdj(a)} download={a.nombre}>📎 {a.nombre}</a><small className="muted">{kb(a.tam)}</small>
+                          </div>
+                        ))}
+                      </div>
+                    ) : <small className="muted">Soporte no dejó documentos adjuntos en este ticket.</small>}
                   </div>
                 ))}
               </div>
@@ -122,6 +145,7 @@ export function RespuestaCliente({ tickets, yo, onClose }: { tickets: TicketSopo
             <label className="am-f">Para <small className="muted">(contactos que abrieron los tickets; puedes cambiarlos)</small><input className="f" value={paraTxt} onChange={(e) => setPara(e.target.value)} placeholder="correo@cliente.com" /></label>
             <div className="rc-prev" aria-label="Vista previa" dangerouslySetInnerHTML={{ __html: cuerpo }} />
             <div className="rc-actions">
+              {adjuntos.length > 0 && <button className="btn btn-ghost" onClick={bajarTodos}>Descargar adjuntos ({adjuntos.length})</button>}
               <button className="btn btn-secondary" onClick={pdf} disabled={!lista.length}>Descargar PDF</button>
               <button className="btn btn-primary" onClick={correo} disabled={!lista.length}>Enviar por correo (Outlook)</button>
             </div>

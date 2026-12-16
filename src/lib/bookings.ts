@@ -44,14 +44,44 @@ function fmt(ms: number) {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${p(d.getUTCDate())}-${MES[d.getUTCMonth()]}-${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:00`;
 }
-/** "18-Dec-2026 10:30:00" (hora de Colombia) → ISO con -05:00 */
-export function aIso(s: string): string | null {
-  const m = /^(\d{1,2})-([A-Za-z]{3})-(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(String(s ?? "").trim());
-  if (!m) return null;
-  const mi = MES.findIndex((x) => x.toLowerCase() === m[2].toLowerCase());
-  if (mi < 0) return null;
-  const p = (n: string | number) => String(n).padStart(2, "0");
-  return `${m[3]}-${p(mi + 1)}-${p(m[1])}T${p(m[4])}:${m[5]}:${m[6] ?? "00"}-05:00`;
+/** Diferencia con UTC (en minutos) de una zona horaria IANA en un instante dado. */
+function offsetMin(tz: string, utcMs: number): number | null {
+  try {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })
+      .formatToParts(new Date(utcMs)).map((x) => [x.type, x.value]));
+    const asUtc = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour % 24, +parts.minute, +parts.second);
+    return Math.round((asUtc - utcMs) / 60000);
+  } catch { return null; }
+}
+/**
+ * Fecha de Bookings → ISO con su desfase real. Acepta "18-Dec-2026 10:30:00" o "2026-12-18 10:30:00".
+ * `tz` es la zona en la que viene la hora (Bookings da start_time en la zona del CSS, que puede ser Chile).
+ * Sin zona, se asume hora de Colombia.
+ */
+export function aIso(s: string, tz?: string): string | null {
+  const t = String(s ?? "").trim();
+  let y: number, mo: number, d: number, h: number, mi: number, se: number;
+  const a = /^(\d{1,2})-([A-Za-z]{3})-(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(t);
+  const b = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(t);
+  if (a) {
+    const m = MES.findIndex((x) => x.toLowerCase() === a[2].toLowerCase());
+    if (m < 0) return null;
+    [y, mo, d, h, mi, se] = [+a[3], m, +a[1], +a[4], +a[5], +(a[6] ?? 0)];
+  } else if (b) {
+    [y, mo, d, h, mi, se] = [+b[1], +b[2] - 1, +b[3], +b[4], +b[5], +(b[6] ?? 0)];
+  } else return null;
+  const local = Date.UTC(y, mo, d, h, mi, se);
+  let off = -300; // Colombia
+  if (tz) { const o1 = offsetMin(tz, local); if (o1 !== null) { const o2 = offsetMin(tz, local - o1 * 60000); off = o2 ?? o1; } }
+  const ms = local - off * 60000;
+  const bog = new Date(ms - 5 * 3600_000);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${bog.getUTCFullYear()}-${p(bog.getUTCMonth() + 1)}-${p(bog.getUTCDate())}T${p(bog.getUTCHours())}:${p(bog.getUTCMinutes())}:${p(bog.getUTCSeconds())}-05:00`;
+}
+/** Inicio de una cita en hora de Colombia, usando la zona que informa Bookings. */
+export function inicioCita(x: Record<string, unknown>): string | null {
+  const c = x.customer_booking_start_time ? aIso(String(x.customer_booking_start_time), String(x.customer_booking_time_zone ?? "") || undefined) : null;
+  return c ?? aIso(String(x.start_time ?? ""), String(x.time_zone ?? "") || undefined);
 }
 
 export type Cita = { booking_id: string; start_time: string; inicio: string | null; duracion?: string; staff_name?: string; service_name?: string; status?: string };
@@ -82,7 +112,7 @@ export async function citasDelCliente(q: { email: string; emails?: string[]; tel
       if (!okMail && !okTel) continue;
       if (/cancel/i.test(String(x.status ?? ""))) continue;
       out.push({
-        booking_id: String(x.booking_id ?? ""), start_time: String(x.start_time ?? ""), inicio: aIso(String(x.start_time ?? "")),
+        booking_id: String(x.booking_id ?? ""), start_time: String(x.start_time ?? ""), inicio: inicioCita(x),
         duracion: x.duration ? String(x.duration) : undefined, staff_name: x.staff_name ? String(x.staff_name) : undefined,
         service_name: x.service_name ? String(x.service_name) : undefined, status: x.status ? String(x.status) : undefined,
       });
@@ -112,5 +142,5 @@ export async function probarBookings(): Promise<Record<string, unknown>> {
   });
   const j = (await r.json().catch(() => ({}))) as { response?: { returnvalue?: { response?: Raw[] }; status?: string; errormessage?: string } };
   const list = j.response?.returnvalue?.response ?? [];
-  return { activo: true, http: r.status, estado: j.response?.status ?? null, error: j.response?.errormessage ?? null, citas: list.length, campos: list[0] ? Object.keys(list[0]).sort() : [], ejemploInicio: list[0]?.start_time ?? null, inicioLeido: list[0] ? aIso(String(list[0].start_time ?? "")) : null };
+  return { activo: true, http: r.status, estado: j.response?.status ?? null, error: j.response?.errormessage ?? null, citas: list.length, campos: list[0] ? Object.keys(list[0]).sort() : [], ejemploInicio: list[0]?.start_time ?? null, inicioLeido: list[0] ? inicioCita(list[0]) : null, zona: list[0]?.time_zone ?? null, zonaCliente: list[0]?.customer_booking_time_zone ?? null };
 }

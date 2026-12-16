@@ -22,7 +22,7 @@ export type Analisis = {
 /** Revisa un lote de filas contra Zoho: qué cuenta corresponde y si el contacto ya existe. No escribe nada. */
 export async function POST(req: Request) {
   try {
-    const { auth } = await authActualizador(false);
+    const { auth } = await authActualizador(false, true);
     const p = Body.safeParse(await req.json().catch(() => null));
     if (!p.success) return Response.json({ error: "Datos del archivo inválidos." }, { status: 400 });
     const filas = p.data.filas;

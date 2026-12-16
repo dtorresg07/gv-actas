@@ -17,3 +17,11 @@ export function colaboradorPermitido(email: string | null | undefined): boolean 
   const l = local(email);
   return lista().some((e) => local(e) === l);
 }
+
+/** Quienes pueden usar el Actualizador de datos (cargar Excel y escribir contactos en Zoho CRM). */
+const ACTUALIZADOR = ["dtorresg@geovictoria.com", "ctoro@geovictoria.com", "lpachon@geovictoria.com"];
+export function puedeActualizar(email: string | null | undefined): boolean {
+  if (!email) return false;
+  const l = local(email);
+  return (process.env.ACTUALIZADOR_PERMITIDOS ? process.env.ACTUALIZADOR_PERMITIDOS.split(",") : ACTUALIZADOR).some((e) => local(e.trim()) === l);
+}

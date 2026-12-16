@@ -18,7 +18,7 @@ const Body = z.object({ cambios: z.array(Cambio).min(1).max(100) });
 /** Crea o actualiza en Zoho CRM los contactos confirmados por la persona. */
 export async function POST(req: Request) {
   try {
-    const { auth, user } = await authActualizador(true);
+    const { auth, user } = await authActualizador(true, true);
     const p = Body.safeParse(await req.json().catch(() => null));
     if (!p.success) return Response.json({ error: p.error.issues[0]?.message ?? "Datos inválidos." }, { status: 400 });
     const resultados = await aplicarCambios(auth, p.data.cambios);

@@ -8,7 +8,7 @@ function list(v: string | undefined, fallback: string[]): string[] {
 
 export const config = {
   /** Dominios autorizados. Spec: geovictoria.com. Se puede ampliar vía ALLOWED_EMAIL_DOMAINS. */
-  allowedDomains: list(process.env.ALLOWED_EMAIL_DOMAINS, ["geovictoria.com", "geo-victoria.com"]),
+  allowedDomains: list(process.env.ALLOWED_EMAIL_DOMAINS, ["geovictoria.com", "geovictoria.pro", "geo-victoria.com"]),
 
   anthropic: {
     apiKey: process.env.ANTHROPIC_API_KEY ?? "",

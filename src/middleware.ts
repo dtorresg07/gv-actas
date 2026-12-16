@@ -6,7 +6,7 @@ import { colaboradorPermitido } from "./lib/colaboradores";
  * Bloquea toda la app (páginas y APIs) salvo /login y /api/auth.
  * Re-valida el dominio del token por si cambia la configuración de dominios.
  */
-const allowed = (process.env.ALLOWED_EMAIL_DOMAINS ?? "geovictoria.com,geo-victoria.com")
+const allowed = (process.env.ALLOWED_EMAIL_DOMAINS ?? "geovictoria.com,geovictoria.pro,geo-victoria.com")
   .split(",").map((d) => d.trim().toLowerCase()).filter(Boolean);
 
 export default withAuth({

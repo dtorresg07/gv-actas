@@ -4,7 +4,7 @@ import type { Acta, MeetingSummary } from "@/lib/types";
 import { emailMessage, mailtoUrl, outlookWebUrl, teamsMessage, teamsUrl, whatsappMessage, whatsappUrl, type Message } from "@/lib/acta/messages";
 
 type Kind = "correo" | "whatsapp" | "teams";
-const isGV = (e: string) => /@(geovictoria|geo-victoria)\.com$/i.test(e);
+const isGV = (e: string) => /@(geovictoria\.(com|pro)|geo-victoria\.com)$/i.test(e);
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** Copia texto y, si se puede, también HTML (para que Outlook o Teams conserven el formato al pegar). */

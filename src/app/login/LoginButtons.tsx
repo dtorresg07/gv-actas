@@ -7,6 +7,8 @@ const ERRORS: Record<string, string> = {
   CodigoInvalido: "El código no es correcto. Revísalo e intenta de nuevo.",
   CodigoVencido: "El código venció o ya se usó. Pide uno nuevo.",
   DemasiadosIntentos: "Demasiados intentos con ese código. Pide uno nuevo.",
+  NoAutorizado: "Tu correo no tiene acceso como colaborador. Si deberías tenerlo, escríbele a Daniela Torres (Customer Success).",
+  CodigoRequerido: "Para entrar necesitas el código que te enviamos a tu correo.",
   DominioNoPermitido: "Este generador es solo para el equipo de GeoVictoria. Usa tu correo @geovictoria.com.",
   ClaveIncorrecta: "La clave del equipo no es correcta. Pídela a quien administra la herramienta.",
 };

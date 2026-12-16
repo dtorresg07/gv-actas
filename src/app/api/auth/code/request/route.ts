@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 import { isAllowedEmail } from "@/lib/config";
 import { codigoActivo } from "@/lib/loginMode";
+import { colaboradorPermitido } from "@/lib/colaboradores";
 import { OTP_COOKIE, createChallenge, readChallenge, sendCode, tooSoon } from "@/lib/otp";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +18,10 @@ export async function POST(req: Request) {
   const { email, name } = parsed.data;
   if (!isAllowedEmail(email)) {
     return Response.json({ error: "Este generador es solo para el equipo de GeoVictoria. Usa tu correo @geovictoria.com." }, { status: 403 });
+  }
+
+  if (!colaboradorPermitido(email)) {
+    return Response.json({ error: "Tu correo no tiene acceso como colaborador. Si deberías tenerlo, escríbele a Daniela Torres (Customer Success)." }, { status: 403 });
   }
 
   const jar = cookies();

@@ -12,6 +12,7 @@ const ERRORS: Record<string, string> = {
   DominioNoPermitido: "Este generador es solo para cuentas corporativas de GeoVictoria. Ingresa con tu correo de la empresa.",
   NoVerificado: "Tu correo aún no está verificado. Verifícalo con tu proveedor e intenta de nuevo.",
   ClaveIncorrecta: "La clave del equipo no es correcta.",
+  NoAutorizado: "Tu correo no tiene acceso como colaborador. Si deberías tenerlo, escríbele a Daniela Torres (Customer Success).",
   CodigoRequerido: "Para entrar necesitas el código que te enviamos a tu correo de GeoVictoria.",
   SesionVencida: "Por seguridad, ahora el ingreso se confirma con un código enviado a tu correo. Vuelve a entrar.",
   CodigoInvalido: "El código no es correcto. Revísalo e intenta de nuevo.",

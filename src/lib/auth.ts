@@ -44,6 +44,7 @@ if (process.env.GOOGLE_CLIENT_ID) {
  */
 export { codigoActivo } from "./loginMode";
 import { codigoActivo } from "./loginMode";
+import { colaboradorPermitido } from "./colaboradores";
 /** Modo vigente en esta solicitud (se lee en cada request: agregar SMTP_USER/SMTP_PASS lo activa sin recompilar). */
 export const loginModeNow = (): "code" | "email" => (codigoActivo() ? "code" : "email");
 /** Se lee en cada solicitud (no al compilar), para que agregar o quitar ACCESS_KEY tenga efecto de inmediato. */
@@ -68,6 +69,7 @@ function sameText(a: string, b: string): boolean {
         const email = (c?.email ?? "").trim().toLowerCase();
         if (codigoActivo()) throw new Error("CodigoRequerido");
         if (!/^[^\s@]+@[^\s@]+$/.test(email) || !isAllowedEmail(email)) throw new Error("DominioNoPermitido");
+        if (!colaboradorPermitido(email)) throw new Error("NoAutorizado");
         if (accessKeyRequired() && !sameText(c?.key ?? "", process.env["ACCESS_KEY"] ?? "")) throw new Error("ClaveIncorrecta");
         return { id: email, email, name: nameFrom(c?.name, email) };
       },
@@ -81,6 +83,7 @@ function sameText(a: string, b: string): boolean {
       async authorize(c, req) {
         const email = (c?.email ?? "").trim().toLowerCase();
         if (!isAllowedEmail(email)) return null;
+        if (!colaboradorPermitido(email)) throw new Error("NoAutorizado");
         const headers = (req as { headers?: Record<string, string> } | undefined)?.headers;
         const challenge = readChallenge(cookieFromHeader(headers?.cookie));
         const result = verifyCode(challenge, email, c?.code ?? "");
@@ -120,7 +123,8 @@ export const authOptions: NextAuthOptions = {
       // Google: además del correo, exige que la cuenta esté verificada.
       const verified = (profile as { email_verified?: boolean } | undefined)?.email_verified;
       if (verified === false) return "/login?error=NoVerificado";
-      return isAllowedEmail(email) ? true : "/login?error=DominioNoPermitido";
+      if (!isAllowedEmail(email)) return "/login?error=DominioNoPermitido";
+      return colaboradorPermitido(email) ? true : "/login?error=NoAutorizado";
     },
     async jwt({ token, user, account }) {
       if (user) {
@@ -152,7 +156,7 @@ export type SessionUser = { name: string; email: string };
 export async function requireUser(): Promise<SessionUser> {
   const session = await getServerSession(authOptions);
   const email = session?.user?.email ?? "";
-  if (!session || !isAllowedEmail(email) || !sesionVerificada((session as unknown as { via?: string }).via)) {
+  if (!session || !isAllowedEmail(email) || !colaboradorPermitido(email) || !sesionVerificada((session as unknown as { via?: string }).via)) {
     throw new HttpError(401, "No autorizado");
   }
   return { name: session.user?.name ?? email.split("@")[0], email };

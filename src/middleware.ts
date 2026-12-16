@@ -1,5 +1,6 @@
 import { withAuth } from "next-auth/middleware";
 import { codigoActivo } from "./lib/loginMode";
+import { colaboradorPermitido } from "./lib/colaboradores";
 
 /**
  * Bloquea toda la app (páginas y APIs) salvo /login y /api/auth.
@@ -14,6 +15,7 @@ export default withAuth({
     authorized: ({ token }) => {
       const email = (token?.email as string | undefined)?.toLowerCase() ?? "";
       if (!allowed.includes(email.split("@")[1] ?? "")) return false;
+      if (!colaboradorPermitido(email)) return false;
       // Con el código por correo activo, las sesiones abiertas sin verificar (solo correo) dejan de valer.
       const via = (token?.via as string | undefined) ?? "";
       return !codigoActivo() || (!!via && via !== "email-only" && via !== "desconocido");

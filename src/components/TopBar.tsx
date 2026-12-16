@@ -1,4 +1,5 @@
 "use client";
+import { ConexionGate } from "./ConexionGate";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { Bell } from "./Bell";
@@ -9,6 +10,7 @@ export function TopBar({ name, email, section = "Generador de actas" }: { name: 
   return (
     <>
     <SideNav />
+    <ConexionGate />
     <header className="topbar">
       <Link href="/" className="brand">
         <img src="/brand/logo-full-color.svg" alt="GeoVictoria" />

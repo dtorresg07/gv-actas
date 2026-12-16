@@ -2351,7 +2351,16 @@ async function initConn(){
   try{const g=JSON.parse(sessionStorage.getItem("gv_guest")||"null");if(g&&g.email){enterGuest(g);return}}catch(e){}
   // Colaborador con sesión en la app (correo corporativo): no se muestra la opción "Soy cliente".
   try{const r=await fetch("/api/auth/session",{cache:"no-store",credentials:"same-origin"});const j=r.ok?await r.json():null;
-    if(j&&j.user&&j.user.email){document.body.classList.add("colab");const gb=$("#guestBox"),go=document.querySelector(".gw-or");if(gb)gb.hidden=true;if(go)go.hidden=true;}}catch(e){}
+    if(j&&j.user&&j.user.email){document.body.classList.add("colab");const gb=$("#guestBox"),go=document.querySelector(".gw-or");if(gb)gb.hidden=true;if(go)go.hidden=true;
+      // Solo colaboradores autorizados y con Samu y Zoho sincronizados entran a la Mesa.
+      const est=async u=>{const x=await fetch(u,{cache:"no-store",credentials:"same-origin"});if(x.status===401){location.href="/login?callbackUrl=%2Fmesa";throw 0}return x.ok?x.json():null};
+      const [sa,zo]=await Promise.all([est("/api/samu/status"),est("/api/zoho/status")]);
+      if((sa&&sa.connected===false)||(zo&&zo.connected===false&&zo.mode!=="off")){location.href="/";return}
+    }else{
+      // Sin sesión en la app: la opción de colaborador pide entrar primero con su correo y código.
+      const t=document.querySelector(".gw-team");
+      if(t)t.innerHTML=`<div class="gw-top"><span class="gw-ic b"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span><div><span class="gw-tag b">Soy colaborador</span><h3>Entra con tu correo de GeoVictoria</h3><p>Para usar la Mesa como colaborador, primero inicia sesión en la plataforma y sincroniza tus apps (Samu y Zoho CRM).</p></div></div><div class="line"><a class="btn" href="/login?callbackUrl=%2Fmesa">Iniciar sesión como colaborador</a></div>`;
+    }}catch(e){if(e===0)return}
   renderConn();
   if(!mcp){openGate();return}
   try{if(window.GV_RT.autoConnect&&await window.GV_RT.autoConnect()){await Promise.all([checkZoho(),checkMs()]);if(conn.zoho.state==="ok"&&conn.ms.state==="ok"){closeGate();return}}}catch(e){}

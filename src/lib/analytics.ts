@@ -45,7 +45,11 @@ export async function filasInforme(empresas: string[], mes: string): Promise<Rec
   const url = `${a.base}/workspaces/${WORKSPACE}/views/${VISTA}/data?CONFIG=${encodeURIComponent(JSON.stringify(CONFIG))}`;
   const r = await fetch(url, { headers: { Authorization: `Zoho-oauthtoken ${a.token}`, "ZANALYTICS-ORGID": a.orgId }, cache: "no-store" });
   const txt = await r.text();
-  if (!r.ok) throw Object.assign(new Error(`Zoho Analytics respondió ${r.status}: ${txt.slice(0, 300)}`), { name: "AnalyticsError" });
+  if (!r.ok) {
+    const c = await analyticsActivo();
+    if (txt.includes("7301") || txt.includes("SECURITY_NOT_PERMITTED")) throw Object.assign(new Error(`La cuenta que conectó Zoho Analytics (${c?.email ?? "sin datos"}) no tiene permiso para exportar la vista «Tickets por Cliente (CSS)». Pide al dueño de la vista en Analytics que la comparta con permiso de exportar, o que alguien con ese permiso vuelva a conectar Analytics.`), { name: "AnalyticsError" });
+    throw Object.assign(new Error(`Zoho Analytics respondió ${r.status}: ${txt.slice(0, 300)}`), { name: "AnalyticsError" });
+  }
   return aFilas(JSON.parse(txt));
 }
 /** La API de Analytics devuelve {data:[…]} o {response:{result:{column_order,rows}}} según la versión. */

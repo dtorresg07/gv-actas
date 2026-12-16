@@ -18,7 +18,9 @@ const me = { name: "Daniela Torres" };
 test("correo: asunto, secciones y tabla", () => {
   const m = emailMessage(acta, me);
   assert.match(m.subject!, /Acta de seguimiento: Turnos – Acme · 2 de diciembre de 2026/);
-  assert.match(m.text, /COMPROMISOS Y PRÓXIMOS PASOS\n• Enviar la planilla — Responsable: Lucía · Fecha: 05\/12\/2026/);
+  assert.match(m.text, /COMPROMISOS Y PRÓXIMOS PASOS\n1\. Enviar la planilla\n   Responsable: Lucía \| Fecha: 05\/12\/2026/);
+  assert.match(m.html, /font-family:Aptos/);
+  assert.match(m.html, /<table[^>]*>.*Compromiso.*Responsable.*Fecha/);
   assert.match(m.html, /<b>Turnos nocturnos:<\/b> se revisó la planilla/);
   assert.match(outlookWebUrl(m, ["c@acme.com"], []), /^https:\/\/outlook\.office\.com\/mail\/deeplink\/compose\?subject=.*to=c%40acme\.com/);
 });

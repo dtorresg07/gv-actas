@@ -50,6 +50,7 @@ export async function POST(req: Request) {
     const { gestion, actividades } = await syncGestion(auth, {
       meetingId: acta.meetingId, account, meetingIso: meeting.date,
       generadoPor: user.name, ownerEmail: user.email, comentarios: resumenActa(acta),
+      tipoActa: acta.tipo, presencial: !!acta.lugar || manual,
       tasks: toCrmTasks({ ...acta, cliente: account.name }, selected),
     });
     if (gestion.id) await markGestion(acta.meetingId, { id: gestion.id, empresa: account, por: user.name, at: new Date().toISOString() }).catch(() => {});

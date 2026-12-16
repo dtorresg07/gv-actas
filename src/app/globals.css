@@ -805,3 +805,5 @@ body:has(.sidenav) .topbar { margin-left: -232px; }
 .login-bot .robot { filter: drop-shadow(0 12px 20px rgba(150,90,0,.35)); }
 @media (max-width: 1100px) { .login-bot { width: 150px; height: 150px; top: 14%; } .login-bot .robot { width: 110px; height: 110px; } }
 .cli-sincss { text-align: left; font-size: 14px; }
+.a-tipo-crm { display: block; font-size: 11.5px; color: var(--text-muted); margin: 2px 0 4px; }
+@media print { .a-tipo-crm { display: none; } }

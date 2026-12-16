@@ -9,7 +9,7 @@ export const TOOL = {
   schema: {
     type: "object" as const,
     properties: {
-      tipo: { type: "string", enum: ["Acta de reunión", "Acta de seguimiento", "Acta de capacitación", "Acta de implementación", "Acta de kickoff"], description: "Tipo de reunión según lo contado. Si no es claro, Acta de reunión." },
+      tipo: { type: "string", enum: ["Acta de seguimiento", "Acta de reunión", "Acta de capacitación"], description: "Tipo de reunión según lo contado. Si no es claro, Acta de reunión." },
       objetivo: { type: "string", description: "Para qué fue la reunión, en una o dos frases. Vacío si no se puede deducir." },
       fecha: { type: "string", description: "Fecha de la reunión en AAAA-MM-DD si se dijo (resuelve 'hoy', 'ayer', 'el martes' con la fecha de referencia); vacío si no." },
       horaInicio: { type: "string", description: "Hora de inicio HH:MM (24 h) si se dijo; vacío si no." },

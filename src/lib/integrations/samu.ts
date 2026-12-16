@@ -101,7 +101,8 @@ export function normalizeMeeting(m: RawMeeting): MeetingSummary {
   const emails = [
     ...(m.participantEmails ?? []),
     ...(m.attendees ?? []).map((a) => a.email ?? ""),
-  ].map((e) => e.toLowerCase()).filter(Boolean);
+    ...(m.speakers ?? []).map((a) => a.email ?? ""),
+  ].map((e) => e.toLowerCase().trim()).filter((e, i, arr) => /@/.test(e) && arr.indexOf(e) === i);
   const external = emails.filter((e) => !isAllowedEmail(e));
   const domains = [...new Set(external.map((e) => e.split("@")[1]))];
   const host = typeof m.host === "string" ? m.host : m.host?.name;

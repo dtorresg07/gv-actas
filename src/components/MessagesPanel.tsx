@@ -36,8 +36,21 @@ export function MessagesPanel({ acta, meeting, user, kind }: { acta: Acta; meeti
   const html = edited[kind] === null ? auto.html : `<div>${esc(text).replace(/\n/g, "<br>")}</div>`;
   const msg: Message = { subject: subj, text, html };
 
-  const clientEmails = meeting.emails.filter((e) => !isGV(e));
-  const gvEmails = [...new Set([...meeting.emails.filter(isGV), user.email])].filter((e) => e.toLowerCase() !== user.email.toLowerCase());
+  // Todos los invitados (clientes y colaboradores) van en "Para"; quien envía no se incluye.
+  const invitados = useMemo(() => [...new Set([...meeting.emails, ...meeting.people.map((p) => p.email ?? "")].map((e) => e.trim().toLowerCase()).filter((e) => /@/.test(e) && e !== user.email.toLowerCase()))]
+    .sort((a, b) => Number(isGV(a)) - Number(isGV(b))), [meeting.emails, meeting.people, user.email]);
+  const [paraTxt, setParaTxt] = useState<string | null>(null);
+  const para = (paraTxt ?? invitados.join(", ")).split(/[,;\s]+/).map((e) => e.trim()).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+  const clientEmails = para;
+  const gvEmails: string[] = [];
+  const [pegar, setPegar] = useState(false);
+  /** Outlook no recibe formato por enlace: se copia el correo con formato (Aptos 12 y tabla) y se abre Outlook para pegarlo. */
+  async function abrirOutlook(url: string) {
+    const ok = await copy(text, html);
+    window.open(url, "_blank", "noopener,noreferrer");
+    setPegar(ok);
+    setTimeout(() => setPegar(false), 12000);
+  }
 
   async function doCopy(label: string, withHtml = true) {
     const ok = await copy(kind === "correo" && label === "asunto" ? subj : text, withHtml && label !== "asunto" ? html : undefined);
@@ -64,8 +77,8 @@ export function MessagesPanel({ acta, meeting, user, kind }: { acta: Acta; meeti
       {kind === "correo" && (
         <>
           <div className="msg-to">
-            <span><b>Para:</b> {clientEmails.length ? clientEmails.join(", ") : <i className="muted">sin correos del cliente en la invitación</i>}</span>
-            {gvEmails.length > 0 && <span><b>CC:</b> {gvEmails.join(", ")}</span>}
+            <label style={{ display: "grid", gap: 4, width: "100%" }}><span><b>Para</b> <small className="muted">(todos los invitados de la reunión: clientes y colaboradores; puedes agregar o quitar correos)</small></span>
+              <textarea className="search" rows={2} value={paraTxt ?? invitados.join(", ")} onChange={(e) => setParaTxt(e.target.value)} aria-label="Destinatarios" placeholder="correo@empresa.com, otro@empresa.com" /></label>
           </div>
           <label className="msg-subj">
             <b>Asunto</b>
@@ -85,9 +98,10 @@ export function MessagesPanel({ acta, meeting, user, kind }: { acta: Acta; meeti
         {kind === "correo" && (
           <>
             <button className="btn btn-primary" onClick={() => doCopy("correo")}>{copied === "correo" ? "¡Copiado!" : "Copiar con formato"}</button>
-            <a className="btn btn-blue" href={outlookWebUrl(msg, clientEmails, gvEmails)} target="_blank" rel="noopener noreferrer">Abrir en Outlook</a>
+            <button className="btn btn-blue" onClick={() => abrirOutlook(outlookWebUrl({ ...msg, text: "" }, clientEmails, gvEmails))}>Abrir en Outlook</button>
             <a className="btn btn-secondary" href={mailtoUrl(msg, clientEmails, gvEmails)}>Abrir en mi app de correo</a>
             <button className="btn btn-ghost btn-sm" onClick={() => doCopy("asunto", false)}>{copied === "asunto" ? "¡Asunto copiado!" : "Copiar asunto"}</button>
+            {pegar && <div className="notice ok" role="status" style={{ width: "100%" }}>Abrimos Outlook con los destinatarios y el asunto. <b>Haz clic en el cuerpo del correo y pega con Ctrl+V</b>: el texto queda en Aptos 12 y los compromisos en tabla.</div>}
           </>
         )}
         {kind === "whatsapp" && (

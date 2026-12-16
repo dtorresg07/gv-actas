@@ -1,3 +1,4 @@
+import { tipoContactoCrm, tipoTareaCrm } from "../crmTipos";
 import { config, emailVariants, isAllowedEmail } from "../config";
 import type { Acta, Acuerdo } from "../types";
 import { POR_DEFINIR, longDate, parseDMY } from "../acta/validate";
@@ -226,7 +227,7 @@ function isoWithOffset(iso: string): string | undefined {
  */
 export async function createFollowUpTask(
   auth: ZohoAuth,
-  input: { meetingId: string; account: { id: string; name: string }; meetingIso: string; generadoPor: string; ownerEmail: string; comentarios: string },
+  input: { meetingId: string; account: { id: string; name: string }; meetingIso: string; generadoPor: string; ownerEmail: string; comentarios: string; tipoActa?: string; presencial?: boolean },
 ): Promise<CrmResult> {
   const externalId = `${input.meetingId}:GA`;
   if (config.zoho.dryRun) return { externalId, status: "simulada", detalle: "Zoho no está configurado todavía: no se creó nada en CSS Tareas." };
@@ -238,15 +239,19 @@ export async function createFollowUpTask(
   if (!cssResp && cssNames.length) return { externalId, status: "error", detalle: `"CSS Responsable" es obligatorio y "${input.generadoPor}" no está en esa lista de Zoho.` };
   const ownerId = await findUserId(auth, input.ownerEmail).catch(() => undefined);
   const fecha = isoWithOffset(input.meetingIso);
+  // Tipo de tarea según el tipo de acta (seguimiento/reunión → acompañamiento; capacitación → Capacitación).
+  const pedido = tipoTareaCrm(input.tipoActa);
+  const tipoTarea = tipos.includes(pedido) ? pedido : "Gestión de acompañamiento";
+  const contacto = tipoContactoCrm(!!input.presencial);
 
   const record: Record<string, unknown> = {
-    Name: `Gestión de acompañamiento ${input.account.name}`.slice(0, 120),
+    Name: `${tipoTarea} ${input.account.name}`.slice(0, 120),
     Nombre_Empresa: { id: input.account.id },
     Estado_de_Reuni_n: "Realizado",
     // La referencia va siempre al final y completa: se recorta el resumen, nunca la referencia (evita duplicados).
     Comentarios: `${clipText(input.comentarios, 2000 - 40)}\n\nRef: GV-ACTA ${externalId}`,
-    ...(tipos.includes("Gestión de acompañamiento") ? { Tipo_de_gesti_n: "Gestión de acompañamiento" } : {}),
-    ...(tiposTarea.includes("Reunión Online") ? { Tipo_de_tareas: "Reunión Online" } : {}),
+    ...(tipos.includes(tipoTarea) ? { Tipo_de_gesti_n: tipoTarea } : {}),
+    ...(tiposTarea.includes(contacto) ? { Tipo_de_tareas: contacto } : tiposTarea.includes("Reunión Online") ? { Tipo_de_tareas: "Reunión Online" } : {}),
     ...(cssResp ? { CSS_Responsable: cssResp } : {}),
     ...(fecha ? { Fecha_Comprometida: fecha } : {}),
     ...(ownerId ? { Owner: { id: ownerId } } : {}),

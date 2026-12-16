@@ -69,8 +69,6 @@ const NOT_PRESENT = /no consta|mencionad[oa]|no se confirma|no se esperaba|no pa
 function tipoFrom(callType = "", title = ""): string {
   const t = normalize(`${callType} ${title}`);
   if (/capacitacion|masterclass|relatoria|entrenamiento|formacion/.test(t)) return "Acta de capacitación";
-  if (/kick ?off|kickoff|inicio de proyecto/.test(t)) return "Acta de kickoff";
-  if (/implementacion|implentacion|puesta en marcha/.test(t)) return "Acta de implementación";
   if (/seguimiento|revision|follow/.test(t)) return "Acta de seguimiento";
   return "Acta de reunión";
 }

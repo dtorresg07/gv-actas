@@ -1,4 +1,5 @@
 "use client";
+import { TIPOS_ACTA, tipoTareaCrm, tipoContactoCrm, urlTareaCss } from "@/lib/crmTipos";
 import { AccountPicker, type Account } from "./AccountPicker";
 import { MessagesPanel } from "./MessagesPanel";
 import { avisosChanged } from "./useAvisos";
@@ -12,7 +13,7 @@ import { Alert, Download, Send, X } from "./Icons";
 
 type CrmResult = { externalId: string; status: string; id?: string; detalle?: string };
 
-const TIPOS = ["Acta de capacitación", "Acta de reunión", "Acta de seguimiento", "Acta de implementación", "Acta de kickoff"];
+const TIPOS: string[] = [...TIPOS_ACTA];
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const longDate = (dmy: string) => {
   const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(dmy);
@@ -190,6 +191,24 @@ function Editor({ initial, meeting, user, guardada, vista, onRegenerate }: { ini
     !== JSON.stringify(seg.compromisos.map((c) => [c.id, c.compromiso, c.responsable, c.fecha]));
 
   const set = <K extends keyof Acta>(k: K, v: Acta[K]) => setA((x) => ({ ...x, [k]: v }));
+  /* Cargos del equipo GeoVictoria: se completan solos con el último cargo que alguien escribió para esa persona. */
+  const claveN = (n: string) => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim().split(" ").slice(0, 2).join(" ");
+  const [cargos, setCargos] = useState<Record<string, { cargo: string }>>({});
+  useEffect(() => { fetch("/api/equipo/cargos", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => d?.cargos && setCargos(d.cargos)).catch(() => {}); }, []);
+  useEffect(() => {
+    if (!Object.keys(cargos).length) return;
+    setA((x) => {
+      let cambio = false;
+      const gv = x.asistentesGV.map((p) => { const c = cargos[claveN(p.nombre)]?.cargo; if (c && c !== p.rol) { cambio = true; return { ...p, rol: c }; } return p; });
+      return cambio ? { ...x, asistentesGV: gv } : x;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cargos]);
+  const recordarCargo = (nombre: string, cargo: string) => {
+    if (nombre.trim().length < 3 || cargo.trim().length < 2 || cargos[claveN(nombre)]?.cargo === cargo.trim()) return;
+    setCargos((c) => ({ ...c, [claveN(nombre)]: { cargo: cargo.trim() } }));
+    fetch("/api/equipo/cargos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nombre, cargo }) }).catch(() => {});
+  };
   const setPerson = (key: "asistentesCliente" | "asistentesGV", i: number, patch: Partial<Asistente>) =>
     setA((x) => ({ ...x, [key]: x[key].map((p, j) => (j === i ? { ...p, ...patch } : p)) }));
   const setAcuerdo = (i: number, patch: Partial<Acuerdo>) =>
@@ -237,7 +256,7 @@ function Editor({ initial, meeting, user, guardada, vista, onRegenerate }: { ini
         <div key={i} className="inline nowrap">
           <input className="f" style={{ flex: "1 1 45%" }} value={p.nombre} onChange={(e) => setPerson(key, i, { nombre: e.target.value })} aria-label="Nombre" />
           <span>–</span>
-          <input className="f" style={{ flex: "1 1 55%" }} value={p.rol} placeholder="Rol" onChange={(e) => setPerson(key, i, { rol: e.target.value })} aria-label="Rol" />
+          <input className="f" style={{ flex: "1 1 55%" }} value={p.rol} placeholder={key === "asistentesGV" ? "Cargo" : "Rol"} onChange={(e) => setPerson(key, i, { rol: e.target.value })} onBlur={key === "asistentesGV" ? () => recordarCargo(p.nombre, p.rol) : undefined} aria-label={key === "asistentesGV" ? "Cargo" : "Rol"} title={key === "asistentesGV" ? "El cargo se recuerda para las próximas actas de esta persona" : undefined} />
           <button className="x" title="Quitar" onClick={() => set(key, a[key].filter((_, j) => j !== i))}><X /></button>
         </div>
       ))}
@@ -266,7 +285,7 @@ function Editor({ initial, meeting, user, guardada, vista, onRegenerate }: { ini
             {vista === "guardada"
               ? meeting.platformShort === "Presencial" ? <><b>Acta manual de reunión presencial</b> creada el {fmtWhen(guardada.generadaAt)} ({guardada.generadaPor}). Los cambios se guardan solos.</> : <><b>Estás viendo el acta que ya se generó</b> el {fmtWhen(guardada.generadaAt)} ({guardada.generadaPor}). No se volvió a generar.{guardada.local ? " Guardada en este navegador." : ""}</>
               : <><b>Acta generada y guardada.</b> La próxima vez se abrirá esta versión.</>}
-            {guardada.gestion && <> Ya está registrada en CSS Tareas para {guardada.gestion.empresa.name}.</>}
+            {guardada.gestion && <> Ya está registrada en CSS Tareas para {guardada.gestion.empresa.name}. <a href={urlTareaCss(guardada.gestion.id)} target="_blank" rel="noopener noreferrer">Ver la tarea ↗</a></>}
             <small className="muted"> {saved.state === "saving" ? "Guardando cambios…" : saved.state === "ok" && saved.at ? `Cambios guardados · ${fmtWhen(saved.at)}` : saved.state === "err" ? "No se pudieron guardar los últimos cambios." : ""}</small>
           </span>
         </div>
@@ -288,6 +307,7 @@ function Editor({ initial, meeting, user, guardada, vista, onRegenerate }: { ini
                 <select className="f a-tipo" value={a.tipo} onChange={(e) => set("tipo", e.target.value)} aria-label="Tipo de acta">
                   {[...new Set([...TIPOS, a.tipo])].map((t) => <option key={t}>{t}</option>)}
                 </select>
+                <small className="a-tipo-crm no-print" title="Cómo queda registrada la reunión en Zoho CRM">En Zoho CRM: Tipo de tarea «{tipoTareaCrm(a.tipo)}» · {tipoContactoCrm(meeting.platformShort === "Presencial" || !!a.lugar)}</small>
                 <input className="f a-title" value={a.titulo} onChange={(e) => set("titulo", e.target.value)} aria-label="Título" />
                 {a.lugar !== undefined && (
                   <div className="a-sub"><input className="f" style={{ width: 300, textAlign: "right" }} value={a.lugar} placeholder="Lugar o dirección" onChange={(e) => set("lugar", e.target.value)} aria-label="Lugar o dirección" /></div>
@@ -486,7 +506,7 @@ function CrmCard({ acta, prev, onAccount, meetingPlatform }: { acta: Acta; prev:
   const [err, setErr] = useState<string | null>(null);
   const [zoho, setZoho] = useState<{ mode: "user" | "team" | "off"; connected: boolean; canWrite?: boolean } | null>(null);
   const [account, setAccount] = useState<Account | null>(prev ? { id: prev.empresa.id, name: prev.empresa.name } : null);
-  const [gestion, setGestion] = useState<{ status: string; detalle?: string; empresa: string } | null>(prev ? { status: "omitida", empresa: prev.empresa.name } : null);
+  const [gestion, setGestion] = useState<{ status: string; detalle?: string; empresa: string; id?: string } | null>(prev ? { status: "omitida", empresa: prev.empresa.name, id: prev.id } : null);
   // Si la reunión ya tiene su gestión (guardada en la app), no se vuelve a disparar.
   const gestionSent = useRef<string | null>(prev ? acta.meetingId : null);
   const [checked, setChecked] = useState(false);
@@ -515,7 +535,7 @@ function CrmCard({ acta, prev, onAccount, meetingPlatform }: { acta: Acta; prev:
       if (g) {
         gestionSent.current = acta.meetingId;
         if (g.empresa?.id) setAccount({ id: g.empresa.id, name: g.empresa.name });
-        setGestion({ status: "omitida", empresa: g.empresa?.name ?? prev?.empresa.name ?? "" });
+        setGestion({ status: "omitida", empresa: g.empresa?.name ?? prev?.empresa.name ?? "", id: (g as { id?: string }).id ?? prev?.id });
         setYa(g.actividades ?? []);
       }
     }).catch(() => {}).finally(() => setChecked(true));
@@ -603,10 +623,11 @@ function CrmCard({ acta, prev, onAccount, meetingPlatform }: { acta: Acta; prev:
       {gestion && (
         <div className={`gestion ${gestion.status}`}>
           <span className="gestion-dot" aria-hidden="true" />
-          <span><b>Gestión de acompañamiento {gestion.empresa}</b>
+          <span><b>{tipoTareaCrm(acta.tipo)} {gestion.empresa}</b>
             <small>{gestion.status === "enviando" ? "Registrando en CSS Tareas…" : gestion.status === "creada" ? "Registrada en CSS Tareas como Realizado." : gestion.status === "omitida" ? "Ya estaba registrada para esta reunión: no se vuelve a crear." : gestion.status === "simulada" ? "Modo prueba: no se creó." : `No se pudo registrar: ${gestion.detalle ?? "error"}`}</small>
           </span>
           {gestion.status === "error" && <button className="link-btn" onClick={() => { gestionSent.current = null; setZoho((z) => (z ? { ...z } : z)); }}>Reintentar</button>}
+          {gestion.id && gestion.status !== "error" && <a className="btn btn-secondary btn-sm" href={urlTareaCss(gestion.id)} target="_blank" rel="noopener noreferrer">Ver la tarea en CSS Tareas ↗</a>}
         </div>
       )}
       {valid.length > 0 && <div className="stack">

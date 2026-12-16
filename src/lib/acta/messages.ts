@@ -35,25 +35,26 @@ export function emailMessage(a: Acta, sender: { name: string }): Message {
   if (acuerdos.length) { lines.push("ACUERDOS"); acuerdos.forEach((t) => lines.push(`• ${t}`)); lines.push(""); }
   if (comp.length) {
     lines.push("COMPROMISOS Y PRÓXIMOS PASOS");
-    comp.forEach((c) => lines.push(`• ${c.compromiso} — Responsable: ${c.responsable} · Fecha: ${c.fecha}`));
+    comp.forEach((c, i) => lines.push(`${i + 1}. ${c.compromiso}\n   Responsable: ${c.responsable} | Fecha: ${c.fecha}`));
     lines.push("");
   }
   lines.push("Si algo no quedó como lo conversamos, respóndannos este correo y lo ajustamos.", "", "Saludos,", sender.name, "GeoVictoria");
   const text = lines.join("\n");
 
-  const h = (t: string) => `<p style="margin:18px 0 6px;font-weight:700;color:#00aff2;font-size:12px;letter-spacing:.06em">${esc(t)}</p>`;
-  const ul = (items: string[]) => `<ul style="margin:0;padding-left:20px">${items.map((t) => { const [k, v] = split(t); return `<li style="margin:0 0 4px">${k ? `<b>${esc(k)}:</b> ` : ""}${esc(v)}</li>`; }).join("")}</ul>`;
-  const td = 'style="border:1px solid #dfe2e7;padding:6px 10px;vertical-align:top"';
-  const th = 'style="border:1px solid #00aff2;padding:6px 10px;background:#00aff2;color:#ffffff;text-align:left"';
-  const html = `<div style="font-family:Nunito,Segoe UI,Arial,sans-serif;font-size:14px;color:#4e4e4e;line-height:1.5">
-<p>Hola, equipo de ${esc(a.cliente)}:</p>
-<p>Gracias por su tiempo en la reunión del ${esc(fecha)}. Les compartimos el resumen y los compromisos que acordamos para seguir avanzando.</p>
-${a.objetivo ? `${h("OBJETIVO")}<p style="margin:0">${esc(a.objetivo)}</p>` : ""}
+  const F = "font-family:Aptos,'Aptos Display',Calibri,Arial,sans-serif;font-size:12pt";
+  const h = (t: string) => `<p style="margin:18pt 0 6pt;font-weight:700;color:#00aff2;${F};letter-spacing:.04em">${esc(t)}</p>`;
+  const ul = (items: string[]) => `<ul style="margin:0;padding-left:20px;${F}">${items.map((t) => { const [k, v] = split(t); return `<li style="margin:0 0 4px;${F}">${k ? `<b>${esc(k)}:</b> ` : ""}${esc(v)}</li>`; }).join("")}</ul>`;
+  const td = `style="border:1px solid #d0d5dd;padding:6px 10px;vertical-align:top;${F};color:#333333"`;
+  const th = `style="border:1px solid #00aff2;padding:6px 10px;background:#00aff2;color:#ffffff;text-align:left;font-weight:700;${F}"`;
+  const html = `<div style="${F};color:#333333;line-height:1.45">
+<p style="${F}">Hola, equipo de ${esc(a.cliente)}:</p>
+<p style="${F}">Gracias por su tiempo en la reunión del ${esc(fecha)}. Les compartimos el resumen y los compromisos que acordamos para seguir avanzando.</p>
+${a.objetivo ? `${h("OBJETIVO")}<p style="margin:0;${F}">${esc(a.objetivo)}</p>` : ""}
 ${temas.length ? h("TEMAS TRATADOS") + ul(temas) : ""}
 ${acuerdos.length ? h("ACUERDOS") + ul(acuerdos) : ""}
-${comp.length ? `${h("COMPROMISOS Y PRÓXIMOS PASOS")}<table style="border-collapse:collapse;font-size:14px"><tr><th ${th}>Compromiso</th><th ${th}>Responsable</th><th ${th}>Fecha</th></tr>${comp.map((c) => `<tr><td ${td}>${esc(c.compromiso)}</td><td ${td}>${esc(c.responsable)}</td><td ${td}>${esc(c.fecha)}</td></tr>`).join("")}</table>` : ""}
-<p style="margin-top:18px">Si algo no quedó como lo conversamos, respóndannos este correo y lo ajustamos.</p>
-<p>Saludos,<br>${esc(sender.name)}<br><b>GeoVictoria</b></p></div>`;
+${comp.length ? `${h("COMPROMISOS Y PRÓXIMOS PASOS")}<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;${F};min-width:480px"><tr><th ${th}>#</th><th ${th}>Compromiso</th><th ${th}>Responsable</th><th ${th}>Fecha</th></tr>${comp.map((c, i) => `<tr${i % 2 ? ' style="background:#f5fbfe"' : ""}><td ${td}>${i + 1}</td><td ${td}>${esc(c.compromiso)}</td><td ${td}>${esc(c.responsable)}</td><td ${td}>${esc(c.fecha)}</td></tr>`).join("")}</table>` : ""}
+<p style="margin-top:18pt;${F}">Si algo no quedó como lo conversamos, respóndannos este correo y lo ajustamos.</p>
+<p style="${F}">Saludos,<br>${esc(sender.name)}<br><b>GeoVictoria</b></p></div>`;
   return { subject, text, html };
 }
 

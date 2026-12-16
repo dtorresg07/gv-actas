@@ -1,4 +1,5 @@
 "use client";
+import { TIPOS_ACTA, tipoTareaCrm } from "@/lib/crmTipos";
 import { PageHero } from "./PageHero";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -6,7 +7,7 @@ import Link from "next/link";
 import { AccountPicker, type Account } from "./AccountPicker";
 import { connectZoho, useConnections } from "./useConnections";
 
-const TIPOS = ["Acta de reunión", "Acta de seguimiento", "Acta de capacitación", "Acta de implementación", "Acta de kickoff"];
+const TIPOS: string[] = [...TIPOS_ACTA];
 type Persona = { nombre: string; rol: string; email: string };
 type ContactoCrm = { crmId: string; name: string; email: string; phone: string; cargo: string };
 type Compromiso = { compromiso: string; responsable: string; responsableEmail: string; fecha: string };
@@ -251,7 +252,7 @@ export function ActaManual({ user }: { user: { name: string; email: string } }) 
       <section className="card am-sec">
         <h2><span>1</span>Reunión</h2>
         <div className="am-grid">
-          <label className="am-f">Tipo de acta<select value={tipo} onChange={(e) => setTipo(e.target.value)}>{TIPOS.map((t) => <option key={t}>{t}</option>)}</select></label>
+          <label className="am-f">Tipo de acta<select value={tipo} onChange={(e) => setTipo(e.target.value)}>{TIPOS.map((t) => <option key={t}>{t}</option>)}</select><small className="muted">En Zoho CRM se registra como «{tipoTareaCrm(tipo)}» · Reunión presencial</small></label>
           <label className="am-f">Modalidad<select value={modalidad} onChange={(e) => setModalidad(e.target.value as "Presencial")}><option>Presencial</option><option>Híbrida</option></select></label>
           <label className="am-f">Fecha de la reunión *<input type="date" required value={fecha} onChange={(e) => setFecha(e.target.value)} /></label>
           <label className="am-f">Hora de inicio<input type="time" value={hIni} onChange={(e) => setHIni(e.target.value)} /></label>

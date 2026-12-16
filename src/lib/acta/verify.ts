@@ -4,7 +4,7 @@ import {
   POR_DEFINIR, checkEvidence, dateSupported, kam, matchPerson, normalize, parseDMY, wordsMentioned,
 } from "./validate.ts";
 
-export const TIPOS = ["Acta de capacitación", "Acta de reunión", "Acta de seguimiento", "Acta de implementación", "Acta de kickoff"];
+export const TIPOS: string[] = ["Acta de seguimiento", "Acta de reunión", "Acta de capacitación"];
 
 /** Lo que devuelve la IA (validado con zod en schema.ts). */
 export type ActaDraft = {

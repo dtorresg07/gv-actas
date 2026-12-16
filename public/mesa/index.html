@@ -248,9 +248,7 @@ body.guest #nav,body.guest #ctaNew,body.guest #clock,body.guest .clock,body.gues
 body.guest #nTel{background:var(--g1)}
 body.guest #sesCssWrap,body.guest label[for="nTema"],body.guest #nTema{display:none!important}
 body.guest .hours .hchip{display:none!important}
-.guest-agenda{display:none}
-body.guest .guest-agenda{display:flex;gap:10px;align-items:flex-start;background:#fff;border:1px solid #ffe28a;border-radius:14px;padding:10px 14px;font-size:14px;color:var(--g6);max-width:620px;line-height:1.45}
-body.guest .guest-agenda svg{flex:none;margin-top:2px;color:#0081b3}
+
 .gcard{display:flex;align-items:center;gap:14px;margin-top:4px;padding:14px 18px;background:#fff;border:1px solid var(--g2);border-left:4px solid var(--y);border-radius:14px;box-shadow:var(--sh-sm)}
 .gcard b{display:block;font:700 17px/1.25 var(--disp);color:var(--g6)}.gcard small{display:block;color:var(--g5);font-size:14px}
 .gcard .gav{width:44px;height:44px;border-radius:50%;background:var(--y);color:#3d3d3d;display:grid;place-items:center;font:700 16px var(--disp);flex:none}
@@ -546,7 +544,6 @@ body.gated #clock,body.gated #whoBox{display:none}
     <p class="lede">Crea una solicitud de revisión o agenda una sesión con el equipo CSS. Todo con los datos de Zoho CRM.</p>
   </div></div>
     <div class="hours" aria-label="Horario de atención"><span id="lunchTxt" hidden></span>
-      <p class="guest-agenda"><svg class="ic s" viewBox="0 0 24 24" width="18" height="18"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg><span><b>Los horarios que ves abajo son la agenda disponible de tu CSS.</b> Elige el día y la hora que mejor te funcionen y agenda tu sesión tú mismo, en un par de clics. Te llegará la confirmación a tu correo.</span></p>
       <span class="hchip"><svg class="ic s" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>Lun a vie · 7:30 am a 5:00 pm</span>
       <span class="hchip" id="lunchChip"><svg class="ic s" viewBox="0 0 24 24"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg><span id="lunchChipTxt">Almuerzo · 1:00 pm a 2:00 pm</span></span>
       <span class="hchip soft"><svg class="ic s" viewBox="0 0 24 24"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>El SLA solo corre en horario laboral, hora Colombia</span>
@@ -840,7 +837,9 @@ window.GV_CONFIG = {
       kam: "Correo de KAM",
       empresa: "Razon social",
       contacto: "Nombre de contacto",
-      telefono: "Número de contacto"
+      telefono: "Número de contacto",
+      // Nombre EXACTO del campo de correo en el formulario de Bookings (si no es uno de los estándar).
+      correo: ""
     }
   },
 
@@ -2376,7 +2375,7 @@ function bkUrl(d,embed){
    const who=GUEST?[GUEST.contacto,GUEST.email,GUEST.telefono]:c?[c.name,c.email,$("#nTel").value||c.phone]:[];
    const tel=String(who[2]||"").replace(/[^\d+]/g,"");
    // Zoho Bookings llena el formulario con parámetros que llevan el nombre del campo (Name, Email, Contact Number); se envían también en minúscula.
-   [["name",who[0]],["Name",who[0]],["email",who[1]],["Email",who[1]],["Correo electrónico",who[1]],["phone",tel],["Contact Number",tel]].forEach(([k,v])=>{if(v)parts.push(encodeURIComponent(k)+"="+encodeURIComponent(v))})}
+   [["name",who[0]],["Name",who[0]],["email",who[1]],["Email",who[1]],["Correo electrónico",who[1]],["Correo Electrónico",who[1]],["Correo",who[1]],["E-mail",who[1]],["Email Address",who[1]],["Dirección de correo electrónico",who[1]],...(BK.campos&&BK.campos.correo?[[BK.campos.correo,who[1]]]:[]),["phone",tel],["Contact Number",tel]].forEach(([k,v])=>{if(v)parts.push(encodeURIComponent(k)+"="+encodeURIComponent(v))})}
   parts.push("timezone="+encodeURIComponent("America/Bogota"));
   if(all)parts.push("directBooknow=true");
   const base=bkBase().replace(/[#?].*$/,"").replace(/\/$/,""),qs=parts.join("&");

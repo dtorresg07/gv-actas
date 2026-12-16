@@ -36,21 +36,36 @@ async function auth() {
   return cache;
 }
 
+
+/** Exportación asíncrona (la vista no permite exportación síncrona): crea el trabajo, espera y descarga. */
+async function exportar(a: { token: string; base: string; orgId: string }, cfg: Record<string, unknown>): Promise<unknown> {
+  const h = { Authorization: `Zoho-oauthtoken ${a.token}`, "ZANALYTICS-ORGID": a.orgId };
+  const bulk = `${a.base}/bulk/workspaces/${WORKSPACE}`;
+  const leer = async (r: Response) => { const t = await r.text(); if (!r.ok) falla(r.status, t); return t; };
+  const ini = JSON.parse(await leer(await fetch(`${bulk}/views/${VISTA}/data?CONFIG=${encodeURIComponent(JSON.stringify(cfg))}`, { headers: h, cache: "no-store" }))) as { data?: { jobId?: string } };
+  const job = ini.data?.jobId;
+  if (!job) throw Object.assign(new Error("Zoho Analytics no devolvió el trabajo de exportación."), { name: "AnalyticsError" });
+  for (let i = 0; i < 40; i++) {
+    await new Promise((ok) => setTimeout(ok, i < 5 ? 1000 : 2000));
+    const st = JSON.parse(await leer(await fetch(`${bulk}/exportjobs/${job}`, { headers: h, cache: "no-store" }))) as { data?: { jobStatus?: string; jobCode?: string } };
+    const s = String(st.data?.jobStatus ?? "").toUpperCase();
+    if (s.includes("COMPLETED")) return JSON.parse(await leer(await fetch(`${bulk}/exportjobs/${job}/data`, { headers: h, cache: "no-store" })));
+    if (s.includes("ERROR") || s.includes("FAIL")) throw Object.assign(new Error(`La exportación de Zoho Analytics falló (${st.data?.jobStatus}).`), { name: "AnalyticsError" });
+  }
+  throw Object.assign(new Error("Zoho Analytics tardó demasiado en preparar los datos. Intenta de nuevo en un minuto."), { name: "AnalyticsError" });
+}
+function falla(status: number, txt: string): never {
+  if (txt.includes("7301") || txt.includes("SECURITY_NOT_PERMITTED")) throw Object.assign(new Error("La cuenta que conectó Zoho Analytics no tiene permiso para exportar la vista «Tickets por Cliente (CSS)». Pide al dueño de la vista que la comparta con permiso de exportar, o que alguien con ese permiso vuelva a conectar Analytics."), { name: "AnalyticsError" });
+  throw Object.assign(new Error(`Zoho Analytics respondió ${status}: ${txt.slice(0, 300)}`), { name: "AnalyticsError" });
+}
+
 const q = (s: string) => s.replace(/'/g, "''");
 /** Filas de la vista "Tickets por Cliente (CSS)" para una empresa (por nombre) y un mes ("2026-11"). */
 export async function filasInforme(empresas: string[], mes: string): Promise<Record<string, string>[]> {
   const a = await auth();
   if (!a) throw Object.assign(new Error("Zoho Analytics no está conectado."), { name: "AnalyticsNotConnected" });
   const CONFIG = { responseFormat: "json", criteria: `"Empresa" in (${empresas.map((e) => `'${q(e)}'`).join(",")}) AND "Mes"='${q(mes)}'` };
-  const url = `${a.base}/workspaces/${WORKSPACE}/views/${VISTA}/data?CONFIG=${encodeURIComponent(JSON.stringify(CONFIG))}`;
-  const r = await fetch(url, { headers: { Authorization: `Zoho-oauthtoken ${a.token}`, "ZANALYTICS-ORGID": a.orgId }, cache: "no-store" });
-  const txt = await r.text();
-  if (!r.ok) {
-    const c = await analyticsActivo();
-    if (txt.includes("7301") || txt.includes("SECURITY_NOT_PERMITTED")) throw Object.assign(new Error(`La cuenta que conectó Zoho Analytics (${c?.email ?? "sin datos"}) no tiene permiso para exportar la vista «Tickets por Cliente (CSS)». Pide al dueño de la vista en Analytics que la comparta con permiso de exportar, o que alguien con ese permiso vuelva a conectar Analytics.`), { name: "AnalyticsError" });
-    throw Object.assign(new Error(`Zoho Analytics respondió ${r.status}: ${txt.slice(0, 300)}`), { name: "AnalyticsError" });
-  }
-  return aFilas(JSON.parse(txt));
+  return aFilas(await exportar(a, CONFIG));
 }
 /** La API de Analytics devuelve {data:[…]} o {response:{result:{column_order,rows}}} según la versión. */
 function aFilas(j: unknown): Record<string, string>[] {
@@ -66,9 +81,7 @@ export async function empresasAnalytics(mes?: string): Promise<string[]> {
   const a = await auth();
   if (!a) return [];
   const CONFIG = { responseFormat: "json", ...(mes ? { criteria: `"Mes"='${q(mes)}'` } : {}), selectedColumns: ["Empresa"] };
-  const r = await fetch(`${a.base}/workspaces/${WORKSPACE}/views/${VISTA}/data?CONFIG=${encodeURIComponent(JSON.stringify(CONFIG))}`, { headers: { Authorization: `Zoho-oauthtoken ${a.token}`, "ZANALYTICS-ORGID": a.orgId }, cache: "no-store" });
-  if (!r.ok) return [];
-  const j = (await r.json().catch(() => ({}))) as { data?: { Empresa?: string }[] };
+  const j = { data: aFilas(await exportar(a, CONFIG).catch(() => [])) } as { data?: { Empresa?: string }[] };
   return [...new Set((j.data ?? []).map((x) => String(x.Empresa ?? "").trim()).filter(Boolean))].sort();
 }
 
@@ -78,13 +91,8 @@ export async function diagnosticoAnalytics(empresa?: string, mes?: string) {
   const a = await auth().catch((e: Error) => { out.errorToken = e.message; return null; });
   if (!a) { out.token = false; return out; }
   out.base = a.base; out.orgId = a.orgId || "(vacío)";
-  const h = { Authorization: `Zoho-oauthtoken ${a.token}`, "ZANALYTICS-ORGID": a.orgId };
-  const pedir = async (cfg: Record<string, unknown>) => {
-    const r = await fetch(`${a.base}/workspaces/${WORKSPACE}/views/${VISTA}/data?CONFIG=${encodeURIComponent(JSON.stringify(cfg))}`, { headers: h, cache: "no-store" });
-    const t = await r.text();
-    return { status: r.status, muestra: t.slice(0, 700) };
-  };
-  out.orgs = await fetch(`${a.base}/orgs`, { headers: { Authorization: h.Authorization }, cache: "no-store" }).then(async (r) => ({ status: r.status, body: (await r.text()).slice(0, 500) })).catch((e: Error) => e.message);
+  const pedir = async (cfg: Record<string, unknown>) => { const f = aFilas(await exportar(a, cfg)); return { filas: f.length, columnas: Object.keys(f[0] ?? {}), primera: f[0] ?? null }; };
+  out.orgs = await fetch(`${a.base}/orgs`, { headers: { Authorization: `Zoho-oauthtoken ${a.token}` }, cache: "no-store" }).then(async (r) => ({ status: r.status, body: (await r.text()).slice(0, 500) })).catch((e: Error) => e.message);
   out.sinFiltro = await pedir({ responseFormat: "json", criteria: `"Mes"='${q(mes ?? "2026-11")}'` }).catch((e: Error) => e.message);
   if (empresa) out.conEmpresa = await pedir({ responseFormat: "json", criteria: `"Empresa" in ('${q(empresa)}') AND "Mes"='${q(mes ?? "2026-11")}'` }).catch((e: Error) => e.message);
   return out;

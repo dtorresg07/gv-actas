@@ -119,6 +119,7 @@ export async function diagnosticoAnalytics(empresa?: string, mes?: string) {
   const pedir = async (cfg: Record<string, unknown>) => { const f = aFilas(await exportar(a, cfg)); return { filas: f.length, columnas: Object.keys(f[0] ?? {}), primera: f[0] ?? null }; };
   out.orgs = await fetch(`${a.base}/orgs`, { headers: { Authorization: `Zoho-oauthtoken ${a.token}` }, cache: "no-store" }).then(async (r) => ({ status: r.status, body: (await r.text()).slice(0, 500) })).catch((e: Error) => e.message);
   out.sinFiltro = await pedir({ responseFormat: "json", criteria: `"Mes"='${q(mes ?? "2026-11")}'` }).catch((e: Error) => e.message);
+  if (mes && empresa) { const t = await filasMes(a, mes).catch(() => []); const n = normEmpresa(empresa); out.mesFilas = t.length; out.coincidencias = t.filter((r) => `${r["Asunto"]} ${r["Empresa"]} ${r["Número Ticket"]}`.toUpperCase().includes(empresa.toUpperCase()) || normEmpresa(String(r["Asunto"])).includes(n)).map((r) => ({ n: r["Número Ticket"], e: r["Empresa"], a: r["Asunto"] })).slice(0, 10); }
   if (empresa) out.conEmpresa = await pedir({ responseFormat: "json", criteria: `"Empresa" in ('${q(empresa)}') AND "Mes"='${q(mes ?? "2026-11")}'` }).catch((e: Error) => e.message);
   return out;
 }

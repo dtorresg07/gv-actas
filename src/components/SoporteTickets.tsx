@@ -8,7 +8,8 @@ type Ctx = { yo: { nombre: string; email: string }; css: string[]; desk: boolean
 type Cache = { at: string; tickets: TicketSoporte[]; cuentas: number };
 
 const ORG = "685875245";
-const PERIODOS = [[30, "Últimos 30 días"], [90, "Últimos 3 meses"], [180, "Últimos 6 meses"], [365, "Último año"]] as const;
+const PERIODOS = [[7, "Últimos 7 días"], [15, "Últimos 15 días"], [30, "Últimos 30 días"], [90, "Últimos 3 meses"], [180, "Últimos 6 meses"], [365, "Último año"]] as const;
+const TODAS = "__todas";
 const key = (css: string, dias: number) => `gv-soporte-${css}-${dias}`;
 const leer = (k: string): Cache | null => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch { return null; } };
 const guardar = (k: string, v: Cache) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin espacio: se queda en memoria */ } };
@@ -27,6 +28,8 @@ export function SoporteTickets() {
   const [origen, setOrigen] = useState<"todos" | "css" | "cliente" | "mios">("todos");
   const [estado, setEstado] = useState<"abiertos" | "cerrados" | "todos">("abiertos");
   const [kam, setKam] = useState("");
+  const [cssF, setCssF] = useState("");
+  const [empresa, setEmpresa] = useState("");
   const [q, setQ] = useState("");
   const [max, setMax] = useState(150);
   const [soloVenc, setSoloVenc] = useState(false);
@@ -52,10 +55,15 @@ export function SoporteTickets() {
     if (!css || prog) return;
     setErr(null); setProg({ hecho: 0, total: 0, fase: "Buscando las cuentas en Zoho CRM…" });
     try {
-      const r = await fetch(`/api/soporte/cuentas?css=${encodeURIComponent(css)}`, { cache: "no-store" });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.error ?? "No pudimos leer las cuentas en Zoho CRM.");
-      const cuentas: CuentaB[] = d.cuentas ?? [];
+      const lista = css === TODAS ? (ctx?.css ?? []) : [css];
+      const partes = await Promise.all(lista.map(async (c) => {
+        const r = await fetch(`/api/soporte/cuentas?css=${encodeURIComponent(c)}`, { cache: "no-store" });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error ?? "No pudimos leer las cuentas en Zoho CRM.");
+        return (d.cuentas ?? []) as CuentaB[];
+      }));
+      const vistas = new Set<string>();
+      const cuentas: CuentaB[] = partes.flat().filter((c) => (vistas.has(c.crmId) ? false : (vistas.add(c.crmId), true)));
       const porGv: Record<string, CuentaRef> = {};
       cuentas.forEach((c) => c.gvIds.forEach((g) => { porGv[g] = { crmId: c.crmId, name: c.name, kam: c.kam, css: c.css, segment: c.segment }; }));
       const lotes: CuentaB[][] = []; for (let i = 0; i < cuentas.length; i += 3) lotes.push(cuentas.slice(i, i + 3));
@@ -95,10 +103,18 @@ export function SoporteTickets() {
     return tks.filter((t) => (!soloVenc || t.vencido) && (origen === "todos" || (origen === "mios" ? esMio(t) : t.origen === origen))
       && (estado === "todos" || (estado === "abiertos" ? t.abierto : !t.abierto))
       && (!kam || (kam === "__sin" ? sinKam(t.cuenta) : t.cuenta?.kam === kam))
+      && (!cssF || (cssF === "__sin" ? !t.cuenta?.css : t.cuenta?.css === cssF))
+      && (!empresa || (empresa === "__sin" ? !t.cuenta : t.cuenta?.crmId === empresa))
       && (!qq || sinT([t.id, t.asunto, t.cuenta?.name, t.correo, t.contacto, t.categoria, t.sub, t.nit, t.asignado].join(" ")).includes(qq)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tks, origen, estado, kam, q, yoMail, soloVenc]);
-  useEffect(() => setMax(150), [origen, estado, kam, q]);
+  }, [tks, origen, estado, kam, q, yoMail, soloVenc, cssF, empresa]);
+  useEffect(() => setMax(150), [origen, estado, kam, q, cssF, empresa]);
+  const cssList = useMemo(() => [...new Set(tks.map((t) => t.cuenta?.css).filter((x): x is string => !!x))].sort(), [tks]);
+  const empresas = useMemo(() => {
+    const m = new Map<string, { name: string; n: number }>();
+    tks.forEach((t) => { if (t.cuenta) { const e = m.get(t.cuenta.crmId) ?? { name: t.cuenta.name, n: 0 }; e.n++; m.set(t.cuenta.crmId, e); } });
+    return [...m.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name));
+  }, [tks]);
   useEffect(() => { if (estado !== "abiertos") setSoloVenc(false); }, [estado]);
 
   const k = {
@@ -127,7 +143,7 @@ export function SoporteTickets() {
       {err && err !== "desk" && <div className="notice err" style={{ marginBottom: 14 }}>{err}</div>}
 
       <section className="card sp-bar">
-        <label className="am-f">Cartera de<select value={css} onChange={(e) => { auto.current = false; setCss(e.target.value); }}>{(ctx?.css ?? []).map((c) => <option key={c}>{c}</option>)}</select></label>
+        <label className="am-f">Cartera de<select value={css} onChange={(e) => { auto.current = false; setCss(e.target.value); }}><option value={TODAS}>Todas las CSS</option>{(ctx?.css ?? []).map((c) => <option key={c}>{c}</option>)}</select></label>
         <label className="am-f">Periodo<select value={periodo} onChange={(e) => { auto.current = false; setPeriodo(+e.target.value); }}>{PERIODOS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
         <div className="sp-upd">
           <button type="button" className="btn btn-primary" onClick={actualizar} disabled={!!prog || !css || !ctx?.desk}>{prog ? "Actualizando…" : "Actualizar desde Zoho Desk"}</button>
@@ -155,17 +171,20 @@ export function SoporteTickets() {
               <div className="ud-filtros" style={{ margin: 0 }} role="tablist" aria-label="Estado">
                 {([["abiertos", "Abiertos"], ["cerrados", "Cerrados"], ["todos", "Todos"]] as const).map(([v, l]) => <button key={v} type="button" className={estado === v ? "on" : ""} onClick={() => setEstado(v)}>{l}</button>)}
               </div>
+              <select className="sp-sel" value={empresa} onChange={(e) => setEmpresa(e.target.value)} aria-label="Empresa"><option value="">Todas las empresas</option><option value="__sin">Sin cuenta asociada</option>{empresas.map(([id, e]) => <option key={id} value={id}>{e.name} ({e.n})</option>)}</select>
+              <select className="sp-sel" value={cssF} onChange={(e) => setCssF(e.target.value)} aria-label="CSS asignado"><option value="">Todas las CSS asignadas</option><option value="__sin">Sin CSS asignado</option>{cssList.map((x) => <option key={x}>{x}</option>)}</select>
               <select className="sp-sel" value={kam} onChange={(e) => setKam(e.target.value)} aria-label="KAM a cargo"><option value="">Todos los KAM</option><option value="__sin">Sin KAM (SMB)</option>{kams.map((x) => <option key={x}>{x}</option>)}</select>
               <button type="button" className="btn btn-secondary btn-sm" onClick={exportar} disabled={!filtrados.length}>Descargar</button>
             </div>
             <div className="muted" style={{ fontSize: 13, marginBottom: 8 }}>{filtrados.length} ticket{filtrados.length === 1 ? "" : "s"}{k.sinCuenta ? ` · ${k.sinCuenta} sin cuenta asociada (sin correo de contacto ni NIT que coincida)` : ""}</div>
             {filtrados.length ? (
               <div className="ud-table-wrap"><table className="ud-table sp-table">
-                <thead><tr><th>Ticket</th><th>Cuenta · KAM · CSS</th><th>Origen</th><th>Estado</th><th>Fechas</th></tr></thead>
+                <thead><tr><th>Empresa</th><th>Ticket</th><th>KAM · CSS</th><th>Origen</th><th>Estado</th><th>Fechas</th></tr></thead>
                 <tbody>{filtrados.slice(0, max).map((t) => (
                   <tr key={t.deskId}>
+                    <td className="sp-emp">{t.cuenta ? <button type="button" className={`sp-emp-btn${empresa === t.cuenta.crmId ? " on" : ""}`} title={empresa === t.cuenta.crmId ? "Quitar el filtro de empresa" : "Ver solo los tickets de esta empresa"} onClick={() => setEmpresa(empresa === t.cuenta!.crmId ? "" : t.cuenta!.crmId)}>{t.cuenta.name}</button> : <span className="ud-miss">Sin cuenta</span>}</td>
                     <td><a className="ud-acc" href={t.url} target="_blank" rel="noreferrer">#{t.id}</a><div className="sp-asunto">{t.asunto || "(sin asunto)"}</div><div className="ud-sub">{[t.categoria, t.sub, t.departamento].filter(Boolean).join(" · ")}</div></td>
-                    <td>{t.cuenta ? <><a className="ud-acc" href={`https://crm.zoho.com/crm/org${ORG}/tab/Accounts/${t.cuenta.crmId}`} target="_blank" rel="noreferrer">{t.cuenta.name}</a>
+                    <td>{t.cuenta ? <><a className="ud-sub" href={`https://crm.zoho.com/crm/org${ORG}/tab/Accounts/${t.cuenta.crmId}`} target="_blank" rel="noreferrer">Ver cuenta en CRM ↗</a>
                       <div className="ud-sub">{t.cuenta.kam ? `KAM ${t.cuenta.kam}` : <span className="dir-badge igual">Sin KAM{/smb/i.test(t.cuenta.segment) ? " · SMB" : ""}</span>}{t.cuenta.css ? ` · CSS ${t.cuenta.css}` : ""}</div>
                       <div className="ud-sub">por {t.via}{t.nit ? ` · NIT ${t.nit}` : ""}</div></>
                       : <span className="ud-miss">Sin cuenta asociada</span>}</td>

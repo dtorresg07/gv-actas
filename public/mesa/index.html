@@ -839,7 +839,7 @@ window.GV_CONFIG = {
       contacto: "Nombre de contacto",
       telefono: "Número de contacto",
       // Nombre EXACTO del campo de correo en el formulario de Bookings (si no es uno de los estándar).
-      correo: ""
+      correo: "Correo"
     }
   },
 
@@ -2375,7 +2375,7 @@ function bkUrl(d,embed){
    const who=GUEST?[GUEST.contacto,GUEST.email,GUEST.telefono]:c?[c.name,c.email,$("#nTel").value||c.phone]:[];
    const tel=String(who[2]||"").replace(/[^\d+]/g,"");
    // Zoho Bookings llena el formulario con parámetros que llevan el nombre del campo (Name, Email, Contact Number); se envían también en minúscula.
-   [["name",who[0]],["Name",who[0]],["email",who[1]],["Email",who[1]],["Correo electrónico",who[1]],["Correo Electrónico",who[1]],["Correo",who[1]],["E-mail",who[1]],["Email Address",who[1]],["Dirección de correo electrónico",who[1]],...(BK.campos&&BK.campos.correo?[[BK.campos.correo,who[1]]]:[]),["phone",tel],["Contact Number",tel]].forEach(([k,v])=>{if(v)parts.push(encodeURIComponent(k)+"="+encodeURIComponent(v))})}
+   [["name",who[0]],["Name",who[0]],["email",who[1]],["Email",who[1]],...(BK.campos&&BK.campos.correo?[[BK.campos.correo,who[1]]]:[]),["phone",tel],["Contact Number",tel]].forEach(([k,v])=>{if(v)parts.push(encodeURIComponent(k)+"="+encodeURIComponent(v))})}
   parts.push("timezone="+encodeURIComponent("America/Bogota"));
   if(all)parts.push("directBooknow=true");
   const base=bkBase().replace(/[#?].*$/,"").replace(/\/$/,""),qs=parts.join("&");

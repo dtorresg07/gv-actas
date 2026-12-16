@@ -178,7 +178,6 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
   }));
 
   const toList = useMemo(() => [SOPORTE], []);
-  const ccFinal = useMemo(() => [...new Set([...(copiarme ? [user.email.toLowerCase()] : []), ...cc])], [cc, copiarme, user.email]);
   const subject = ticketSubject(t);
   const body = ticketBody(t, user, files.map((f) => f.file.name));
   const totalSize = files.reduce((n, a) => n + a.file.size, 0);
@@ -189,8 +188,10 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
   const pct = Math.round(((total - Math.min(total, falta.length)) / total) * 100);
 
   /* ---------- Cuenta de Zoho CRM por NIT (obligatorio) ---------- */
-  type CuentaNit = { id: string; name: string; kam: string; css: string; segment: string; varias: boolean };
+  type CuentaNit = { id: string; name: string; kam: string; kamEmail?: string; css: string; segment: string; varias: boolean; contactos?: { nombre: string; correo: string }[] };
   const [nitBusca, setNitBusca] = useState<{ estado: "idle" | "buscando" | "ok" | "no" | "error"; cuenta?: CuentaNit; msg?: string; nit?: string }>({ estado: "idle" });
+  const kamEmail = nitBusca.estado === "ok" ? nitBusca.cuenta?.kamEmail ?? "" : "";
+  const ccFinal = useMemo(() => [...new Set([...(copiarme && kamEmail ? [kamEmail] : []), ...cc])], [cc, copiarme, kamEmail]);
   async function buscarNit(nit = t.nit) {
     const d = String(nit ?? "").replace(/\D/g, "");
     if (d.length < 6) { setNitBusca({ estado: "error", msg: "Escribe el NIT completo, sin dígito de verificación (mínimo 6 dígitos)." }); return; }
@@ -632,7 +633,15 @@ export function TicketBuilder({ user }: { user: { name: string; email: string } 
                 </div>
               )}
             </div>
-            <label className="check"><input type="checkbox" checked={copiarme} onChange={(e) => setCopiarme(e.target.checked)} /> Copiarme a mí ({user.email})</label>
+            {nitBusca.estado === "ok" && (nitBusca.cuenta?.contactos ?? []).filter((x) => !cc.includes(x.correo)).length > 0 && (
+              <div className="tk-recent"><small className="muted">Contactos de {nitBusca.cuenta?.name} en Zoho CRM:</small>
+                {(nitBusca.cuenta?.contactos ?? []).filter((x) => !cc.includes(x.correo)).slice(0, 12).map((x) => <button key={x.correo} type="button" className="tk-chip sm" title={x.correo} onClick={() => setCc((c) => [...c, x.correo])}>+ {x.nombre || x.correo}</button>)}
+              </div>
+            )}
+            <small className="muted" style={{ display: "block", margin: "2px 0 8px" }}>Los contactos de Outlook se podrán traer aquí cuando Microsoft 365 quede conectado a la app.</small>
+            {kamEmail
+              ? <label className="check"><input type="checkbox" checked={copiarme} onChange={(e) => setCopiarme(e.target.checked)} /> Copiar al KAM asignado: {nitBusca.cuenta?.kam} ({kamEmail})</label>
+              : <small className="muted">{nitBusca.estado === "ok" ? (nitBusca.cuenta?.kam ? `No encontramos el correo del KAM ${nitBusca.cuenta.kam} en Zoho CRM: agrégalo en CC si quieres copiarlo.` : "Esta cuenta no tiene KAM asignado en Zoho CRM.") : "Al buscar el NIT (paso 2) copiamos al KAM asignado a la cuenta."}</small>}
           </section>
         </div>
 

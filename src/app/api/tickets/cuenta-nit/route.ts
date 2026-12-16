@@ -1,6 +1,7 @@
 import { errorResponse, HttpError } from "@/lib/auth";
 import { authActualizador } from "@/lib/actualizador/auth";
-import { cuentasPorNits, nitBase } from "@/lib/actualizador/zoho";
+import { contactosDeCuenta, cuentasPorNits, nitBase } from "@/lib/actualizador/zoho";
+import { zohoApi } from "@/lib/integrations/zoho";
 import { cuentasInfo } from "@/lib/soporte";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +18,22 @@ export async function GET(req: Request) {
     const c = m.get(base);
     if (!c) return Response.json({ cuenta: null, nit: base });
     const info = (await cuentasInfo(auth, [c.id]).catch(() => new Map())).get(c.id);
-    return Response.json({ nit: base, cuenta: { id: c.id, name: info?.name || c.name, kam: info?.kam ?? "", css: info?.css ?? "", segment: info?.segment ?? "", varias: c.varias } });
+    const kam = info?.kam ?? "";
+    const [kamEmail, contactos] = await Promise.all([kam ? correoDeUsuario(auth, kam) : Promise.resolve(""), contactosDeCuenta(auth, c.id).catch(() => [])]);
+    return Response.json({ nit: base, cuenta: { id: c.id, name: info?.name || c.name, kam, kamEmail, css: info?.css ?? "", segment: info?.segment ?? "", varias: c.varias,
+      contactos: contactos.filter((x) => x.correo).map((x) => ({ nombre: x.nombre, correo: x.correo.toLowerCase() })) } });
   } catch (e) { return errorResponse(e); }
+}
+
+const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+/** Correo del usuario de Zoho CRM cuyo nombre coincide con el KAM de la cuenta. */
+async function correoDeUsuario(auth: Parameters<typeof zohoApi>[0], nombre: string): Promise<string> {
+  const n = norm(nombre);
+  for (let page = 1; page <= 3; page++) {
+    const d = await zohoApi<{ users?: { full_name?: string; email?: string }[]; info?: { more_records?: boolean } }>(auth, `/users?type=ActiveUsers&per_page=200&page=${page}`).catch(() => null);
+    const u = (d?.users ?? []).find((x) => x.full_name && (norm(x.full_name) === n || norm(x.full_name).startsWith(n + " ") || n.startsWith(norm(x.full_name) + " ")));
+    if (u?.email) return u.email.toLowerCase();
+    if (!d?.info?.more_records) break;
+  }
+  return "";
 }

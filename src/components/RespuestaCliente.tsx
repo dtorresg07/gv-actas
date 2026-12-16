@@ -72,11 +72,23 @@ export function RespuestaCliente({ tickets, yo, onClose }: { tickets: TicketSopo
   const asunto = `Estado de sus casos de soporte · ${nombre} · ${hoy()}`;
 
   const estado = (t: TicketSoporte) => (t.abierto ? (t.vencido ? "En curso (prioritario)" : "En curso") : "Resuelto");
-  const tablaCasos = `<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;${F}"><tr>${["Ticket", "Lo que nos pidieron", "Solución", "Estado"].map((h) => `<th style="border:1px solid #00aff2;background:#00aff2;color:#fff;text-align:left;padding:6px 10px;${F};font-weight:700">${h}</th>`).join("")}</tr>${lista.map((t, i) => { const c = casos[t.deskId]; return `<tr${i % 2 ? ' style="background:#f5fbfe"' : ""}>${[`#${t.id}`, c?.solicitud || t.asunto || "(sin asunto)", (c?.mensaje || "—") + (adjDe(t.deskId).length ? `\nAdjunto: ${adjDe(t.deskId).map((a) => a.nombre).join(", ")}` : ""), estado(t)].map((v) => `<td style="border:1px solid #d0d5dd;padding:6px 10px;vertical-align:top;${F};color:#333">${esc(v).replace(/\n/g, "<br>")}</td>`).join("")}</tr>`; }).join("")}</table>`;
+  /** Con la respuesta redactada: un bloque por ticket con lo que pidió el cliente y la solución explicada (lo mismo que se ve en pantalla). */
+  const celda = `${F};color:#333;padding:6px 10px;vertical-align:top;border:1px solid #d0d5dd`;
+  const tablaCasos = lista.map((t) => {
+    const c = casos[t.deskId];
+    const adj = adjDe(t.deskId);
+    const fila = (k: string, v: string) => `<tr><td style="${celda};width:30%;background:#f5fbfe;font-weight:700">${esc(k)}</td><td style="${celda}">${esc(v).replace(/\n/g, "<br>")}</td></tr>`;
+    return `<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;margin:0 0 12pt;${F}">
+      <tr><td colspan="2" style="${F};background:#00aff2;color:#fff;font-weight:700;padding:6px 10px;border:1px solid #00aff2">Ticket #${esc(t.id)} · ${esc(estado(t))}</td></tr>
+      ${fila("Lo que pidió el cliente", c?.solicitud || t.asunto || "(sin asunto)")}
+      ${fila("Solución", c?.mensaje || "Seguimos revisando este caso y les avisaremos apenas tengamos novedades.")}
+      ${adj.length ? fila("Documentos adjuntos", adj.map((a) => a.nombre).join("\n")) : ""}
+    </table>`;
+  }).join("");
   const tabla = hayCasos ? tablaCasos : `<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;${F}"><tr>${["Ticket", "Asunto", "Estado", "Creado", "Resuelto"].map((h) => `<th style="border:1px solid #00aff2;background:#00aff2;color:#fff;text-align:left;padding:6px 10px;${F};font-weight:700">${h}</th>`).join("")}</tr>${lista.map((t, i) => `<tr${i % 2 ? ' style="background:#f5fbfe"' : ""}>${[`#${t.id}`, t.asunto || "(sin asunto)", estado(t), fecha(t.creado), t.abierto ? "—" : fecha(t.cerrado)].map((v) => `<td style="border:1px solid #d0d5dd;padding:6px 10px;vertical-align:top;${F};color:#333">${esc(v)}</td>`).join("")}</tr>`).join("")}</table>`;
   const p = (t: string) => `<p style="${F};color:#333;margin:0 0 10pt">${esc(t).replace(/\n/g, "<br>")}</p>`;
   const cuerpo = `<div style="${F};color:#333;line-height:1.45">${p(`Hola, equipo de ${nombre}:`)}${p(introTxt)}${tabla}<div style="height:12pt"></div>${adjuntos.length ? p(`Adjuntamos ${adjuntos.length === 1 ? "el documento" : "los documentos"} que dejó nuestro equipo de Soporte: ${adjuntos.map((a) => `${a.nombre} (ticket #${a.ticket})`).join(", ")}.`) : ""}${p(cierreTxt)}${p(`Saludos,\n${yo.nombre}\nCustomer Success · GeoVictoria\n${yo.email}`)}</div>`;
-  const texto = `Hola, equipo de ${nombre}:\n\n${introTxt}\n\n${lista.map((t) => { const c = casos[t.deskId]; return c ? `#${t.id} · ${estado(t)}\n   Lo que nos pidieron: ${c.solicitud}\n   Solución: ${c.mensaje}${adjDe(t.deskId).length ? `\n   Adjunto: ${adjDe(t.deskId).map((a) => a.nombre).join(", ")}` : ""}` : `#${t.id} · ${t.asunto || "(sin asunto)"}\n   ${estado(t)} · Creado ${fecha(t.creado)}${t.abierto ? "" : ` · Resuelto ${fecha(t.cerrado)}`}`; }).join("\n\n")}\n\n${cierreTxt}\n\nSaludos,\n${yo.nombre}\nCustomer Success · GeoVictoria`;
+  const texto = `Hola, equipo de ${nombre}:\n\n${introTxt}\n\n${lista.map((t) => { const c = casos[t.deskId]; return c ? `#${t.id} · ${estado(t)}\n   Lo que pidió el cliente: ${c.solicitud}\n   Solución: ${c.mensaje}${adjDe(t.deskId).length ? `\n   Adjunto: ${adjDe(t.deskId).map((a) => a.nombre).join(", ")}` : ""}` : `#${t.id} · ${t.asunto || "(sin asunto)"}\n   ${estado(t)} · Creado ${fecha(t.creado)}${t.abierto ? "" : ` · Resuelto ${fecha(t.cerrado)}`}`; }).join("\n\n")}\n\n${cierreTxt}\n\nSaludos,\n${yo.nombre}\nCustomer Success · GeoVictoria`;
 
   function pdf() {
     const w = window.open("", "_blank");

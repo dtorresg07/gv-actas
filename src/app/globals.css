@@ -834,3 +834,28 @@ body:has(.sidenav) .topbar { margin-left: -232px; }
 .rc-tk { display: flex; gap: 8px; align-items: flex-start; }
 .rc-prev { border: 1px dashed var(--border); border-radius: 12px; padding: 14px; background: #fcfcfd; max-height: 300px; overflow: auto; }
 .rc-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+/* ---------- Informe de Gestión Cuentas ---------- */
+.inf-bar { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; padding: 16px 18px; margin-bottom: 14px; }
+.inf-acc { flex: 1 1 320px; display: grid; gap: 6px; }
+.inf-lbl { font-size: 13px; font-weight: 600; }
+.inf-rapidos { display: flex; gap: 6px; flex-wrap: wrap; }
+.inf-sum { display: flex; gap: 20px; justify-content: space-between; flex-wrap: wrap; padding: 16px 20px; margin-bottom: 14px; }
+.inf-sum h3 { margin: 0 0 6px; } .inf-sum h4 { margin: 10px 0 4px; font-size: 14px; color: var(--warn-fg); }
+.inf-sum ul { margin: 0; padding-left: 18px; font-size: 14px; } .inf-avisos li { color: var(--warn-fg); }
+.inf-actions { display: grid; gap: 8px; align-content: start; min-width: 240px; }
+.inf-layout { display: grid; grid-template-columns: 260px 1fr; gap: 16px; align-items: start; }
+.inf-side { position: sticky; top: 80px; display: grid; gap: 6px; padding: 14px; max-height: calc(100vh - 100px); overflow: auto; font-size: 13.5px; }
+.inf-sl { display: flex; gap: 6px; align-items: center; } .inf-sl a { flex: 1; color: var(--text); text-decoration: none; }
+.inf-sl.off a { color: var(--text-muted); text-decoration: line-through; }
+.inf-sl button { all: unset; cursor: pointer; font-size: 12px; color: var(--gv-blue); padding: 2px 4px; }
+.inf-tklist { display: grid; gap: 3px; max-height: 260px; overflow: auto; } .inf-tklist label { display: flex; gap: 6px; font-size: 12.5px; }
+.inf-deck { display: grid; gap: 18px; overflow-x: auto; }
+.inf-deck .inf-slide { zoom: .62; border-radius: 14px; box-shadow: 0 4px 18px rgba(0,0,0,.08); }
+.inf-deck .inf-slide.inf-off { opacity: .35; }
+.inf-deck [contenteditable="true"]:hover { outline: 1px dashed var(--gv-blue); outline-offset: 2px; }
+@media (max-width: 1100px) { .inf-layout { grid-template-columns: 1fr; } .inf-side { position: static; } .inf-deck .inf-slide { zoom: .45; } }
+.rc-ia { display: flex; gap: 12px; justify-content: space-between; align-items: center; background: var(--gv-blue-50); border-radius: 12px; padding: 10px 12px; }
+.rc-ia > div { display: grid; gap: 2px; font-size: 14px; }
+.rc-casos { display: grid; gap: 10px; max-height: 360px; overflow: auto; }
+.rc-caso { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; font-size: 13.5px; }
+.rc-caso label { display: grid; gap: 3px; font-weight: 600; }

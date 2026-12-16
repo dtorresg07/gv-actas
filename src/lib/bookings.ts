@@ -80,8 +80,16 @@ export function aIso(s: string, tz?: string): string | null {
 }
 /** Inicio de una cita en hora de Colombia, usando la zona que informa Bookings. */
 export function inicioCita(x: Record<string, unknown>): string | null {
-  const c = x.customer_booking_start_time ? aIso(String(x.customer_booking_start_time), String(x.customer_booking_time_zone ?? "") || undefined) : null;
-  return c ?? aIso(String(x.start_time ?? ""), String(x.time_zone ?? "") || undefined);
+  // 1) La hora ISO con desfase que entrega Bookings (la más confiable).
+  const iso = String(x.iso_start_time ?? "").trim();
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?([+-]\d{2}:?\d{2}|Z)$/.test(iso)) {
+    const ms = Date.parse(iso);
+    if (!isNaN(ms)) { const b = new Date(ms - 5 * 3600_000); const p = (n: number) => String(n).padStart(2, "0"); return `${b.getUTCFullYear()}-${p(b.getUTCMonth() + 1)}-${p(b.getUTCDate())}T${p(b.getUTCHours())}:${p(b.getUTCMinutes())}:${p(b.getUTCSeconds())}-05:00`; }
+  }
+  // 2) Hora con su zona (Bookings a veces agrega texto: "America/Santiago GMT -03:00").
+  const zona = (v: unknown) => String(v ?? "").trim().split(/\s+/)[0] || undefined;
+  const c = x.customer_booking_start_time ? aIso(String(x.customer_booking_start_time), zona(x.customer_booking_time_zone)) : null;
+  return c ?? aIso(String(x.start_time ?? ""), zona(x.time_zone));
 }
 
 export type Cita = { booking_id: string; start_time: string; inicio: string | null; duracion?: string; staff_name?: string; service_name?: string; status?: string };
@@ -142,5 +150,5 @@ export async function probarBookings(): Promise<Record<string, unknown>> {
   });
   const j = (await r.json().catch(() => ({}))) as { response?: { returnvalue?: { response?: Raw[] }; status?: string; errormessage?: string } };
   const list = j.response?.returnvalue?.response ?? [];
-  return { activo: true, http: r.status, estado: j.response?.status ?? null, error: j.response?.errormessage ?? null, citas: list.length, campos: list[0] ? Object.keys(list[0]).sort() : [], ejemploInicio: list[0]?.start_time ?? null, inicioLeido: list[0] ? inicioCita(list[0]) : null, zona: list[0]?.time_zone ?? null, zonaCliente: list[0]?.customer_booking_time_zone ?? null };
+  return { activo: true, http: r.status, estado: j.response?.status ?? null, error: j.response?.errormessage ?? null, citas: list.length, campos: list[0] ? Object.keys(list[0]).sort() : [], ejemploInicio: list[0]?.start_time ?? null, ejemploIso: list[0]?.iso_start_time ?? null, inicioLeido: list[0] ? inicioCita(list[0]) : null, zona: list[0]?.time_zone ?? null, zonaCliente: list[0]?.customer_booking_time_zone ?? null };
 }

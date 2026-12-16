@@ -199,7 +199,12 @@ function Editor({ initial, meeting, user, guardada, vista, onRegenerate }: { ini
     if (!Object.keys(cargos).length) return;
     setA((x) => {
       let cambio = false;
-      const gv = x.asistentesGV.map((p) => { const c = cargos[claveN(p.nombre)]?.cargo; if (c && c !== p.rol) { cambio = true; return { ...p, rol: c }; } return p; });
+      const gv = x.asistentesGV.map((p) => {
+        const mail = emailFor(p.nombre);
+        const c = (mail ? cargos[`email:${mail.toLowerCase()}`]?.cargo : undefined) ?? cargos[claveN(p.nombre)]?.cargo;
+        if (c && c !== p.rol) { cambio = true; return { ...p, rol: c }; }
+        return p;
+      });
       return cambio ? { ...x, asistentesGV: gv } : x;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

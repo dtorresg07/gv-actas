@@ -80,8 +80,17 @@ async function filasMes(a: { token: string; base: string; orgId: string }, mes: 
 export async function filasInforme(empresas: string[], mes: string): Promise<Record<string, string>[]> {
   const a = await auth();
   if (!a) throw Object.assign(new Error("Zoho Analytics no está conectado."), { name: "AnalyticsNotConnected" });
-  const buscadas = new Set(empresas.map(normEmpresa));
-  return (await filasMes(a, mes)).filter((r) => buscadas.has(normEmpresa(String(r["Empresa"] ?? ""))));
+  const buscadas = empresas.map((e) => ({ e, n: normEmpresa(e) }));
+  const out: Record<string, string>[] = [];
+  for (const r of await filasMes(a, mes)) {
+    const emp = normEmpresa(String(r["Empresa"] ?? ""));
+    if (buscadas.some((x) => x.n === emp)) { out.push(r); continue; }
+    // Tickets asociados en Desk a otra cuenta, pero cuyo asunto nombra a la empresa (p. ej. "Enrolamientos: MIP INTERNACIONAL TRADING SAS Nit …").
+    const asunto = ` ${normEmpresa(String(r["Asunto"] ?? ""))} `;
+    const hit = buscadas.find((x) => x.n.length >= 6 && asunto.includes(` ${x.n} `));
+    if (hit) out.push({ ...r, Empresa: hit.e, __cuentaDesk: String(r["Empresa"] ?? "") });
+  }
+  return out;
 }
 /** La API de Analytics devuelve {data:[…]} o {response:{result:{column_order,rows}}} según la versión. */
 function aFilas(j: unknown): Record<string, string>[] {

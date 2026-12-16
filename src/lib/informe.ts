@@ -39,6 +39,7 @@ export function aTicket(r: Record<string, string>): TicketInforme {
 
 export async function datosInforme(empresas: string[], mes: string): Promise<DatosInforme> {
   const filas = await filasInforme(empresas, mes);
+  const otraCuenta = filas.filter((r) => r.__cuentaDesk);
   const tickets = filas.map(aTicket).filter((t) => t.numero || t.id);
   tickets.sort((a, b) => b.creado.localeCompare(a.creado));
   const avisos: string[] = [];
@@ -49,6 +50,7 @@ export async function datosInforme(empresas: string[], mes: string): Promise<Dat
   const encontradas = new Set(tickets.map((t) => normEmpresa(t.empresa)));
   const sinDatos = empresas.filter((e) => !encontradas.has(normEmpresa(e)));
   if (sinDatos.length && tickets.length) avisos.push(`Sin tickets en el mes para: ${sinDatos.join(", ")}.`);
+  if (otraCuenta.length) avisos.push(`${otraCuenta.length === 1 ? "1 ticket está asociado" : `${otraCuenta.length} tickets están asociados`} en Zoho Desk a otra cuenta (${[...new Set(otraCuenta.map((r) => r.__cuentaDesk || "sin cuenta"))].join(", ")}): ${otraCuenta.map((r) => `#${r["Número Ticket"]}`).join(", ")}. Los incluimos porque el asunto nombra a la empresa; conviene corregir la cuenta en Desk.`);
   avisos.push("El informe no trae el correo del contacto: se usa la columna Canal.");
   return { empresas, mes, tickets, avisos };
 }

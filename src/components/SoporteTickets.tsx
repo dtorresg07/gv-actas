@@ -35,6 +35,8 @@ export function SoporteTickets() {
   const [estado, setEstado] = useState<"abiertos" | "cerrados" | "todos">("abiertos");
   const [kam, setKam] = useState("");
   const [motivoF, setMotivoF] = useState("");
+  const [empTxt, setEmpTxt] = useState("");
+  const [numTxt, setNumTxt] = useState("");
   const [cssF, setCssF] = useState("");
   const [empresa, setEmpresa] = useState("");
   const [q, setQ] = useState("");
@@ -108,15 +110,19 @@ export function SoporteTickets() {
   const kams = useMemo(() => [...new Set(tks.map((t) => t.cuenta?.kam).filter((x): x is string => !!x))].sort(), [tks]);
   const filtrados = useMemo(() => {
     const qq = sinT(q.trim());
+    const empQ = sinT(empTxt.trim());
+    const nums = numTxt.split(/[\s,;#]+/).map((x) => x.replace(/\D/g, "")).filter(Boolean);
     return tks.filter((t) => (!soloVenc || t.vencido) && (origen === "todos" || (origen === "mios" ? esMio(t) : t.origen === origen))
       && (estado === "todos" || (estado === "abiertos" ? t.abierto : !t.abierto))
       && (!kam || (kam === "__sin" ? sinKam(t.cuenta) : t.cuenta?.kam === kam))
       && (!cssF || (cssF === "__sin" ? !t.cuenta?.css : t.cuenta?.css === cssF))
       && (!empresa || (empresa === "__sin" ? !t.cuenta : t.cuenta?.crmId === empresa))
       && (!motivoF || t.motivo === motivoF)
+      && (!empQ || sinT(`${t.cuenta?.name ?? ""} ${t.nit}`).includes(empQ))
+      && (!nums.length || nums.some((n) => t.id === n || t.id.startsWith(n)))
       && (!qq || sinT([t.id, t.asunto, t.cuenta?.name, t.correo, t.contacto, t.motivo, t.categoria, t.sub, t.nit, t.asignado].join(" ")).includes(qq)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tks, origen, estado, kam, q, yoMail, soloVenc, cssF, empresa, motivoF]);
+  }, [tks, origen, estado, kam, q, yoMail, soloVenc, cssF, empresa, motivoF, empTxt, numTxt]);
   useEffect(() => setMax(150), [origen, estado, kam, q, cssF, empresa]);
   const cssList = useMemo(() => [...new Set(tks.map((t) => t.cuenta?.css).filter((x): x is string => !!x))].sort(), [tks]);
   const empresas = useMemo(() => {
@@ -191,6 +197,9 @@ export function SoporteTickets() {
           <section className="card ud-card">
             <div className="dir-tools">
               <input className="dir-search" type="search" placeholder="Buscar por ticket, asunto, empresa, correo o NIT" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar ticket" />
+              <input className="dir-search sp-emp-q" type="search" list="sp-empresas" placeholder="Empresa (nombre o NIT)" value={empTxt} onChange={(e) => setEmpTxt(e.target.value)} aria-label="Filtrar por empresa" />
+              <datalist id="sp-empresas">{empresas.map(([id, e]) => <option key={id} value={e.name} />)}</datalist>
+              <input className="dir-search sp-num-q" type="search" inputMode="numeric" placeholder="N.º de ticket (uno o varios)" value={numTxt} onChange={(e) => setNumTxt(e.target.value)} aria-label="Filtrar por número de ticket" />
               <div className="ud-filtros" style={{ margin: 0 }} role="tablist" aria-label="Origen">
                 {([["todos", "Todos"], ["mios", "Creados por mí"], ["css", "Creados por CSS"], ["cliente", "Enviados por clientes"]] as const).map(([v, l]) => <button key={v} type="button" className={origen === v ? "on" : ""} onClick={() => setOrigen(v)}>{l}</button>)}
               </div>

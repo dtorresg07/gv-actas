@@ -937,3 +937,4 @@ body:has(.sidenav) .topbar { margin-left: -232px; }
 @media (max-width: 560px) { .av-grid { grid-template-columns: repeat(3, 1fr); } .av-head { flex-direction: column; text-align: center; } }
 .av-head .avbot { flex: none; }
 .robot-star { transform-box: fill-box; transform-origin: center; animation: twinkle 2.4s ease-in-out infinite; }
+.dir-tools .sp-emp-q { max-width: 240px; } .dir-tools .sp-num-q { max-width: 210px; }

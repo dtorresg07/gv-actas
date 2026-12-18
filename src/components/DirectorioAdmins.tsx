@@ -1,6 +1,7 @@
 "use client";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { Carga, ContactoDir, EstadoDir } from "@/lib/actualizador/directorio";
+import type { Columns, SheetData } from "write-excel-file";
 
 const ORG = "685875245";
 const ESTADOS: EstadoDir[] = ["Nuevo", "Actualizado", "Sin cambios", "Con novedad"];
@@ -31,12 +32,6 @@ function leerLista(rows: unknown[][]): FilaLista[] | null {
   return null;
 }
 
-function descargarCsv(nombre: string, filas: (string | number)[][]) {
-  const q = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob(["﻿" + filas.map((f) => f.map(q).join(";")).join("\n")], { type: "text/csv;charset=utf-8" }));
-  a.download = nombre; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
 
 export function DirectorioAdmins() {
   const [data, setData] = useState<{ contactos: ContactoDir[]; cargas: Carga[] } | null>(null);
@@ -92,11 +87,26 @@ export function DirectorioAdmins() {
   }, [data, filtro, q]);
   useEffect(() => { setMax(200); }, [filtro, q]);
 
-  function exportar() {
-    descargarCsv("directorio-administradores.csv", [
-      ["Contacto", "Correo", "Teléfono", "Cargo", "Empresa (Excel)", "NIT", "Cuenta en Zoho", "Estado", "Detalle", "Última carga", "Cargado por", "Archivo", "Cargas"],
-      ...lista.map((c) => [c.nombre, c.correo, c.telefono, c.cargo, c.razon, c.nit, c.cuenta, c.estado, c.detalle, fecha(c.actualizadoAt), c.actualizadoPor, c.archivo, c.historial.length]),
-    ]);
+  /** Excel (.xlsx) con los contactos que se ven con el filtro actual y, en otra hoja, el historial de cargas de cada uno. */
+  async function exportar() {
+    const { default: writeXlsxFile } = await import("write-excel-file");
+    const cab = (t: string[]) => t.map((value) => ({ value, fontWeight: "bold" as const, backgroundColor: "#00AFF2", color: "#FFFFFF" }));
+    const v = (x: unknown) => ({ value: String(x ?? "") });
+    const dt = (x: string) => { const d = x ? new Date(x) : null; return d && !isNaN(+d) ? { value: d, type: Date, format: "dd/mm/yyyy hh:mm" } : { value: "" }; };
+    const contactos = [
+      cab(["Contacto", "Correo", "Teléfono", "Cargo", "Empresa (Excel)", "NIT", "ID GV", "Cuenta en Zoho CRM", "Enlazado al CRM", "Estado", "Detalle", "Última carga", "Cargado por", "Archivo", "N.º de cargas"]),
+      ...lista.map((c) => [v(c.nombre), v(c.correo), v(c.telefono), v(c.cargo), v(c.razon), v(c.nit), v(c.gvId), v(c.cuenta), v(c.contactoId ? "Sí" : "No"), v(c.estado), v(c.detalle), dt(c.actualizadoAt), v(c.actualizadoPor), v(c.archivo), { value: c.historial.length, type: Number }]),
+    ];
+    const historial = [
+      cab(["Contacto", "Correo", "Empresa", "Fecha", "Estado", "Detalle", "Archivo", "Fila", "Cargado por"]),
+      ...lista.flatMap((c) => c.historial.map((e) => [v(c.nombre), v(c.correo), v(c.cuenta || c.razon), dt(e.at), v(e.estado), v(e.detalle), v(e.archivo), { value: e.fila, type: Number }, v(e.por)])),
+    ];
+    const hoy = new Date().toISOString().slice(0, 10);
+    const ancho = (xs: number[]): Columns => xs.map((width) => ({ width }));
+    await writeXlsxFile([contactos, historial] as unknown as SheetData[], {
+      fileName: `Directorio de administradores - ${hoy}.xlsx`, sheets: ["Contactos", "Historial de cargas"],
+      columns: [ancho([28, 32, 16, 24, 34, 14, 10, 34, 10, 14, 40, 17, 22, 30, 10]), ancho([28, 32, 34, 17, 14, 44, 30, 8, 22])], stickyRowsCount: 1,
+    });
   }
 
   if (err) return <div className="notice err" role="alert">{err}</div>;
@@ -113,7 +123,7 @@ export function DirectorioAdmins() {
             <button type="button" role="tab" aria-selected={vista === "contactos"} className={vista === "contactos" ? "on" : ""} onClick={() => setVista("contactos")}>Contactos</button>
             <button type="button" role="tab" aria-selected={vista === "cargas"} className={vista === "cargas" ? "on" : ""} onClick={() => setVista("cargas")}>Historial de cargas {data.cargas.length}</button>
           </div>
-          {vista === "contactos" && <button type="button" className="btn btn-secondary btn-sm" onClick={exportar} disabled={!lista.length}>Descargar</button>}
+          {vista === "contactos" && <button type="button" className="btn btn-secondary btn-sm" onClick={() => { exportar().catch(() => alert("No pudimos crear el Excel. Intenta de nuevo.")); }} disabled={!lista.length}>Descargar Excel</button>}
         </div>
       </div>
 

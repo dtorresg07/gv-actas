@@ -40,14 +40,14 @@ export const DESK_SCOPE = "Desk.tickets.READ,Desk.search.READ,Desk.basic.READ";
 export const ANALYTICS_SCOPE = "ZohoAnalytics.data.read,ZohoAnalytics.metadata.read";
 
 export const LOGIN_SCOPE = `${SCOPES},AaaServer.profile.READ`;
-export function startFlow(req: Request, email: string, kind: "crm" | "bookings" | "desk" | "analytics" | "login" = "crm"): string {
+export function startFlow(req: Request, email: string, kind: "crm" | "bookings" | "desk" | "analytics" | "login" = "crm", consentir = false): string {
   const state = crypto.randomBytes(16).toString("base64url");
-  cookies().set(FLOW_COOKIE, seal({ state, email, kind }, "zoho-flow"), cookieOpts(600));
+  cookies().set(FLOW_COOKIE, seal({ state, email, kind, c: consentir }, "zoho-flow"), cookieOpts(600));
   const q = new URLSearchParams({
     scope: kind === "login" ? LOGIN_SCOPE : kind === "bookings" ? BOOKINGS_SCOPE : kind === "desk" ? DESK_SCOPE : kind === "analytics" ? ANALYTICS_SCOPE : SCOPES, client_id: config.zoho.clientId, response_type: "code", access_type: "offline",
     prompt: "consent", redirect_uri: redirectUri(req), state,
   });
-  if (kind === "login") q.delete("prompt"); // ingreso diario: sin volver a pedir permisos cada vez
+  if (kind === "login" && !consentir) q.delete("prompt"); // ingreso diario: sin volver a pedir permisos cada vez
   return `${config.zoho.accountsUrl}/oauth/v2/auth?${q}`;
 }
 

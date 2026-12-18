@@ -926,7 +926,10 @@ window.GV_CONFIG = {
 
   /* ----------------------------- OAuth Zoho ----------------------------- */
   const ZK = "gv_zoho_token";
-  const zTok = () => { const t = ls.get(ZK); return t && t.exp > Date.now() + 60000 ? t : null; };
+  // Con sesión en la app (ingreso con Zoho), la Mesa usa esa misma conexión a través del servidor: no pide Zoho otra vez.
+  let PROXY = false;
+  const zTok = () => { if (PROXY) return { t: "app", d: "", exp: Date.now() + 3600e3 }; const t = ls.get(ZK); return t && t.exp > Date.now() + 60000 ? t : null; };
+  function usarConexionApp() { PROXY = true; try { localStorage.setItem("gv_conn_ok", "1"); } catch (e) {} }
   // Vuelta de Zoho Bookings: la página de confirmación redirige aquí dentro del calendario
   (function bookingReturn() {
     const q = new URLSearchParams(location.search + "&" + location.hash.replace(/^#\/?/, ""));
@@ -985,10 +988,11 @@ window.GV_CONFIG = {
   }
   async function zapi(path, opts = {}) {
     const t = zTok(); if (!t) throw err(ls.get(ZK) ? "needs_reauth" : "server_not_connected");
-    const headers = Object.assign({ Authorization: "Zoho-oauthtoken " + t.t }, opts.json ? { "Content-Type": "application/json" } : {});
-    const r = await fetch(t.d + "/crm/v8" + path, { method: opts.method || "GET", headers, body: opts.json ? JSON.stringify(opts.json) : opts.body });
+    const headers = Object.assign(PROXY ? {} : { Authorization: "Zoho-oauthtoken " + t.t }, opts.json ? { "Content-Type": "application/json" } : {});
+    const base = PROXY ? "/api/zoho/crm" : t.d + "/crm/v8";
+    const r = await fetch(base + path, { method: opts.method || "GET", headers, body: opts.json ? JSON.stringify(opts.json) : opts.body, credentials: "same-origin" });
     if (r.status === 204) return { data: [] };
-    if (r.status === 401) { ls.del(ZK); throw err("needs_reauth"); }
+    if (r.status === 401) { if (PROXY) { location.href = "/login?callbackUrl=%2Fmesa"; throw err("needs_reauth"); } ls.del(ZK); throw err("needs_reauth"); }
     if (r.status === 403) throw err("invalid_argument", "Sin permiso en Zoho");
     if (opts.raw) { if (!r.ok) throw err("unavailable"); return r; }
     const body = await r.json().catch(() => ({}));
@@ -1443,7 +1447,7 @@ window.GV_CONFIG = {
       return x ? { id: x.id, url: `https://crm.zoho.com/crm/org685875245/tab/Events/${x.id}` } : null;
     }
   };
-  window.GV_RT = { guestLookup, use: async name => (name in caps ? caps[name] : null), openAttachment, autoConnect, cssTarea, reunion, createContact, refresh: () => refresh() };
+  window.GV_RT = { usarConexionApp, guestLookup, use: async name => (name in caps ? caps[name] : null), openAttachment, autoConnect, cssTarea, reunion, createContact, refresh: () => refresh() };
 })();
 
 </script>
@@ -2356,10 +2360,12 @@ async function initConn(){
       const est=async u=>{const x=await fetch(u,{cache:"no-store",credentials:"same-origin"});if(x.status===401){location.href="/login?callbackUrl=%2Fmesa";throw 0}return x.ok?x.json():null};
       const [sa,zo]=await Promise.all([est("/api/samu/status"),est("/api/zoho/status")]);
       if((sa&&sa.connected===false)||(zo&&zo.connected===false&&zo.mode!=="off")){location.href="/";return}
+      // Ya entró con Zoho en la app: la Mesa usa esa conexión y no vuelve a pedir el ingreso a Zoho.
+      if(zo&&zo.connected&&zo.mode==="user"&&window.GV_RT&&window.GV_RT.usarConexionApp)window.GV_RT.usarConexionApp();
     }else{
       // Sin sesión en la app: la opción de colaborador pide entrar primero con su correo y código.
       const t=document.querySelector(".gw-team");
-      if(t)t.innerHTML=`<div class="gw-top"><span class="gw-ic b"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span><div><span class="gw-tag b">Soy colaborador</span><h3>Entra con tu correo de GeoVictoria</h3><p>Para usar la Mesa como colaborador, primero inicia sesión en la plataforma y sincroniza tus apps (Samu y Zoho CRM).</p></div></div><div class="line"><a class="btn" href="/login?callbackUrl=%2Fmesa">Iniciar sesión como colaborador</a></div>`;
+      if(t)t.innerHTML=`<div class="gw-top"><span class="gw-ic b"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span><div><span class="gw-tag b">Soy colaborador</span><h3>Entra con tu usuario de Zoho</h3><p>Para usar la Mesa como colaborador, primero entra a la plataforma con Zoho. Tu Zoho CRM queda conectado para todas las herramientas.</p></div></div><div class="line"><a class="btn" href="/login?callbackUrl=%2Fmesa">Entrar con Zoho</a></div>`;
     }}catch(e){if(e===0)return}
   renderConn();
   if(!mcp){openGate();return}

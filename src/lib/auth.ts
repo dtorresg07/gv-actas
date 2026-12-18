@@ -6,6 +6,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import { getServerSession } from "next-auth";
 import { isAllowedEmail, config } from "./config";
 import { cookieFromHeader, readChallenge, verifyCode } from "./otp";
+import { unseal } from "./samu/seal";
 
 /**
  * SSO corporativo. Se habilitan los proveedores que tengan credenciales:
@@ -43,10 +44,11 @@ if (process.env.GOOGLE_CLIENT_ID) {
  * Microsoft o Google se suman como botones si sus credenciales están configuradas.
  */
 export { codigoActivo } from "./loginMode";
-import { codigoActivo } from "./loginMode";
-import { colaboradorPermitido } from "./colaboradores";
+import { codigoActivo, ingresoEstricto, zohoLoginActivo } from "./loginMode";
+import { colaboradorPermitido, correoCanonico } from "./colaboradores";
+export { zohoLoginActivo };
 /** Modo vigente en esta solicitud (se lee en cada request: agregar SMTP_USER/SMTP_PASS lo activa sin recompilar). */
-export const loginModeNow = (): "code" | "email" => (codigoActivo() ? "code" : "email");
+export const loginModeNow = (): "zoho" | "code" | "email" => (zohoLoginActivo() ? "zoho" : codigoActivo() ? "code" : "email");
 /** Se lee en cada solicitud (no al compilar), para que agregar o quitar ACCESS_KEY tenga efecto de inmediato. */
 export const accessKeyRequired = () => !!process.env["ACCESS_KEY"];
 
@@ -67,11 +69,30 @@ function sameText(a: string, b: string): boolean {
       credentials: { email: { type: "email" }, name: { type: "text" }, key: { type: "password" } },
       async authorize(c) {
         const email = (c?.email ?? "").trim().toLowerCase();
+        if (zohoLoginActivo()) throw new Error("UsaZoho");
         if (codigoActivo()) throw new Error("CodigoRequerido");
         if (!/^[^\s@]+@[^\s@]+$/.test(email) || !isAllowedEmail(email)) throw new Error("DominioNoPermitido");
         if (!colaboradorPermitido(email)) throw new Error("NoAutorizado");
         if (accessKeyRequired() && !sameText(c?.key ?? "", process.env["ACCESS_KEY"] ?? "")) throw new Error("ClaveIncorrecta");
         return { id: email, email, name: nameFrom(c?.name, email) };
+      },
+    }),
+  );
+  providers.push(
+    CredentialsProvider({
+      id: "zoho-login",
+      name: "Zoho",
+      credentials: { token: { type: "text" } },
+      async authorize(c, req) {
+        const p = unseal<{ email: string; name: string; nonce: string; exp: number }>(c?.token ?? undefined, "zoho-login");
+        if (!p || p.exp < Date.now()) throw new Error("ZohoVencido");
+        const headers = (req as { headers?: Record<string, string> } | undefined)?.headers;
+        const nonce = /(?:^|;\s*)gv_zl=([^;]+)/.exec(headers?.cookie ?? "")?.[1];
+        if (!nonce || !sameText(nonce, p.nonce)) throw new Error("ZohoVencido"); // el pase solo vale en el navegador que hizo el ingreso
+        if (!isAllowedEmail(p.email)) throw new Error("DominioNoPermitido");
+        if (!colaboradorPermitido(p.email)) throw new Error("NoAutorizado");
+        const email = correoCanonico(p.email);
+        return { id: email, email, name: nameFrom(p.name, email) };
       },
     }),
   );
@@ -148,7 +169,7 @@ export const authOptions: NextAuthOptions = {
 };
 
 /** Con el código activo, solo valen sesiones verificadas (código, Microsoft o Google); las de solo correo quedan cerradas. */
-export const sesionVerificada = (via: string | undefined) => !codigoActivo() || (!!via && via !== "email-only" && via !== "desconocido");
+export const sesionVerificada = (via: string | undefined) => !ingresoEstricto() || (!!via && via !== "email-only" && via !== "desconocido");
 
 export type SessionUser = { name: string; email: string };
 

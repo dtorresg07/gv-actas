@@ -1,10 +1,16 @@
 import { cookies } from "next/headers";
 import { requireUser } from "@/lib/auth";
-import { FLOW_COOKIE, exchangeCode, finishFlow } from "@/lib/zoho/connection";
+import crypto from "node:crypto";
+import { FLOW_COOKIE, cookieOpts, exchangeCode, finishFlow, loginConZoho, saveZoho } from "@/lib/zoho/connection";
+import { seal } from "@/lib/samu/seal";
+import { isAllowedEmail } from "@/lib/config";
+import { colaboradorPermitido, correoCanonico } from "@/lib/colaboradores";
 import { guardarBookings } from "@/lib/bookings";
 import { guardarDesk } from "@/lib/desk";
 import { guardarAnalytics } from "@/lib/analytics";
 import { unseal } from "@/lib/samu/seal";
+
+const ZOHO_LOGIN_COOKIE = "gv_zl";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -18,7 +24,35 @@ function page(ok: boolean, msg: string) {
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
 }
 
+/** Regreso del "Entrar con Zoho": valida la cuenta, deja conectado su Zoho CRM y entrega un pase de un minuto para abrir la sesión. */
+async function ingreso(req: Request, p: URLSearchParams) {
+  const a = (error: string) => Response.redirect(new URL(`/login?error=${error}`, req.url), 302);
+  if (p.get("error")) return a(p.get("error") === "access_denied" ? "ZohoCancelado" : "ZohoError");
+  if (!p.get("code")) return a("ZohoError");
+  try {
+    const z = await loginConZoho(req, p.get("code")!, p.get("accounts-server"));
+    if (!isAllowedEmail(z.email)) return a("DominioNoPermitido");
+    if (!colaboradorPermitido(z.email)) return a("NoAutorizado");
+    const email = correoCanonico(z.email);
+    if (z.conexion) saveZoho({ email, ...z.conexion }); // su Zoho CRM queda conectado de una vez (la primera vez que autoriza)
+    const nonce = crypto.randomBytes(16).toString("base64url");
+    cookies().set(ZOHO_LOGIN_COOKIE, nonce, cookieOpts(120));
+    const pase = seal({ email, name: z.name, nonce, exp: Date.now() + 60_000 }, "zoho-login");
+    return Response.redirect(new URL(`/login?zt=${encodeURIComponent(pase)}`, req.url), 302);
+  } catch (e) {
+    console.error("Ingreso con Zoho:", e);
+    return a("ZohoError");
+  }
+}
+
 export async function GET(req: Request) {
+  const q = new URL(req.url).searchParams;
+  const flujo = unseal<{ state: string; email: string; kind?: string }>(cookies().get(FLOW_COOKIE)?.value, "zoho-flow");
+  if (flujo?.kind === "login") {
+    cookies().delete(FLOW_COOKIE);
+    if (flujo.state !== q.get("state")) return Response.redirect(new URL("/login?error=ZohoVencido", req.url), 302);
+    return ingreso(req, q);
+  }
   let user;
   try { user = await requireUser(); } catch { return Response.redirect(new URL("/login", req.url), 302); }
   const p = new URL(req.url).searchParams;

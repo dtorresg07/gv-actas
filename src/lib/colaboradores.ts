@@ -25,3 +25,9 @@ export function puedeActualizar(email: string | null | undefined): boolean {
   const l = local(email);
   return (process.env.ACTUALIZADOR_PERMITIDOS ? process.env.ACTUALIZADOR_PERMITIDOS.split(",") : ACTUALIZADOR).some((e) => local(e.trim()) === l);
 }
+
+/** El correo como está en la lista (p. ej. el .com aunque Zoho entregue el .pro), para que la persona vea sus mismos datos. */
+export function correoCanonico(email: string): string {
+  const l = local(email);
+  return lista().find((e) => local(e) === l) ?? email.toLowerCase().trim();
+}

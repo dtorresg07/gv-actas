@@ -11,9 +11,11 @@ const ERRORS: Record<string, string> = {
   CodigoRequerido: "Para entrar necesitas el código que te enviamos a tu correo.",
   DominioNoPermitido: "Este generador es solo para el equipo de GeoVictoria. Usa tu correo @geovictoria.com.",
   ClaveIncorrecta: "La clave del equipo no es correcta. Pídela a quien administra la herramienta.",
+  UsaZoho: "Ahora el ingreso es con tu usuario de Zoho.",
+  ZohoVencido: "El ingreso con Zoho venció. Vuelve a pulsar «Entrar con Zoho».",
 };
 
-export function LoginButtons({ providers, domains, mode, keyRequired }: { providers: { id: string; name: string }[]; domains: string; mode: "email" | "code"; keyRequired: boolean }) {
+export function LoginButtons({ providers, domains, mode, keyRequired, pase }: { providers: { id: string; name: string }[]; domains: string; mode: "zoho" | "email" | "code"; keyRequired: boolean; pase?: string }) {
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
@@ -27,6 +29,31 @@ export function LoginButtons({ providers, domains, mode, keyRequired }: { provid
   const dev = providers.some((p) => p.id === "dev");
 
   useEffect(() => { if (step === "code") codeRef.current?.focus(); }, [step]);
+  // Regreso de Zoho: abre la sesión con el pase de un minuto y limpia la dirección.
+  const usado = useRef(false);
+  useEffect(() => {
+    if (!pase || usado.current) return;
+    usado.current = true;
+    setBusy(true);
+    window.history.replaceState(null, "", "/login");
+    signIn("zoho-login", { token: pase, redirect: false }).then((res) => {
+      if (res?.ok && !res.error) { window.location.href = "/"; return; }
+      setBusy(false);
+      setMsg({ ok: false, text: ERRORS[res?.error ?? ""] ?? "No pudimos iniciar tu sesión con Zoho. Intenta de nuevo." });
+    });
+  }, [pase]);
+
+  if (mode === "zoho") {
+    return (
+      <div className="stack" style={{ textAlign: "left" }}>
+        <a className={`btn btn-primary btn-lg zoho-btn${busy ? " is-busy" : ""}`} href="/api/zoho/login" aria-disabled={busy} onClick={(e) => { if (busy) e.preventDefault(); else setBusy(true); }}>
+          {busy ? (pase ? "Abriendo tu sesión…" : "Abriendo Zoho…") : "Entrar con Zoho"}
+        </a>
+        {msg && <div className={`notice ${msg.ok ? "ok" : "err"}`} role={msg.ok ? "status" : "alert"}>{msg.text}</div>}
+        <p className="muted" style={{ margin: 0, textAlign: "center" }}>Usa tu usuario de Zoho de GeoVictoria ({domains}). Al entrar, tu Zoho CRM queda conectado.</p>
+      </div>
+    );
+  }
 
   async function enterWithEmail(e: React.FormEvent) {
     e.preventDefault();

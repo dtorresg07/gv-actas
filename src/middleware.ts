@@ -1,5 +1,5 @@
 import { withAuth } from "next-auth/middleware";
-import { codigoActivo } from "./lib/loginMode";
+import { ingresoEstricto } from "./lib/loginMode";
 import { colaboradorPermitido } from "./lib/colaboradores";
 
 /**
@@ -18,12 +18,12 @@ export default withAuth({
       if (!colaboradorPermitido(email)) return false;
       // Con el código por correo activo, las sesiones abiertas sin verificar (solo correo) dejan de valer.
       const via = (token?.via as string | undefined) ?? "";
-      return !codigoActivo() || (!!via && via !== "email-only" && via !== "desconocido");
+      return !ingresoEstricto() || (!!via && via !== "email-only" && via !== "desconocido");
     },
   },
 });
 
 export const config = {
   // /mesa es pública: la Mesa de solicitudes tiene su propio acceso (Zoho o invitado por NIT).
-  matcher: ["/((?!login|api/auth|api/health|api/publico|_next/static|_next/image|fonts|brand|favicon.ico|mesa).*)"],
+  matcher: ["/((?!login|api/auth|api/zoho/login|api/zoho/callback|api/health|api/publico|_next/static|_next/image|fonts|brand|favicon.ico|mesa).*)"],
 };

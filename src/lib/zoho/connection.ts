@@ -22,7 +22,7 @@ export class ZohoNotConnected extends Error {
 /** Modo por persona: hay app de Zoho (Client ID y Secret) pero no un token de equipo. */
 export const perUserMode = () => !!(config.zoho.clientId && config.zoho.clientSecret && !config.zoho.refreshToken);
 
-const cookieOpts = (maxAge: number) => ({ httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax" as const, path: "/", maxAge });
+export const cookieOpts = (maxAge: number) => ({ httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax" as const, path: "/", maxAge });
 
 export function readZoho(email: string): ZohoConnection | null {
   const c = unseal<ZohoConnection>(cookies().get(CONN_COOKIE)?.value, PURPOSE);
@@ -39,13 +39,15 @@ export const BOOKINGS_SCOPE = "zohobookings.data.CREATE";
 export const DESK_SCOPE = "Desk.tickets.READ,Desk.search.READ,Desk.basic.READ";
 export const ANALYTICS_SCOPE = "ZohoAnalytics.data.read,ZohoAnalytics.metadata.read";
 
-export function startFlow(req: Request, email: string, kind: "crm" | "bookings" | "desk" | "analytics" = "crm"): string {
+export const LOGIN_SCOPE = `${SCOPES},AaaServer.profile.READ`;
+export function startFlow(req: Request, email: string, kind: "crm" | "bookings" | "desk" | "analytics" | "login" = "crm"): string {
   const state = crypto.randomBytes(16).toString("base64url");
   cookies().set(FLOW_COOKIE, seal({ state, email, kind }, "zoho-flow"), cookieOpts(600));
   const q = new URLSearchParams({
-    scope: kind === "bookings" ? BOOKINGS_SCOPE : kind === "desk" ? DESK_SCOPE : kind === "analytics" ? ANALYTICS_SCOPE : SCOPES, client_id: config.zoho.clientId, response_type: "code", access_type: "offline",
+    scope: kind === "login" ? LOGIN_SCOPE : kind === "bookings" ? BOOKINGS_SCOPE : kind === "desk" ? DESK_SCOPE : kind === "analytics" ? ANALYTICS_SCOPE : SCOPES, client_id: config.zoho.clientId, response_type: "code", access_type: "offline",
     prompt: "consent", redirect_uri: redirectUri(req), state,
   });
+  if (kind === "login") q.delete("prompt"); // ingreso diario: sin volver a pedir permisos cada vez
   return `${config.zoho.accountsUrl}/oauth/v2/auth?${q}`;
 }
 
@@ -79,6 +81,19 @@ export async function finishFlow(req: Request, email: string, code: string, acco
     email: email.toLowerCase(), refreshToken: t.refresh_token, accessToken: t.access_token,
     exp: Date.now() + (t.expires_in ?? 3600) * 1000, apiDomain: t.api_domain ?? config.zoho.apiDomain, accountsUrl,
   });
+}
+
+/** Ingreso con Zoho: datos de la cuenta que autorizó (correo y nombre) y su conexión al CRM. */
+export async function loginConZoho(req: Request, code: string, accountsServer: string | null) {
+  const accountsUrl = safeAccounts(accountsServer);
+  const t = await tokenRequest(accountsUrl, { grant_type: "authorization_code", code, redirect_uri: redirectUri(req) });
+  if (!t.access_token) throw new Error(`Zoho OAuth: ${t.error ?? "sin token"}`);
+  const r = await fetch(`${accountsUrl}/oauth/user/info`, { headers: { Authorization: `Zoho-oauthtoken ${t.access_token}` }, cache: "no-store" });
+  const u = (await r.json().catch(() => ({}))) as { Email?: string; Display_Name?: string; First_Name?: string; Last_Name?: string };
+  const email = String(u.Email ?? "").trim().toLowerCase();
+  if (!email) throw new Error("Zoho no entregó el correo de la cuenta.");
+  const name = (u.Display_Name || [u.First_Name, u.Last_Name].filter(Boolean).join(" ") || "").trim();
+  return { email, name, conexion: !t.refresh_token ? null : { refreshToken: t.refresh_token, accessToken: t.access_token, exp: Date.now() + (t.expires_in ?? 3600) * 1000, apiDomain: t.api_domain ?? config.zoho.apiDomain, accountsUrl } };
 }
 
 /** Acceso vigente de la persona; lo renueva si venció. */

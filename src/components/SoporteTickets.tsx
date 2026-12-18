@@ -31,6 +31,7 @@ export function SoporteTickets() {
   const [origen, setOrigen] = useState<"todos" | "css" | "cliente" | "mios">("todos");
   const [estado, setEstado] = useState<"abiertos" | "cerrados" | "todos">("abiertos");
   const [kam, setKam] = useState("");
+  const [motivoF, setMotivoF] = useState("");
   const [cssF, setCssF] = useState("");
   const [empresa, setEmpresa] = useState("");
   const [q, setQ] = useState("");
@@ -100,6 +101,7 @@ export function SoporteTickets() {
   const tks = data?.tickets ?? [];
   const yoMail = ctx?.yo.email.split("@")[0].toLowerCase() ?? "";
   const esMio = (t: TicketSoporte) => t.origen === "css" && t.correo.split("@")[0] === yoMail;
+  const motivos = useMemo(() => [...new Set(tks.map((t) => t.motivo).filter(Boolean))].sort(), [tks]);
   const kams = useMemo(() => [...new Set(tks.map((t) => t.cuenta?.kam).filter((x): x is string => !!x))].sort(), [tks]);
   const filtrados = useMemo(() => {
     const qq = sinT(q.trim());
@@ -108,9 +110,10 @@ export function SoporteTickets() {
       && (!kam || (kam === "__sin" ? sinKam(t.cuenta) : t.cuenta?.kam === kam))
       && (!cssF || (cssF === "__sin" ? !t.cuenta?.css : t.cuenta?.css === cssF))
       && (!empresa || (empresa === "__sin" ? !t.cuenta : t.cuenta?.crmId === empresa))
-      && (!qq || sinT([t.id, t.asunto, t.cuenta?.name, t.correo, t.contacto, t.categoria, t.sub, t.nit, t.asignado].join(" ")).includes(qq)));
+      && (!motivoF || t.motivo === motivoF)
+      && (!qq || sinT([t.id, t.asunto, t.cuenta?.name, t.correo, t.contacto, t.motivo, t.categoria, t.sub, t.nit, t.asignado].join(" ")).includes(qq)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tks, origen, estado, kam, q, yoMail, soloVenc, cssF, empresa]);
+  }, [tks, origen, estado, kam, q, yoMail, soloVenc, cssF, empresa, motivoF]);
   useEffect(() => setMax(150), [origen, estado, kam, q, cssF, empresa]);
   const cssList = useMemo(() => [...new Set(tks.map((t) => t.cuenta?.css).filter((x): x is string => !!x))].sort(), [tks]);
   const empresas = useMemo(() => {
@@ -130,7 +133,7 @@ export function SoporteTickets() {
   async function exportar() {
     const { default: writeXlsxFile } = await import("write-excel-file");
     const cab = ["Ticket", "Asunto", "Estado", "Abierto/Cerrado", "Vencido", "Prioridad", "Empresa", "NIT", "ID GV", "KAM", "CSS", "Tipo de cliente", "Origen", "Contacto", "Correo", "Canal", "Departamento",
-      "Creado", "Cerrado", "Asignado", "Tipología", "Categoría", "Subcategoría", "Asociado por", "Enlace"];
+      "Creado", "Cerrado", "Asignado", "Categoría de consulta", "Tipología", "Categoría", "Subcategoría", "Asociado por", "Enlace"];
     const txt = (v: unknown) => ({ value: String(v ?? "") });
     const dt = (v: string) => { const d = v ? new Date(v) : null; return d && !isNaN(+d) ? { value: d, type: Date, format: "dd/mm/yyyy hh:mm" } : { value: "" }; };
     const data = [
@@ -139,10 +142,10 @@ export function SoporteTickets() {
         txt(t.id), txt(t.asunto), txt(t.estado), txt(t.abierto ? "Abierto" : "Cerrado"), txt(t.vencido ? "Sí" : "No"), txt(t.prioridad),
         txt(t.cuenta?.name ?? "Sin cuenta asociada"), txt(t.nit), txt(t.gvId), txt(t.cuenta ? t.cuenta.kam || "Sin KAM" : ""), txt(t.cuenta?.css), txt(t.cuenta?.segment),
         txt(t.origen === "css" ? `Creado por ${t.creadoPor}` : "Enviado por el cliente"), txt(t.contacto), txt(t.correo), txt(t.canal), txt(t.departamento),
-        dt(t.creado), dt(t.cerrado), txt(t.asignado), txt(t.tipologia), txt(t.categoria), txt(t.sub), txt(t.via), txt(t.url),
+        dt(t.creado), dt(t.cerrado), txt(t.asignado), txt(t.motivo), txt(t.tipologia), txt(t.categoria), txt(t.sub), txt(t.via), txt(t.url),
       ]),
     ];
-    const anchos = [10, 50, 16, 14, 9, 11, 34, 14, 10, 22, 22, 16, 26, 26, 30, 12, 18, 17, 17, 24, 16, 22, 26, 14, 40];
+    const anchos = [10, 50, 16, 14, 9, 11, 34, 14, 10, 22, 22, 16, 26, 26, 30, 12, 18, 17, 17, 24, 44, 16, 22, 26, 14, 40];
     const hoy = new Date().toISOString().slice(0, 10);
     const columns: Columns = anchos.map((width) => ({ width }));
     await writeXlsxFile(data as unknown as SheetData, { fileName: `Tickets de soporte - ${css === "__todas" ? "Todas las CSS" : css} - ${hoy}.xlsx`, columns, stickyRowsCount: 1, sheet: "Tickets" });
@@ -193,6 +196,7 @@ export function SoporteTickets() {
               </div>
               <select className="sp-sel" value={empresa} onChange={(e) => setEmpresa(e.target.value)} aria-label="Empresa"><option value="">Todas las empresas</option><option value="__sin">Sin cuenta asociada</option>{empresas.map(([id, e]) => <option key={id} value={id}>{e.name} ({e.n})</option>)}</select>
               <select className="sp-sel" value={cssF} onChange={(e) => setCssF(e.target.value)} aria-label="CSS asignado"><option value="">Todas las CSS asignadas</option><option value="__sin">Sin CSS asignado</option>{cssList.map((x) => <option key={x}>{x}</option>)}</select>
+              <select className="sp-sel" value={motivoF} onChange={(e) => setMotivoF(e.target.value)} aria-label="Categoría de consulta"><option value="">Todas las categorías de consulta</option>{motivos.map((x) => <option key={x}>{x}</option>)}</select>
               <select className="sp-sel" value={kam} onChange={(e) => setKam(e.target.value)} aria-label="KAM a cargo"><option value="">Todos los KAM</option><option value="__sin">Sin KAM (SMB)</option>{kams.map((x) => <option key={x}>{x}</option>)}</select>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => { exportar().catch(() => alert("No pudimos crear el Excel. Intenta de nuevo.")); }} disabled={!filtrados.length}>Descargar Excel</button>
             </div>
@@ -203,7 +207,7 @@ export function SoporteTickets() {
                 <tbody>{filtrados.slice(0, max).map((t) => (
                   <tr key={t.deskId}>
                     <td className="sp-emp">{t.cuenta ? <button type="button" className={`sp-emp-btn${empresa === t.cuenta.crmId ? " on" : ""}`} title={empresa === t.cuenta.crmId ? "Quitar el filtro de empresa" : "Ver solo los tickets de esta empresa"} onClick={() => setEmpresa(empresa === t.cuenta!.crmId ? "" : t.cuenta!.crmId)}>{t.cuenta.name}</button> : <span className="ud-miss">Sin cuenta</span>}</td>
-                    <td><a className="ud-acc" href={t.url} target="_blank" rel="noreferrer">#{t.id}</a><div className="sp-asunto">{t.asunto || "(sin asunto)"}</div><div className="ud-sub">{[t.categoria, t.sub, t.departamento].filter(Boolean).join(" · ")}</div></td>
+                    <td><a className="ud-acc" href={t.url} target="_blank" rel="noreferrer">#{t.id}</a><div className="sp-asunto">{t.asunto || "(sin asunto)"}</div><div className="sp-motivo" title="Categoría de consulta">{t.motivo}</div><div className="ud-sub">{[t.sub, t.departamento].filter(Boolean).join(" · ")}</div></td>
                     <td>{t.cuenta ? <><a className="ud-sub" href={`https://crm.zoho.com/crm/org${ORG}/tab/Accounts/${t.cuenta.crmId}`} target="_blank" rel="noreferrer">Ver cuenta en CRM ↗</a>
                       <div className="ud-sub">{t.cuenta.kam ? `KAM ${t.cuenta.kam}` : <span className="dir-badge igual">Sin KAM{/smb/i.test(t.cuenta.segment) ? " · SMB" : ""}</span>}{t.cuenta.css ? ` · CSS ${t.cuenta.css}` : ""}</div>
                       <div className="ud-sub">por {t.via}{t.nit ? ` · NIT ${t.nit}` : ""}</div></>

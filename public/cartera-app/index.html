@@ -562,7 +562,7 @@ let TK_CACHE=null,TK_SRC=null;
 function ticketIndex(){if(TK_SRC===S.tickets)return TK_CACHE;const m={};for(const d of Object.values(S.tickets)){if(!Array.isArray(d.items))continue;(m[d.accountId]=m[d.accountId]||[]).push(...d.items)}TK_CACHE=m;TK_SRC=S.tickets;return m}
 /* Tickets de la cuenta desde el módulo Tickets de soporte (Zoho Desk, mismo cruce por correo, NIT e ID GV). */
 const SOP={};
-function sopATk(t){return {id:String(t.id),url:t.url,asunto:t.asunto,status:t.estado,open:!!t.abierto,created:t.creado,closed:t.cerrado,updatedAt:t.cerrado||t.creado,owner:t.asignado,cat:t.categoria,sub:t.sub,tip:t.tipologia,channel:t.canal,prio:t.vencido?"Alta":"",origen:t.origen,contacto:t.contacto||t.correo,vencido:!!t.vencido,soporte:true}}
+function sopATk(t){return {id:String(t.id),url:t.url,asunto:t.asunto,status:t.estado,open:!!t.abierto,created:t.creado,closed:t.cerrado,updatedAt:t.cerrado||t.creado,owner:t.asignado,cat:t.motivo||t.categoria,sub:"",tip:t.tipologia,channel:t.canal,prio:t.vencido?"Alta":"",origen:t.origen,contacto:t.contacto||t.correo,vencido:!!t.vencido,soporte:true}}
 function tkCuenta(a){const base=ticketIndex()[a.id]||[];const sp=SOP[a.id];if(!sp||!sp.list)return base;const ids=new Set(sp.list.map(t=>t.id));return [...sp.list,...base.filter(t=>t.manual&&!ids.has(String(t.id)))]}
 function nitCuenta(a){return String((a.profile&&a.profile.nit)||a.rut||"").trim()}
 async function cargarSoporte(a,forzar){

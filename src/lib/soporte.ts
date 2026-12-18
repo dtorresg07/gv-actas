@@ -3,6 +3,7 @@
  *  - Enviados por el cliente: el correo del ticket es de un contacto de la cuenta en el CRM, o el ticket trae el NIT de la cuenta.
  *  - Creados por el CSS: el correo del ticket es de GeoVictoria; la empresa se toma del NIT (campo o asunto) o del ID GeoVictoria.
  */
+import { sinNumero } from "./informe";
 import { desk } from "./desk";
 import { emailVariants } from "./config";
 import { zohoApi, type ZohoAuth } from "./integrations/zoho";
@@ -13,10 +14,17 @@ export type CuentaRef = { crmId: string; name: string; kam: string; css: string;
 export type TicketSoporte = {
   id: string; deskId: string; url: string; asunto: string; estado: string; abierto: boolean; vencido: boolean; prioridad: string;
   canal: string; departamento: string; creado: string; cerrado: string; asignado: string; categoria: string; sub: string; tipologia: string;
+  /** Categoría de consulta, igual que en el Informe de Gestión: "Tipología - Categoría - Subcategoría" sin la numeración de Zoho. */
+  motivo: string;
   correo: string; contacto: string; origen: "cliente" | "css"; creadoPor: string; nit: string; gvId: string;
   cuenta: CuentaRef | null; via: "correo" | "nit" | "id gv" | "cuenta desk" | "";
 };
 
+/** Igual que el Informe de Gestión Cuentas: sin tipología o sin categoría → "Sin tipología". */
+export function motivoDe(tip: string, cat: string, sub: string): string {
+  const c = sinNumero(cat), sc = sinNumero(sub);
+  return tip && c ? [tip, c, sc].filter(Boolean).join(" - ") : "Sin tipología";
+}
 const s = (v: unknown, n = 200) => (v == null ? "" : String(v)).trim().slice(0, n);
 const GV = /@(geovictoria|geo-victoria)\.(com|pro|cl|co|mx|pe)$/i;
 /** NIT escrito en el asunto: "Nit 9005055321", "NIT: 901.390.666-1". */
@@ -37,7 +45,7 @@ export function aTicket(t: T, cuenta: CuentaRef | null, via: TicketSoporte["via"
     vencido: abierto && String(t.isOverDue) === "true", prioridad: s(t.priority, 30), canal: s(t.channel, 30),
     departamento: s((t.department as { name?: string } | undefined)?.name, 60), creado: s(t.createdTime, 30), cerrado: abierto ? "" : s(t.closedTime, 30),
     asignado: as ? `${as.firstName ?? ""} ${as.lastName ?? ""}`.trim() : "", categoria: s(t.category, 80), sub: s(cf.cf_subcategoria_especifica || t.subCategory, 100),
-    tipologia: s(cf.cf_tipologia, 40), correo, contacto: ct ? `${ct.firstName ?? ""} ${ct.lastName ?? ""}`.trim() : "",
+    tipologia: s(cf.cf_tipologia, 40), motivo: motivoDe(s(cf.cf_tipologia, 40), s(t.category, 80), s(t.subCategory, 100)), correo, contacto: ct ? `${ct.firstName ?? ""} ${ct.lastName ?? ""}`.trim() : "",
     origen: css ? "css" : "cliente", creadoPor: css ? s(ct ? `${ct.firstName ?? ""} ${ct.lastName ?? ""}`.trim() : correo, 80) : "",
     nit: nitBase(s(cf.cf_rut_id_empresa || cf.cf_rut)) || nitDeTexto(s(t.subject)), gvId: s(cf.cf_id_geovictoria, 20), cuenta, via,
   };

@@ -2,6 +2,7 @@
 import { TIPOS_ACTA, tipoTareaCrm, tipoContactoCrm, urlTareaCss } from "@/lib/crmTipos";
 import { AccountPicker, type Account } from "./AccountPicker";
 import { MessagesPanel } from "./MessagesPanel";
+import { TranscripcionPanel } from "./TranscripcionPanel";
 import { avisosChanged } from "./useAvisos";
 import { readLocal, writeLocal } from "./localActas";
 import Link from "next/link";
@@ -131,7 +132,7 @@ function Editor({ initial, meeting, user, guardada, vista, onRegenerate }: { ini
   }, [a, guardada]);
   const [showEv, setShowEv] = useState(false);
   const [confirmRegen, setConfirmRegen] = useState(false);
-  const [tab, setTab] = useState<"acta" | "correo" | "whatsapp" | "teams">("acta");
+  const [tab, setTab] = useState<"acta" | "correo" | "whatsapp" | "teams" | "transcripcion">("acta");
   const [seg, setSeg] = useState<Seguimiento | null>(null);
   const [segState, setSegState] = useState<{ loading: boolean; busy: boolean; err: string | null; off: boolean; flash: string | null }>({ loading: true, busy: false, err: null, off: false, flash: null });
   const [histOpen, setHistOpen] = useState<string | null>(null);
@@ -297,14 +298,15 @@ function Editor({ initial, meeting, user, guardada, vista, onRegenerate }: { ini
       )}
 
       <div className="tabs" role="tablist" aria-label="Vistas del acta">
-        {([["acta", "Acta"], ["correo", "Correo Outlook"], ["whatsapp", "WhatsApp"], ["teams", "Teams"]] as const).map(([k, label]) => (
+        {([["acta", "Acta"], ["correo", "Correo Outlook"], ["whatsapp", "WhatsApp"], ["teams", "Teams"], ["transcripcion", "Transcripción real"]] as const).map(([k, label]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{label}</button>
         ))}
       </div>
 
       <div className="editor">
         <div className="paper-scroll">
-          {tab !== "acta" && <MessagesPanel acta={clean(a)} meeting={meeting} user={user} kind={tab} />}
+          {tab !== "acta" && tab !== "transcripcion" && <MessagesPanel acta={clean(a)} meeting={meeting} user={user} kind={tab} />}
+          {tab === "transcripcion" && <TranscripcionPanel meetingId={meeting.id} link={a.link || meeting.link} presencial={meeting.platformShort === "Presencial"} />}
           <section className="acta" aria-label="Acta" hidden={tab !== "acta"}>
             <div className="a-head">
               <img className="a-logo" src="/brand/logo-full-color.svg" alt="GeoVictoria" />

@@ -6,7 +6,7 @@
 const BASE = [
   "jlopez@geovictoria.com", "tceron@geovictoria.com", "falfonso@geovictoria.com", "dtorresg@geovictoria.com",
   "jruizm@geovictoria.com", "sguzman@geovictoria.com", "lpachon@geovictoria.com", "ctoro@geovictoria.com",
-  "jcanas@geovictoria.com", "jcendales@geovictoria.com",
+  "jcanas@geovictoria.com", "jcendales@geovictoria.com", "nperezf@geovictoria.com",
 ];
 const lista = () => (process.env.COLABORADORES_PERMITIDOS ? process.env.COLABORADORES_PERMITIDOS.split(",") : BASE).map((e) => e.trim().toLowerCase()).filter(Boolean);
 /** Compara solo la parte antes de la @ entre los dominios de GeoVictoria (.com, .pro, geo-victoria.com). */

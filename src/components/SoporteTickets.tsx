@@ -1,4 +1,5 @@
 "use client";
+import type { Columns, SheetData } from "write-excel-file";
 import { RespuestaCliente } from "./RespuestaCliente";
 import { PageHero } from "./PageHero";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -125,13 +126,26 @@ export function SoporteTickets() {
     sinKam: tks.filter((t) => t.abierto && sinKam(t.cuenta)).length, sinCuenta: tks.filter((t) => !t.cuenta).length,
   };
 
-  function exportar() {
-    const qv = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const filas = [["Ticket", "Asunto", "Estado", "Cuenta", "KAM", "CSS", "Tipo de cliente", "Origen", "Correo", "Creado", "Cerrado", "Asignado", "Categoría", "Asociado por", "Enlace"],
-      ...filtrados.map((t) => [t.id, t.asunto, t.estado, t.cuenta?.name, t.cuenta?.kam || "Sin KAM", t.cuenta?.css, t.cuenta?.segment, t.origen === "css" ? `Creado por ${t.creadoPor}` : "Enviado por el cliente", t.correo, fecha(t.creado), fecha(t.cerrado), t.asignado, [t.categoria, t.sub].filter(Boolean).join(" · "), t.via, t.url])];
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob(["﻿" + filas.map((f) => f.map(qv).join(";")).join("\n")], { type: "text/csv;charset=utf-8" }));
-    a.download = `tickets-soporte-${css}.csv`; a.click();
+  /** Excel (.xlsx) con los tickets que se ven con los filtros actuales. */
+  async function exportar() {
+    const { default: writeXlsxFile } = await import("write-excel-file");
+    const cab = ["Ticket", "Asunto", "Estado", "Abierto/Cerrado", "Vencido", "Prioridad", "Empresa", "NIT", "ID GV", "KAM", "CSS", "Tipo de cliente", "Origen", "Contacto", "Correo", "Canal", "Departamento",
+      "Creado", "Cerrado", "Asignado", "Tipología", "Categoría", "Subcategoría", "Asociado por", "Enlace"];
+    const txt = (v: unknown) => ({ value: String(v ?? "") });
+    const dt = (v: string) => { const d = v ? new Date(v) : null; return d && !isNaN(+d) ? { value: d, type: Date, format: "dd/mm/yyyy hh:mm" } : { value: "" }; };
+    const data = [
+      cab.map((c) => ({ value: c, fontWeight: "bold" as const, backgroundColor: "#00AFF2", color: "#FFFFFF" })),
+      ...filtrados.map((t) => [
+        txt(t.id), txt(t.asunto), txt(t.estado), txt(t.abierto ? "Abierto" : "Cerrado"), txt(t.vencido ? "Sí" : "No"), txt(t.prioridad),
+        txt(t.cuenta?.name ?? "Sin cuenta asociada"), txt(t.nit), txt(t.gvId), txt(t.cuenta ? t.cuenta.kam || "Sin KAM" : ""), txt(t.cuenta?.css), txt(t.cuenta?.segment),
+        txt(t.origen === "css" ? `Creado por ${t.creadoPor}` : "Enviado por el cliente"), txt(t.contacto), txt(t.correo), txt(t.canal), txt(t.departamento),
+        dt(t.creado), dt(t.cerrado), txt(t.asignado), txt(t.tipologia), txt(t.categoria), txt(t.sub), txt(t.via), txt(t.url),
+      ]),
+    ];
+    const anchos = [10, 50, 16, 14, 9, 11, 34, 14, 10, 22, 22, 16, 26, 26, 30, 12, 18, 17, 17, 24, 16, 22, 26, 14, 40];
+    const hoy = new Date().toISOString().slice(0, 10);
+    const columns: Columns = anchos.map((width) => ({ width }));
+    await writeXlsxFile(data as unknown as SheetData, { fileName: `Tickets de soporte - ${css === "__todas" ? "Todas las CSS" : css} - ${hoy}.xlsx`, columns, stickyRowsCount: 1, sheet: "Tickets" });
   }
 
   return (
@@ -180,7 +194,7 @@ export function SoporteTickets() {
               <select className="sp-sel" value={empresa} onChange={(e) => setEmpresa(e.target.value)} aria-label="Empresa"><option value="">Todas las empresas</option><option value="__sin">Sin cuenta asociada</option>{empresas.map(([id, e]) => <option key={id} value={id}>{e.name} ({e.n})</option>)}</select>
               <select className="sp-sel" value={cssF} onChange={(e) => setCssF(e.target.value)} aria-label="CSS asignado"><option value="">Todas las CSS asignadas</option><option value="__sin">Sin CSS asignado</option>{cssList.map((x) => <option key={x}>{x}</option>)}</select>
               <select className="sp-sel" value={kam} onChange={(e) => setKam(e.target.value)} aria-label="KAM a cargo"><option value="">Todos los KAM</option><option value="__sin">Sin KAM (SMB)</option>{kams.map((x) => <option key={x}>{x}</option>)}</select>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={exportar} disabled={!filtrados.length}>Descargar</button>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => { exportar().catch(() => alert("No pudimos crear el Excel. Intenta de nuevo.")); }} disabled={!filtrados.length}>Descargar Excel</button>
             </div>
             <div className="muted" style={{ fontSize: 13, marginBottom: 8 }}>{filtrados.length} ticket{filtrados.length === 1 ? "" : "s"}{k.sinCuenta ? ` · ${k.sinCuenta} sin cuenta asociada (sin correo de contacto ni NIT que coincida)` : ""}</div>
             {filtrados.length ? (

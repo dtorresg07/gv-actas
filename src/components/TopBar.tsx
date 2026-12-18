@@ -4,6 +4,7 @@ import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { Bell } from "./Bell";
 import { SideNav } from "./SideNav";
+import { Tour } from "./Tour";
 
 export function TopBar({ name, email, section }: { name: string; email: string; section?: string }) {
   const initials = name.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "GV";
@@ -11,6 +12,7 @@ export function TopBar({ name, email, section }: { name: string; email: string; 
     <>
     <SideNav />
     <ConexionGate />
+    <Tour />
     <header className="topbar">
       <Link href="/" className="brand">
         <img src="/brand/logo-full-color.svg" alt="GeoVictoria" />

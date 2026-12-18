@@ -17,6 +17,9 @@ const leer = (k: string): Cache | null => { try { const v = localStorage.getItem
 const guardar = (k: string, v: Cache) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin espacio: se queda en memoria */ } };
 const fecha = (s: string) => (s ? new Date(s).toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" }) : "");
 const dias = (s: string) => Math.max(0, Math.floor((Date.now() - Date.parse(s)) / 864e5));
+/** Días calendario que demoró en cerrarse (con un decimal si fue menos de 10). */
+const diasCierre = (a: string, b: string): number | null => { const d = (Date.parse(b) - Date.parse(a)) / 864e5; return isFinite(d) && d >= 0 ? Math.round(d * 10) / 10 : null; };
+const txtDias = (d: number | null) => (d === null ? "—" : d < 1 ? `${Math.max(1, Math.round(d * 24))} h (menos de 1 día)` : `${d < 10 ? String(d).replace(".", ",") : Math.round(d)} día${d === 1 ? "" : "s"}`);
 const sinT = (x: string) => x.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const sinKam = (c: CuentaRef | null) => !!c && !c.kam;
 
@@ -133,7 +136,7 @@ export function SoporteTickets() {
   async function exportar() {
     const { default: writeXlsxFile } = await import("write-excel-file");
     const cab = ["Ticket", "Asunto", "Estado", "Abierto/Cerrado", "Vencido", "Prioridad", "Empresa", "NIT", "ID GV", "KAM", "CSS", "Tipo de cliente", "Origen", "Contacto", "Correo", "Canal", "Departamento",
-      "Creado", "Cerrado", "Asignado", "Categoría de consulta", "Tipología", "Categoría", "Subcategoría", "Asociado por", "Enlace"];
+      "Creado", "Cerrado", "Días para cerrar", "Asignado", "Categoría de consulta", "Tipología", "Categoría", "Subcategoría", "Asociado por", "Enlace"];
     const txt = (v: unknown) => ({ value: String(v ?? "") });
     const dt = (v: string) => { const d = v ? new Date(v) : null; return d && !isNaN(+d) ? { value: d, type: Date, format: "dd/mm/yyyy hh:mm" } : { value: "" }; };
     const data = [
@@ -142,10 +145,10 @@ export function SoporteTickets() {
         txt(t.id), txt(t.asunto), txt(t.estado), txt(t.abierto ? "Abierto" : "Cerrado"), txt(t.vencido ? "Sí" : "No"), txt(t.prioridad),
         txt(t.cuenta?.name ?? "Sin cuenta asociada"), txt(t.nit), txt(t.gvId), txt(t.cuenta ? t.cuenta.kam || "Sin KAM" : ""), txt(t.cuenta?.css), txt(t.cuenta?.segment),
         txt(t.origen === "css" ? `Creado por ${t.creadoPor}` : "Enviado por el cliente"), txt(t.contacto), txt(t.correo), txt(t.canal), txt(t.departamento),
-        dt(t.creado), dt(t.cerrado), txt(t.asignado), txt(t.motivo), txt(t.tipologia), txt(t.categoria), txt(t.sub), txt(t.via), txt(t.url),
+        dt(t.creado), dt(t.cerrado), t.abierto ? { value: "" } : (() => { const d = diasCierre(t.creado, t.cerrado); return d === null ? { value: "" } : { value: d, type: Number }; })(), txt(t.asignado), txt(t.motivo), txt(t.tipologia), txt(t.categoria), txt(t.sub), txt(t.via), txt(t.url),
       ]),
     ];
-    const anchos = [10, 50, 16, 14, 9, 11, 34, 14, 10, 22, 22, 16, 26, 26, 30, 12, 18, 17, 17, 24, 44, 16, 22, 26, 14, 40];
+    const anchos = [10, 50, 16, 14, 9, 11, 34, 14, 10, 22, 22, 16, 26, 26, 30, 12, 18, 17, 17, 14, 24, 44, 16, 22, 26, 14, 40];
     const hoy = new Date().toISOString().slice(0, 10);
     const columns: Columns = anchos.map((width) => ({ width }));
     await writeXlsxFile(data as unknown as SheetData, { fileName: `Tickets de soporte - ${css === "__todas" ? "Todas las CSS" : css} - ${hoy}.xlsx`, columns, stickyRowsCount: 1, sheet: "Tickets" });
@@ -203,7 +206,7 @@ export function SoporteTickets() {
             <div className="muted" style={{ fontSize: 13, marginBottom: 8 }}>{filtrados.length} ticket{filtrados.length === 1 ? "" : "s"}{k.sinCuenta ? ` · ${k.sinCuenta} sin cuenta asociada (sin correo de contacto ni NIT que coincida)` : ""}</div>
             {filtrados.length ? (
               <div className="ud-table-wrap"><table className="ud-table sp-table">
-                <thead><tr><th>Empresa</th><th>Ticket</th><th>KAM · CSS</th><th>Origen</th><th>Estado</th><th>Fechas</th></tr></thead>
+                <thead><tr><th>Empresa</th><th>Ticket</th><th>KAM · CSS</th><th>Origen</th><th>Estado</th><th>Creación · cierre</th></tr></thead>
                 <tbody>{filtrados.slice(0, max).map((t) => (
                   <tr key={t.deskId}>
                     <td className="sp-emp">{t.cuenta ? <button type="button" className={`sp-emp-btn${empresa === t.cuenta.crmId ? " on" : ""}`} title={empresa === t.cuenta.crmId ? "Quitar el filtro de empresa" : "Ver solo los tickets de esta empresa"} onClick={() => setEmpresa(empresa === t.cuenta!.crmId ? "" : t.cuenta!.crmId)}>{t.cuenta.name}</button> : <span className="ud-miss">Sin cuenta</span>}</td>
@@ -214,7 +217,9 @@ export function SoporteTickets() {
                       : <span className="ud-miss">Sin cuenta asociada</span>}</td>
                     <td>{t.origen === "css" ? <span className="dir-badge act">Creado por {t.creadoPor || "CSS"}</span> : <span className="dir-badge nuevo">Enviado por el cliente</span>}<div className="ud-sub">{t.contacto && t.origen === "cliente" ? `${t.contacto} · ` : ""}{t.correo}</div><div className="ud-sub">{t.canal}</div></td>
                     <td><span className={`dir-badge ${t.abierto ? (t.vencido ? "nov" : "act") : "igual"}`}>{t.vencido ? "Vencido · " : ""}{t.estado}</span>{t.asignado && <div className="ud-sub">Asignado a {t.asignado}</div>}{t.prioridad && <div className="ud-sub">{t.prioridad}</div>}</td>
-                    <td><div>{fecha(t.creado)}</div><div className="ud-sub">{t.abierto ? `${dias(t.creado)} días abierto` : `Cerrado ${fecha(t.cerrado)}`}</div></td>
+                    <td className="sp-fechas"><div><span className="ud-sub">Creado</span> {fecha(t.creado)}</div>
+                      <div><span className="ud-sub">Cerrado</span> {t.abierto ? "—" : fecha(t.cerrado)}</div>
+                      <div className={`sp-dur${t.abierto ? " abierto" : ""}`}>{t.abierto ? `Abierto hace ${dias(t.creado)} día${dias(t.creado) === 1 ? "" : "s"}` : `Cerró en ${txtDias(diasCierre(t.creado, t.cerrado))}`}</div></td>
                   </tr>
                 ))}</tbody>
               </table>

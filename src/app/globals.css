@@ -914,3 +914,25 @@ body:has(.sidenav) .topbar { margin-left: -232px; }
 .sp-fechas { white-space: nowrap; font-size: 13.5px; line-height: 1.6; }
 .sp-dur { display: inline-block; margin-top: 3px; padding: 2px 8px; border-radius: 6px; background: #e9f7ef; color: #1f7a45; font-weight: 700; font-size: 12.5px; }
 .sp-dur.abierto { background: #fff4d6; color: #8a5a00; }
+/* Avatares */
+.avbot { display: block; border-radius: 50%; overflow: hidden; background: #fff; }
+.avbot.anim .avbot-float { animation: avFloat 3.2s ease-in-out infinite; transform-origin: 70px 90px; }
+.avbot.anim .avbot-eyes { transform-origin: 70px 64px; animation: robotBlink 4.5s infinite; }
+.avbot.anim .avbot-bulb { animation: robotBulb 1.6s ease-in-out infinite; }
+.avbot.anim .avbot-star { transform-box: fill-box; transform-origin: center; animation: twinkle 2.4s ease-in-out infinite; }
+@keyframes avFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .avbot.anim * { animation: none !important; } }
+.avatar-btn { all: unset; cursor: pointer; border-radius: 50%; display: grid; place-items: center; }
+.avatar-btn:focus-visible { outline: 3px solid var(--gv-blue, #00aff2); outline-offset: 2px; }
+.avatar-btn .avbot { box-shadow: 0 0 0 2px #fff, 0 2px 8px rgba(0,0,0,.12); }
+.av-modal { max-width: 640px; width: calc(100vw - 32px); padding: 24px; }
+.av-head { display: flex; gap: 18px; align-items: center; margin-bottom: 18px; }
+.av-head h2 { margin: 0 0 4px; font-size: 22px; } .av-head p { margin: 0; }
+.av-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.av-op { all: unset; cursor: pointer; display: grid; justify-items: center; gap: 6px; padding: 10px 4px; border-radius: 14px; border: 2px solid transparent; font-size: 13px; font-weight: 700; color: var(--text-muted, #646464); transition: background .15s, border-color .15s; }
+.av-op:hover { background: #f7f8fa; }
+.av-op.on { border-color: #ffbb00; background: #fff8e6; color: var(--text, #4e4e4e); }
+.av-op:focus-visible { outline: 3px solid var(--gv-blue, #00aff2); }
+.av-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; }
+@media (max-width: 560px) { .av-grid { grid-template-columns: repeat(3, 1fr); } .av-head { flex-direction: column; text-align: center; } }
+.av-head .avbot { flex: none; }

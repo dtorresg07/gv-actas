@@ -5,6 +5,7 @@ import { signOut } from "next-auth/react";
 import { Bell } from "./Bell";
 import { SideNav } from "./SideNav";
 import { Tour } from "./Tour";
+import { AvatarPerfil } from "./AvatarPerfil";
 
 export function TopBar({ name, email, section }: { name: string; email: string; section?: string }) {
   const initials = name.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "GV";
@@ -25,7 +26,7 @@ export function TopBar({ name, email, section }: { name: string; email: string; 
           <small>{email}</small>
         </div>
         <Bell />
-        <span className="avatar" aria-hidden="true">{initials}</span>
+        <AvatarPerfil initials={initials} name={name} />
         <button className="btn btn-ghost btn-sm" onClick={() => signOut({ callbackUrl: "/login" })}>Cerrar sesión</button>
       </div>
     </header>

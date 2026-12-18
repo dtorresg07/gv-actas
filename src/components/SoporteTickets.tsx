@@ -136,7 +136,7 @@ export function SoporteTickets() {
   async function exportar() {
     const { default: writeXlsxFile } = await import("write-excel-file");
     const cab = ["Ticket", "Asunto", "Estado", "Abierto/Cerrado", "Vencido", "Prioridad", "Empresa", "NIT", "ID GV", "KAM", "CSS", "Tipo de cliente", "Origen", "Contacto", "Correo", "Canal", "Departamento",
-      "Creado", "Cerrado", "Días para cerrar", "Asignado", "Categoría de consulta", "Tipología", "Categoría", "Subcategoría", "Asociado por", "Enlace"];
+      "Creado", "Cerrado", "Días para cerrar", "Asignado", "Tipología - Categoría - Subcategoría", "Tipología", "Categoría", "Subcategoría", "Asociado por", "Enlace"];
     const txt = (v: unknown) => ({ value: String(v ?? "") });
     const dt = (v: string) => { const d = v ? new Date(v) : null; return d && !isNaN(+d) ? { value: d, type: Date, format: "dd/mm/yyyy hh:mm" } : { value: "" }; };
     const data = [
@@ -199,7 +199,7 @@ export function SoporteTickets() {
               </div>
               <select className="sp-sel" value={empresa} onChange={(e) => setEmpresa(e.target.value)} aria-label="Empresa"><option value="">Todas las empresas</option><option value="__sin">Sin cuenta asociada</option>{empresas.map(([id, e]) => <option key={id} value={id}>{e.name} ({e.n})</option>)}</select>
               <select className="sp-sel" value={cssF} onChange={(e) => setCssF(e.target.value)} aria-label="CSS asignado"><option value="">Todas las CSS asignadas</option><option value="__sin">Sin CSS asignado</option>{cssList.map((x) => <option key={x}>{x}</option>)}</select>
-              <select className="sp-sel" value={motivoF} onChange={(e) => setMotivoF(e.target.value)} aria-label="Categoría de consulta"><option value="">Todas las categorías de consulta</option>{motivos.map((x) => <option key={x}>{x}</option>)}</select>
+              <select className="sp-sel" value={motivoF} onChange={(e) => setMotivoF(e.target.value)} aria-label="Categoría"><option value="">Todas las categorías</option>{motivos.map((x) => <option key={x}>{x}</option>)}</select>
               <select className="sp-sel" value={kam} onChange={(e) => setKam(e.target.value)} aria-label="KAM a cargo"><option value="">Todos los KAM</option><option value="__sin">Sin KAM (SMB)</option>{kams.map((x) => <option key={x}>{x}</option>)}</select>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => { exportar().catch(() => alert("No pudimos crear el Excel. Intenta de nuevo.")); }} disabled={!filtrados.length}>Descargar Excel</button>
             </div>
@@ -210,7 +210,7 @@ export function SoporteTickets() {
                 <tbody>{filtrados.slice(0, max).map((t) => (
                   <tr key={t.deskId}>
                     <td className="sp-emp">{t.cuenta ? <button type="button" className={`sp-emp-btn${empresa === t.cuenta.crmId ? " on" : ""}`} title={empresa === t.cuenta.crmId ? "Quitar el filtro de empresa" : "Ver solo los tickets de esta empresa"} onClick={() => setEmpresa(empresa === t.cuenta!.crmId ? "" : t.cuenta!.crmId)}>{t.cuenta.name}</button> : <span className="ud-miss">Sin cuenta</span>}</td>
-                    <td><a className="ud-acc" href={t.url} target="_blank" rel="noreferrer">#{t.id}</a><div className="sp-asunto">{t.asunto || "(sin asunto)"}</div><div className="sp-motivo" title="Categoría de consulta">{t.motivo}</div><div className="ud-sub">{[t.sub, t.departamento].filter(Boolean).join(" · ")}</div></td>
+                    <td><a className="ud-acc" href={t.url} target="_blank" rel="noreferrer">#{t.id}</a><div className="sp-asunto">{t.asunto || "(sin asunto)"}</div><div className="sp-motivo" title="Tipología - Categoría - Subcategoría">{t.motivo}</div>{t.departamento && <div className="ud-sub">{t.departamento}</div>}</td>
                     <td>{t.cuenta ? <><a className="ud-sub" href={`https://crm.zoho.com/crm/org${ORG}/tab/Accounts/${t.cuenta.crmId}`} target="_blank" rel="noreferrer">Ver cuenta en CRM ↗</a>
                       <div className="ud-sub">{t.cuenta.kam ? `KAM ${t.cuenta.kam}` : <span className="dir-badge igual">Sin KAM{/smb/i.test(t.cuenta.segment) ? " · SMB" : ""}</span>}{t.cuenta.css ? ` · CSS ${t.cuenta.css}` : ""}</div>
                       <div className="ud-sub">por {t.via}{t.nit ? ` · NIT ${t.nit}` : ""}</div></>

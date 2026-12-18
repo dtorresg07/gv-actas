@@ -20,10 +20,11 @@ export type TicketSoporte = {
   cuenta: CuentaRef | null; via: "correo" | "nit" | "id gv" | "cuenta desk" | "";
 };
 
-/** Igual que el Informe de Gestión Cuentas: sin tipología o sin categoría → "Sin tipología". */
+/** Categoría unificada del ticket: "Tipología - Categoría - Subcategoría", sin la numeración de Zoho (como en el Informe de Gestión). */
 export function motivoDe(tip: string, cat: string, sub: string): string {
   const c = sinNumero(cat), sc = sinNumero(sub);
-  return tip && c ? [tip, c, sc].filter(Boolean).join(" - ") : "Sin tipología";
+  if (!tip && !c && !sc) return "Sin tipología";
+  return [tip || "Sin tipología", c || "Sin categoría", sc].filter(Boolean).join(" - ");
 }
 const s = (v: unknown, n = 200) => (v == null ? "" : String(v)).trim().slice(0, n);
 const GV = /@(geovictoria|geo-victoria)\.(com|pro|cl|co|mx|pe)$/i;

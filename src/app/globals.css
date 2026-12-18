@@ -523,7 +523,7 @@ body:has(.sidenav) .topbar { margin-left: -232px; }
 @keyframes robotFloat { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-7px) rotate(-2deg); } }
 @keyframes robotWave { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-26deg); } 75% { transform: rotate(16deg); } }
 @keyframes robotBlink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
-@keyframes robotBulb { 0%, 100% { fill: #00aff2; filter: drop-shadow(0 0 0 #fff); } 50% { fill: #fff; filter: drop-shadow(0 0 8px #fff); } }
+@keyframes robotBulb{0%,100%{opacity:1}50%{opacity:.45}}
 @keyframes robotHeart { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.25); } 30% { transform: scale(1); } 45% { transform: scale(1.18); } }
 @keyframes robotHalo { 0%, 100% { transform: scale(.92); opacity: .75; } 50% { transform: scale(1.06); opacity: 1; } }
 @keyframes twinkle { 0%, 100% { transform: scale(.4) rotate(0); opacity: .2; } 50% { transform: scale(1.15) rotate(45deg); opacity: 1; } }
@@ -936,3 +936,4 @@ body:has(.sidenav) .topbar { margin-left: -232px; }
 .av-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; }
 @media (max-width: 560px) { .av-grid { grid-template-columns: repeat(3, 1fr); } .av-head { flex-direction: column; text-align: center; } }
 .av-head .avbot { flex: none; }
+.robot-star { transform-box: fill-box; transform-origin: center; animation: twinkle 2.4s ease-in-out infinite; }

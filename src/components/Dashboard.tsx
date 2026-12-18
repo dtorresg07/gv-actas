@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MeetingSummary } from "@/lib/types";
 import { localIds } from "./localActas";
-import { Robot } from "./Robot";
+import { Robot } from "./RobotPersonal";
 import { MeetingStats, weekStart } from "./MeetingStats";
 import { Calendar, Clock } from "./Icons";
 import { connectZoho, useConnections } from "./useConnections";

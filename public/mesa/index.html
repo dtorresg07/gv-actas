@@ -429,8 +429,9 @@ body.gated #clock,body.gated #whoBox{display:none}
 @keyframes robotFloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-7px) rotate(-2deg)}}
 @keyframes robotWave{0%,100%{transform:rotate(0)}25%{transform:rotate(-26deg)}75%{transform:rotate(16deg)}}
 @keyframes robotBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
-@keyframes robotBulb{0%,100%{fill:#00aff2}50%{fill:#fff}}
+@keyframes robotBulb{0%,100%{opacity:1}50%{opacity:.45}}
 @keyframes robotHeart{0%,100%{transform:scale(1)}15%{transform:scale(1.25)}30%{transform:scale(1)}45%{transform:scale(1.18)}}
+.robot-star{transform-box:fill-box;transform-origin:center;animation:twinkle 2.4s ease-in-out infinite}
 @keyframes robotHalo{0%,100%{transform:scale(.92);opacity:.75}50%{transform:scale(1.06);opacity:1}}
 @keyframes twinkle{0%,100%{transform:scale(.4) rotate(0);opacity:.2}50%{transform:scale(1.15) rotate(45deg);opacity:1}}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -2360,6 +2361,8 @@ async function initConn(){
       const est=async u=>{const x=await fetch(u,{cache:"no-store",credentials:"same-origin"});if(x.status===401){location.href="/login?callbackUrl=%2Fmesa";throw 0}return x.ok?x.json():null};
       const [sa,zo]=await Promise.all([est("/api/samu/status"),est("/api/zoho/status")]);
       if((sa&&sa.connected===false)||(zo&&zo.connected===false&&zo.mode!=="off")){location.href="/";return}
+      // Su robot: el avatar que eligió en la app.
+      fetch("/api/perfil/robot?size=104",{cache:"no-store",credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.avatar&&j.svg){const h=document.querySelector(".hero-robot");if(h)h.innerHTML=j.svg}}).catch(()=>{});
       // Ya entró con Zoho en la app: la Mesa usa esa conexión y no vuelve a pedir el ingreso a Zoho.
       if(zo&&zo.connected&&zo.mode==="user"&&window.GV_RT&&window.GV_RT.usarConexionApp)window.GV_RT.usarConexionApp();
     }else{

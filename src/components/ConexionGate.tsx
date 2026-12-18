@@ -2,7 +2,7 @@
 import { signOut } from "next-auth/react";
 import { useEffect } from "react";
 import { connectZoho, useConnections } from "./useConnections";
-import { Robot } from "./Robot";
+import { Robot } from "./RobotPersonal";
 
 /**
  * Mientras la persona no conecte Samu y Zoho, la app queda bloqueada con un aviso:

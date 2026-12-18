@@ -2,6 +2,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { AVATARES, AvatarBot, LISTA_AVATARES, esAvatar, type AvatarId } from "./AvatarBot";
+import { AVATAR_EVENTO } from "./RobotPersonal";
+/** Guarda el avatar en este navegador y avisa a todos los robots de la página (y a Cartera y la Mesa). */
+function publicar(a: AvatarId | null) {
+  try { if (a) localStorage.setItem("gv-avatar", a); else localStorage.removeItem("gv-avatar"); } catch { /* */ }
+  window.dispatchEvent(new Event(AVATAR_EVENTO));
+  document.querySelectorAll("iframe").forEach((f) => { try { f.contentWindow?.postMessage({ gvAvatar: a }, location.origin); } catch { /* */ } });
+}
 
 const LS = "gv-avatar";
 /** Avatar de la persona en la barra superior; al hacer clic se elige otro. La primera vez se ofrece elegirlo. */
@@ -16,7 +23,8 @@ export function AvatarPerfil({ initials, name }: { initials: string; name: strin
     let timer: ReturnType<typeof setInterval> | undefined, vivo = true;
     fetch("/api/perfil", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => {
       if (!vivo || !j) return;
-      if (esAvatar(j.avatar)) { setAvatar(j.avatar); try { localStorage.setItem(LS, j.avatar); } catch { /* */ } return; }
+      if (esAvatar(j.avatar)) { setAvatar(j.avatar); publicar(j.avatar); return; }
+      setAvatar(null); publicar(null); // otra persona en este navegador: no se hereda el avatar
       if (j.preguntado) return;
       // Primera vez: se ofrece cuando no hay otra ventana (bienvenida, sincronización o recorrido).
       timer = setInterval(() => {
@@ -33,7 +41,7 @@ export function AvatarPerfil({ initials, name }: { initials: string; name: strin
     setGuardando(true);
     fetch("/api/perfil", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ avatar: elegido }) })
       .catch(() => {}).finally(() => { setGuardando(false); setAbierto(false); });
-    if (elegido) { setAvatar(elegido); try { localStorage.setItem(LS, elegido); } catch { /* */ } }
+    if (elegido) { setAvatar(elegido); publicar(elegido); }
   }, []);
 
   useEffect(() => {

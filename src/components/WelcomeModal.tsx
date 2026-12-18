@@ -4,7 +4,7 @@ import { randomPhrase } from "@/lib/phrases";
 import { connectZoho, useConnections } from "./useConnections";
 import { YoTeAyudo } from "./YoTeAyudo";
 import { useAvisos } from "./useAvisos";
-import { Robot } from "./Robot";
+import { Robot } from "./RobotPersonal";
 
 function greeting() {
   const h = new Date().getHours();

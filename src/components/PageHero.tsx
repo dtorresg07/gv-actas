@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
-import { Robot } from "./Robot";
+import { Robot } from "./RobotPersonal";
 
 const FRASES = [
   "Cada cliente bien acompañado es un cliente que se queda.",

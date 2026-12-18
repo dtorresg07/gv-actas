@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
-import { Robot } from "./Robot";
+import { Robot } from "./RobotPersonal";
 
 type Paso = { sel?: string; titulo: string; texto: string };
 const PASOS: Paso[] = [

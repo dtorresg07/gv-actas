@@ -4,7 +4,7 @@ import { LoginButtons } from "./LoginButtons";
 import { RoleTabs } from "./RoleTabs";
 import { ClienteAcceso } from "./ClienteAcceso";
 import { YoTeAyudo } from "@/components/YoTeAyudo";
-import { Robot } from "@/components/Robot";
+import { RobotSvg as Robot } from "@/components/Robot";
 
 export const dynamic = "force-dynamic";
 

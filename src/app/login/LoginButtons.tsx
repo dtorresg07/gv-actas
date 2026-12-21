@@ -37,7 +37,7 @@ export function LoginButtons({ providers, domains, mode, keyRequired, pase }: { 
     setBusy(true);
     window.history.replaceState(null, "", "/login");
     signIn("zoho-login", { token: pase, redirect: false }).then((res) => {
-      if (res?.ok && !res.error) { window.location.href = "/"; return; }
+      if (res?.ok && !res.error) { window.location.href = "/mesa"; return; }
       setBusy(false);
       setMsg({ ok: false, text: ERRORS[res?.error ?? ""] ?? "No pudimos iniciar tu sesión con Zoho. Intenta de nuevo." });
     });
@@ -59,7 +59,7 @@ export function LoginButtons({ providers, domains, mode, keyRequired, pase }: { 
     e.preventDefault();
     setBusy(true); setMsg(null);
     const res = await signIn("email-only", { email: email.trim().toLowerCase(), name, key, redirect: false });
-    if (res?.ok && !res.error) { window.location.href = "/"; return; }
+    if (res?.ok && !res.error) { window.location.href = "/mesa"; return; }
     setBusy(false);
     setMsg({ ok: false, text: ERRORS[res?.error ?? ""] ?? "No pudimos iniciar tu sesión. Intenta de nuevo." });
   }
@@ -84,7 +84,7 @@ export function LoginButtons({ providers, domains, mode, keyRequired, pase }: { 
     e.preventDefault();
     setBusy(true); setMsg(null);
     const res = await signIn("email-code", { email: email.trim().toLowerCase(), code, name, redirect: false });
-    if (res?.ok && !res.error) { window.location.href = "/"; return; }
+    if (res?.ok && !res.error) { window.location.href = "/mesa"; return; }
     setBusy(false);
     setMsg({ ok: false, text: ERRORS[res?.error ?? ""] ?? "No pudimos verificar el código. Intenta de nuevo." });
   }
@@ -135,7 +135,7 @@ export function LoginButtons({ providers, domains, mode, keyRequired, pase }: { 
         <>
           <div className="divider"><span>o</span></div>
           {sso.map((p) => (
-            <button key={p.id} className="btn btn-secondary btn-lg" onClick={() => signIn(p.id, { callbackUrl: "/" })}>{SSO_LABELS[p.id]}</button>
+            <button key={p.id} className="btn btn-secondary btn-lg" onClick={() => signIn(p.id, { callbackUrl: "/mesa" })}>{SSO_LABELS[p.id]}</button>
           ))}
         </>
       )}
@@ -143,7 +143,7 @@ export function LoginButtons({ providers, domains, mode, keyRequired, pase }: { 
       {dev && (
         <details style={{ marginTop: 8 }}>
           <summary className="muted" style={{ cursor: "pointer" }}>Acceso de desarrollo (solo local)</summary>
-          <button className="btn btn-secondary" style={{ marginTop: 8 }} onClick={() => signIn("dev", { name: name || "Desarrollo", email, callbackUrl: "/" })}>Entrar sin código</button>
+          <button className="btn btn-secondary" style={{ marginTop: 8 }} onClick={() => signIn("dev", { name: name || "Desarrollo", email, callbackUrl: "/mesa" })}>Entrar sin código</button>
         </details>
       )}
     </div>

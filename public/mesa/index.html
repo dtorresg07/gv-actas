@@ -258,6 +258,35 @@ body.guest #sesCssWrap,label[for="nTema"],#nTema{display:none!important}
 .row .crm-mini{font:700 11.5px var(--ui);color:#0081b3;text-decoration:none;border:1px solid #bfe9fb;border-radius:999px;padding:1px 8px;margin-left:6px;white-space:nowrap}
 body.guest .hours .hchip{display:none!important}
 
+/* ===== Vista del cliente (reestructurada) ===== */
+body.guest .nf-head,body.guest .stc[data-step="cliente"],body.guest #bkChips,body.guest #nSla,body.guest #gManual,body.guest .bkhead,body.guest .hero .hours{display:none!important}
+body.guest .hero h1{font-size:clamp(26px,3.2vw,36px)}
+body.guest .nf{max-width:1180px;grid-template-columns:minmax(0,1fr) 340px}
+.gprof{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
+.gpc{display:flex;align-items:center;gap:12px;padding:14px 16px;background:#fff;border:1px solid var(--g2);border-radius:16px;box-shadow:var(--sh-sm);min-width:0}
+.gpc .gav{width:46px;height:46px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:16px}
+.gpc.yo .gav{background:var(--b0);color:#006f99}.gpc.css .gav{background:var(--y);color:#3d3d3d}
+.gpc .k{display:block;font:800 11.5px var(--ui);letter-spacing:.06em;text-transform:uppercase;color:var(--g5)}
+.gpc b{display:block;font:800 16px/1.25 var(--disp);color:var(--g6);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gpc small{display:block;color:var(--g5);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gpc .grow{min-width:0;flex:1}
+body.guest #guestCard{display:none!important}
+.gdur{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:10px}
+body.guest #durSeg{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+body.guest #durSeg button{min-height:0;height:auto;border-radius:16px;padding:16px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;border:2px solid var(--g2);background:#fff}
+body.guest #durSeg button .dic{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--b0);color:#006f99}
+body.guest #durSeg button b{font:800 20px/1.1 var(--disp);color:var(--g6)}
+body.guest #durSeg button small{font-size:13px;color:var(--g5);font-weight:600}
+body.guest #durSeg button[aria-checked=true]{border-color:var(--y);background:var(--y0);box-shadow:0 6px 18px rgba(255,187,0,.22)}
+body.guest #durSeg button[aria-checked=true] .dic{background:var(--y);color:#3d3d3d}
+body.guest #lDur,body.guest #bkBox>header{display:none}
+body.guest .gstep-h{display:flex;gap:14px;align-items:flex-start;margin-bottom:12px}
+body.guest .gstep-h .sn{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--y);color:#3d3d3d;font-weight:800}
+body.guest .gstep-h h3{margin:0;font:800 19px/1.25 var(--disp);color:var(--g6)}body.guest .gstep-h p{margin:3px 0 0;color:var(--g5);font-size:14px}
+body.guest .sum h3{font-size:20px}
+.gside-k{margin-top:14px;padding:12px 14px;border-radius:14px;background:#f3fbff;border:1px dashed #9bdcf7;font-size:13.5px;color:var(--g5)}
+.gside-k button{border:0;background:none;color:#0081b3;font-weight:800;cursor:pointer;padding:0;text-decoration:underline}
+@media(max-width:900px){body.guest .nf{grid-template-columns:1fr}.gprof{grid-template-columns:1fr}}
 /* Burbuja de ayuda del cliente */
 .help-fab{position:fixed;right:22px;bottom:22px;z-index:60;display:flex;align-items:center;gap:10px;padding:12px 18px 12px 14px;border:0;border-radius:999px;background:var(--y);color:#3d3d3d;font:800 15px var(--ui);box-shadow:0 10px 28px rgba(255,187,0,.45),0 2px 6px rgba(0,0,0,.12);cursor:pointer;transition:transform .15s,box-shadow .15s}
 .help-fab:hover{transform:translateY(-2px);box-shadow:0 14px 32px rgba(255,187,0,.55),0 2px 6px rgba(0,0,0,.12)}
@@ -761,7 +790,7 @@ body.gated #clock,body.gated #whoBox{display:none}
               <ul class="bkchips" id="bkChips"></ul>
               <div class="bkframe" id="bkFrameBox"><iframe id="bkFrame" title="Agendar sesión con CSS" loading="lazy" allow="clipboard-write"></iframe></div>
               <div class="line"><a class="btn outline sm" id="bkOpen" href="#" target="_blank" rel="noopener">Abrir calendario en otra pestaña</a></div>
-              <div class="line" style="margin-top:8px;gap:8px;flex-wrap:wrap"><label class="hint" for="bkWhenIn" style="margin:0">¿Ya la agendaste por otro lado? Indica la fecha y hora:</label><input type="datetime-local" id="bkWhenIn" style="max-width:220px"><button type="button" class="btn outline sm" id="bkManual">Ya la agendé</button></div>
+              <div class="line" id="gManual" style="margin-top:8px;gap:8px;flex-wrap:wrap"><label class="hint" for="bkWhenIn" style="margin:0">¿Ya la agendaste por otro lado? Indica la fecha y hora:</label><input type="datetime-local" id="bkWhenIn" style="max-width:220px"><button type="button" class="btn outline sm" id="bkManual">Ya la agendé</button></div>
             </div>
           </div>
         </section>
@@ -2363,15 +2392,29 @@ function enterGuest(g){
   const C=$("#nCon");C.innerHTML=`<option value="0">${esc(g.contacto||g.email)}</option>`;C.value="0";C.disabled=true;
   const T=$("#nTel");T.value=g.telefono||"";T.readOnly=true;
   const a=cssAgenda(g.css),ini=(g.contacto||g.email).split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase();
-  $("#guestCard").hidden=false;$("#guestCard").innerHTML=`<span class="gav">${esc(ini)}</span><span><b>Hola, ${esc((g.contacto||"").split(" ")[0]||"bienvenido")}</b><small>${esc(g.email)} · ${esc(g.empresa||"")}</small><small>Agendas con tu CSS: <b style="display:inline;font-size:15px">${esc((a&&a.nombre)||g.css||"sin asignar")}</b></small></span><button type="button" class="btn outline sm" id="guestOut">Salir</button>`;
+  $("#guestCard").hidden=false;$("#guestCard").innerHTML=`<span class="gav">${esc(ini)}</span><span><b>Hola, ${esc((g.contacto||"").split(" ")[0]||"bienvenido")}</b><small>${esc(g.email)} · ${esc(g.empresa||"")}</small><small>Agendas con tu CSS: <b style="display:inline;font-size:15px">${esc((a&&a.nombre)||g.css||"sin asignar")}</b></small></span>`;
   $("#whoBox").innerHTML=`<span class="who"><span class="av">${esc(ini)}</span><span class="nm">Invitado</span></span>`;
   $(".nf-head h2").textContent="Agenda una sesión con tu CSS";
-  {const h=document.querySelector(".hero h1"),l=document.querySelector(".hero .lede"),e=document.querySelector(".hero .eyebrow");if(h)h.textContent="Agenda una sesión con tu CSS de GeoVictoria";if(l)l.textContent="Elige la duración, el día y la hora. Tus datos ya están cargados desde GeoVictoria y la cita se confirma al instante.";if(e)e.textContent="Acompañamiento a clientes"}
+  const cssNom=(a&&a.nombre)||g.css||"tu CSS",nom1=(g.contacto||"").split(" ")[0]||"";
+  {const h=document.querySelector(".hero h1"),l=document.querySelector(".hero .lede"),e=document.querySelector(".hero .eyebrow");if(h)h.textContent=nom1?`Hola, ${nom1.charAt(0)+nom1.slice(1).toLowerCase()}`:"¡Hola!";if(l)l.textContent=`Agenda tu sesión con ${cssNom}, tu CSS. Elige cuánto tiempo necesitas y el horario que te sirva: la cita se confirma al instante.`;if(e)e.textContent="Acompañamiento a clientes · GeoVictoria"}
+  if(!$("#gProf")){const d=document.createElement("div");d.className="gprof";d.id="gProf";$("#guestCard").after(d)}
+  {const st=$("#gSteps");if(st)$("#gProf").after(st)}
+  const iniCss=cssNom.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase();
+  $("#gProf").innerHTML=`<div class="gpc yo"><span class="gav">${esc(ini)}</span><span class="grow"><span class="k">Tus datos</span><b>${esc(g.contacto||g.email)}</b><small>${esc(g.empresa||"")}</small><small>${esc([g.email,g.telefono].filter(Boolean).join(" · "))}</small></span><button type="button" class="btn outline sm" id="guestOut">Salir</button></div>
+    <div class="gpc css"><span class="gav">${esc(iniCss)}</span><span class="grow"><span class="k">Tu CSS</span><b>${esc(cssNom)}</b><small>Customer Success de GeoVictoria</small><small>Te acompaña en la sesión</small></span></div>`;
+  if(!$("#gDurBox")){const sec=document.createElement("section");sec.className="stc";sec.id="gDurBox";
+    sec.innerHTML=`<div class="gstep-h"><span class="sn">1</span><div><h3>¿Cuánto tiempo necesitas?</h3><p>Elige la duración de tu sesión.</p></div></div>`;
+    sec.appendChild($("#durSeg"));$("#bkBox").before(sec);
+    const hb=document.createElement("div");hb.className="gstep-h";hb.innerHTML=`<span class="sn">2</span><div><h3>Elige el día y la hora</h3><p>Toca un horario disponible en la agenda de ${esc(cssNom)} y confirma. Te llega la confirmación a tu correo.</p></div>`;
+    $("#bkBox").prepend(hb);
+    const k=document.createElement("div");k.className="gside-k";k.innerHTML=`¿Dudas antes de agendar? <button type="button" id="gHelpLink">Ver líneas de contacto</button>`;$(".nf-side .sum").appendChild(k);
+    document.addEventListener("click",e=>{if(e.target.closest("#gHelpLink")){const f=$("#helpFab");if(f)f.click()}});}
+  {const t=$(".nf-side .sum h3");if(t)t.textContent="Tu sesión"}
   {const lb=document.querySelector('label[for="bkWhenIn"]');if(lb)lb.textContent="¿Ya ves la confirmación de tu cita? Escribe la fecha y hora que elegiste:";const mb=$("#bkManual");if(mb)mb.textContent="Ya reservé";}
   sesCss="";if(typeof renderSesCss==="function")renderSesCss();
   citasWatch();
   bkDur=null;renderDur();setMode("sesion");closeGate();
-  if(!$("#gSteps")){const ul=document.createElement("ul");ul.className="gsteps";ul.id="gSteps";ul.setAttribute("aria-label","Tus pasos");$("#guestCard").after(ul)}
+  if(!$("#gSteps")){const ul=document.createElement("ul");ul.className="gsteps";ul.id="gSteps";ul.setAttribute("aria-label","Tus pasos");($("#gProf")||$("#guestCard")).after(ul)}
   updSummary();
   ayudaCliente(g);
   if(!g.kam&&g.nit)fetch("/api/publico/clientes/nit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({nit:String(g.nit)})}).then(r=>r.ok?r.json():null).then(j=>{const c=j&&j.cuentas&&(j.cuentas.find(x=>x.name===g.empresa)||j.cuentas[0]);if(c&&c.kam){g.kam=c.kam;try{sessionStorage.setItem("gv_guest",JSON.stringify(g))}catch(e){}ayudaCliente(g)}}).catch(()=>{});
@@ -2408,10 +2451,10 @@ function tourCliente(g){
   try{if(localStorage.getItem(K))return}catch(e){return}
   const pasos=[
     {t:"¡Bienvenido a GeoVictoria!",p:"Te mostramos en 30 segundos cómo agendar tu sesión con tu CSS. Puedes saltarlo cuando quieras."},
-    {s:"#guestCard",t:"Tus datos ya están listos",p:"Aquí ves tu empresa y tu CSS. No tienes que escribir nada más."},
+    {s:"#gProf",t:"Tus datos ya están listos",p:"Aquí ves tus datos, tu empresa y tu CSS. No tienes que escribir nada más."},
     {s:"#gSteps",t:"Tus pasos",p:"Te mostramos en qué vas: tus datos, la duración y el día y hora. Se marcan solos a medida que avanzas."},
-    {s:"#durSeg",t:"Elige la duración",p:"Escoge cuánto tiempo necesitas para la sesión."},
-    {s:"#bkCal",t:"Elige día y hora",p:"En el calendario ves la agenda disponible de tu CSS. Toca el horario que te sirva y confirma; te llega la confirmación a tu correo."},
+    {s:"#gDurBox",t:"¿Cuánto tiempo necesitas?",p:"Escoge la duración de tu sesión."},
+    {s:"#bkBox",t:"Elige día y hora",p:"En el calendario ves la agenda disponible de tu CSS. Toca el horario que te sirva y confirma; te llega la confirmación a tu correo."},
     {s:"#helpFab",t:"¿Necesitas ayuda?",p:"Aquí encuentras las líneas de soporte y los datos de tu KAM."}];
   let i=0;const ov=document.createElement("div");ov.className="gt";ov.setAttribute("role","dialog");ov.setAttribute("aria-modal","true");document.body.appendChild(ov);
   const fin=()=>{try{localStorage.setItem(K,"1")}catch(e){}ov.remove();document.removeEventListener("keydown",tec)};
@@ -2527,7 +2570,8 @@ function renderSesCss(){const b=$("#sesCss");if(!b)return;$("#sesCssWrap").hidde
 function bkDs(){if(!GUEST&&sesCss){const a=cssAgenda(sesCss);if(a&&a.duraciones&&a.duraciones.length)return a.duraciones}if(GUEST){const a=cssAgenda(GUEST.css);if(!a)return [];return a.duraciones&&a.duraciones.length?a.duraciones:(BK.duraciones||[])}return BK.duraciones||[]}
 function bkBase(){const ds=bkDs();if(GUEST&&!ds.length)return "";const x=ds.find(z=>z.nombre===bkDur)||ds[ds.length-1];return x?x.url:BK.url}
 function renderDur(){const box=$("#durSeg");if(!box)return;const ds=bkDs();if(bkDur&&!ds.some(z=>z.nombre===bkDur))bkDur=null;if(!bkDur&&ds.length)bkDur=ds[ds.length-1].nombre;
-  box.innerHTML=ds.map(x=>`<button type="button" role="radio" aria-checked="${x.nombre===bkDur}" data-v="${esc(x.nombre)}">${esc(x.nombre)}</button>`).join("");$("#lDur").hidden=box.hidden=!ds.length}
+  const DESC={"15 min":"Una duda puntual","30 min":"Revisión rápida de un tema","1 hora":"Sesión completa o capacitación"};
+  box.innerHTML=ds.map(x=>GUEST?`<button type="button" role="radio" aria-checked="${x.nombre===bkDur}" data-v="${esc(x.nombre)}"><span class="dic"><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span><b>${esc(x.nombre)}</b><small>${esc(DESC[x.nombre]||"")}</small></button>`:`<button type="button" role="radio" aria-checked="${x.nombre===bkDur}" data-v="${esc(x.nombre)}">${esc(x.nombre)}</button>`).join("");$("#lDur").hidden=box.hidden=!ds.length}
 function bkUrl(d,embed){
   const f=BK.campos||{},parts=[];let all=true;
   ["kam","empresa","contacto","telefono"].forEach(k=>{if(!f[k])return;if(d[k])parts.push(encodeURIComponent(f[k])+"="+encodeURIComponent(d[k]));else all=false});

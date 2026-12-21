@@ -258,6 +258,40 @@ body.guest #sesCssWrap,label[for="nTema"],#nTema{display:none!important}
 .row .crm-mini{font:700 11.5px var(--ui);color:#0081b3;text-decoration:none;border:1px solid #bfe9fb;border-radius:999px;padding:1px 8px;margin-left:6px;white-space:nowrap}
 body.guest .hours .hchip{display:none!important}
 
+/* Burbuja de ayuda del cliente */
+.help-fab{position:fixed;right:22px;bottom:22px;z-index:60;display:flex;align-items:center;gap:10px;padding:12px 18px 12px 14px;border:0;border-radius:999px;background:var(--y);color:#3d3d3d;font:800 15px var(--ui);box-shadow:0 10px 28px rgba(255,187,0,.45),0 2px 6px rgba(0,0,0,.12);cursor:pointer;transition:transform .15s,box-shadow .15s}
+.help-fab:hover{transform:translateY(-2px);box-shadow:0 14px 32px rgba(255,187,0,.55),0 2px 6px rgba(0,0,0,.12)}
+.help-fab .hf-ic{width:30px;height:30px;border-radius:50%;background:#fff;display:grid;place-items:center;color:#0081b3}
+.help-fab.pulse::after{content:"";position:absolute;inset:0;border-radius:999px;box-shadow:0 0 0 0 rgba(255,187,0,.6);animation:hfPulse 1.8s ease-out 3}
+@keyframes hfPulse{to{box-shadow:0 0 0 16px rgba(255,187,0,0)}}
+.help-panel{position:fixed;right:22px;bottom:84px;z-index:61;width:360px;max-width:calc(100vw - 32px);max-height:calc(100vh - 120px);overflow:auto;background:#fff;border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.22);border:1px solid var(--g2);animation:hpIn .2s ease}
+@keyframes hpIn{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+.hp-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px 18px;background:linear-gradient(135deg,#ffbb00,#ffcf4d);border-radius:18px 18px 0 0;color:#3d3d3d}
+.hp-head b{font:800 17px/1.2 var(--disp)}.hp-head small{display:block;font-size:13px;font-weight:600;opacity:.85}
+.hp-x{border:0;background:rgba(255,255,255,.6);width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:18px;line-height:1;color:#3d3d3d}
+.hp-sec{padding:14px 18px;border-bottom:1px solid var(--g1)}.hp-sec:last-child{border-bottom:0}
+.hp-sec h4{margin:0 0 10px;font:800 13px var(--ui);letter-spacing:.04em;text-transform:uppercase;color:#0081b3}
+.hp-row{display:flex;align-items:center;gap:12px;padding:8px 10px;margin:0 -10px;border-radius:12px;color:var(--g6);text-decoration:none;font-size:14.5px}
+a.hp-row:hover{background:#f3fbff}
+.hp-row .hp-i{width:34px;height:34px;flex:none;border-radius:10px;display:grid;place-items:center;background:#e9f7fe;color:#0081b3}
+.hp-row .hp-i.wa{background:#e6f9ee;color:#1f9d55}.hp-row small{display:block;color:var(--g5);font-size:12.5px}
+.hp-kam{display:flex;align-items:center;gap:12px;margin-bottom:6px}.hp-kam .av{width:40px;height:40px;border-radius:50%;background:var(--y0);border:2px solid var(--y);display:grid;place-items:center;font-weight:800;color:#8a5a00}
+.hp-note{font-size:13px;color:var(--g5);margin:0}
+@media(max-width:600px){.help-fab span.hf-t{display:none}.help-fab{padding:12px}}
+/* Pasos del cliente */
+.gsteps{display:flex;gap:8px;margin:14px 0 0;padding:0;list-style:none;flex-wrap:wrap}
+.gsteps li{flex:1 1 150px;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#fff;border:1px solid var(--g2);font-size:14px;color:var(--g5);transition:all .25s}
+.gsteps li i{width:26px;height:26px;flex:none;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;background:var(--g1);color:var(--g5);transition:all .25s}
+.gsteps li.now{border-color:var(--y);background:var(--y0);color:var(--g6);box-shadow:0 4px 14px rgba(255,187,0,.18)}.gsteps li.now i{background:var(--y);color:#3d3d3d}
+.gsteps li.ok{color:var(--g6)}.gsteps li.ok i{background:#22a35a;color:#fff}
+body.guest .stc{animation:gIn .35s ease both}@keyframes gIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+body.guest #durSeg button{transition:transform .12s}body.guest #durSeg button:hover{transform:translateY(-2px)}
+/* Recorrido del cliente */
+.gt{position:fixed;inset:0;z-index:80}.gt-dim{position:absolute;inset:0;background:rgba(20,24,31,.55)}
+.gt-spot{position:absolute;border-radius:14px;box-shadow:0 0 0 4px #ffbb00,0 0 0 9999px rgba(20,24,31,.55);transition:all .28s ease;pointer-events:none}
+.gt-card{position:absolute;width:340px;max-width:calc(100vw - 32px);background:#fff;border-radius:16px;padding:18px 20px 14px;box-shadow:0 18px 50px rgba(0,0,0,.25);transition:top .28s,left .28s}
+.gt-card .gt-n{font:800 12px var(--ui);letter-spacing:.06em;text-transform:uppercase;color:#0081b3}.gt-card h3{margin:4px 0 6px;font:800 18px/1.25 var(--disp);color:var(--g6)}.gt-card p{margin:0;color:var(--g5);font-size:14.5px;line-height:1.5}
+.gt-act{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:8px}.gt-skip{border:0;background:none;color:var(--g5);font-weight:700;cursor:pointer;text-decoration:underline}
 .gcard{display:flex;align-items:center;gap:14px;margin-top:4px;padding:14px 18px;background:#fff;border:1px solid var(--g2);border-left:4px solid var(--y);border-radius:14px;box-shadow:var(--sh-sm)}
 .gcard b{display:block;font:700 17px/1.25 var(--disp);color:var(--g6)}.gcard small{display:block;color:var(--g5);font-size:14px}
 .gcard .gav{width:44px;height:44px;border-radius:50%;background:var(--y);color:#3d3d3d;display:grid;place-items:center;font:700 16px var(--disp);flex:none}
@@ -834,6 +868,15 @@ window.GV_CONFIG = {
     directorio: "/mesa/nits.json",
     // Alternativa: URL de la función mesa_invitado de Zoho CRM (si el administrador la crea)
     endpoint: ""
+  },
+
+  // Líneas de contacto que ve el cliente en la burbuja de ayuda. KAM: solo el de su cuenta.
+  contacto: {
+    soporte: { correo: "Soporte.co@geovictoria.com", telefono: "601 508 8941", whatsapp: "+56 9 4401 3873", chat: "Disponible directamente en la plataforma GeoVictoria, en el botón inferior izquierdo." },
+    kams: [
+      { nombre: "Jonathan Cendales", busca: ["cendales"], whatsapp: "+57 315 9858259", correo: "jcendales@geovictoria.com" },
+      { nombre: "Juliana López", busca: ["juliana", "lopez"], whatsapp: "+57 315 9378842", correo: "jlopez@geovictoria.com" },
+    ],
   },
 
   bookings: {
@@ -2327,7 +2370,64 @@ function enterGuest(g){
   {const lb=document.querySelector('label[for="bkWhenIn"]');if(lb)lb.textContent="¿Ya ves la confirmación de tu cita? Escribe la fecha y hora que elegiste:";const mb=$("#bkManual");if(mb)mb.textContent="Ya reservé";}
   sesCss="";if(typeof renderSesCss==="function")renderSesCss();
   citasWatch();
-  bkDur=null;renderDur();setMode("sesion");closeGate();updSummary();
+  bkDur=null;renderDur();setMode("sesion");closeGate();
+  if(!$("#gSteps")){const ul=document.createElement("ul");ul.className="gsteps";ul.id="gSteps";ul.setAttribute("aria-label","Tus pasos");$("#guestCard").after(ul)}
+  updSummary();
+  ayudaCliente(g);
+  if(!g.kam&&g.nit)fetch("/api/publico/clientes/nit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({nit:String(g.nit)})}).then(r=>r.ok?r.json():null).then(j=>{const c=j&&j.cuentas&&(j.cuentas.find(x=>x.name===g.empresa)||j.cuentas[0]);if(c&&c.kam){g.kam=c.kam;try{sessionStorage.setItem("gv_guest",JSON.stringify(g))}catch(e){}ayudaCliente(g)}}).catch(()=>{});
+  setTimeout(()=>tourCliente(g),900);
+}
+/* Burbuja con las líneas de contacto: soporte para todos y solo el KAM de su cuenta. */
+function kamDe(nombre){const n=String(nombre||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();if(!n)return null;return (((window.GV_CONFIG||{}).contacto||{}).kams||[]).find(k=>k.busca.every(w=>n.includes(w)))||null}
+function ayudaCliente(g){
+  const S=((window.GV_CONFIG||{}).contacto||{}).soporte||{},k=kamDe(g.kam),dig=x=>String(x||"").replace(/\D/g,"");
+  const ico={mail:'<svg class="ic s" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>',tel:'<svg class="ic s" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.1 9.9a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>',wa:'<svg class="ic s" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>',chat:'<svg class="ic s" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'};
+  const fila=(href,i,cls,t,sub)=>href?`<a class="hp-row" href="${esc(href)}" target="_blank" rel="noopener noreferrer"><span class="hp-i ${cls}">${i}</span><span>${t}<small>${sub}</small></span></a>`:`<div class="hp-row"><span class="hp-i ${cls}">${i}</span><span>${t}<small>${sub}</small></span></div>`;
+  let fab=$("#helpFab");
+  if(!fab){fab=document.createElement("button");fab.type="button";fab.id="helpFab";fab.className="help-fab pulse";fab.setAttribute("aria-expanded","false");fab.setAttribute("aria-controls","helpPanel");
+    fab.innerHTML=`<span class="hf-ic">${ico.chat}</span><span class="hf-t">¿Necesitas ayuda?</span>`;document.body.appendChild(fab);
+    const pn=document.createElement("div");pn.id="helpPanel";pn.className="help-panel";pn.hidden=true;pn.setAttribute("role","dialog");pn.setAttribute("aria-label","Líneas de contacto");document.body.appendChild(pn);
+    const abrir=v=>{pn.hidden=!v;fab.setAttribute("aria-expanded",String(v));fab.classList.remove("pulse")};
+    fab.addEventListener("click",()=>abrir(pn.hidden));
+    pn.addEventListener("click",e=>{if(e.target.closest(".hp-x"))abrir(false)});
+    document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!pn.hidden)abrir(false)});
+    document.addEventListener("click",e=>{if(!pn.hidden&&!e.target.closest("#helpPanel,#helpFab"))abrir(false)});}
+  $("#helpPanel").innerHTML=`<div class="hp-head"><span><b>Líneas de contacto</b><small>Estamos aquí para ayudarte · #YoTeAyudo</small></span><button type="button" class="hp-x" aria-label="Cerrar">×</button></div>
+    <div class="hp-sec"><h4>Soporte y asistencia con la plataforma</h4>
+      ${fila(S.correo?"mailto:"+S.correo:"",ico.mail,"","Correo",esc(S.correo||""))}
+      ${fila(S.telefono?"tel:+57"+dig(S.telefono):"",ico.tel,"","Teléfono",esc(S.telefono||""))}
+      ${fila(S.whatsapp?"https://wa.me/"+dig(S.whatsapp):"",ico.wa,"wa","WhatsApp",esc(S.whatsapp||""))}
+      ${fila("",ico.chat,"","Chat",esc(S.chat||""))}</div>
+    ${k?`<div class="hp-sec"><h4>Tu KAM</h4><div class="hp-kam"><span class="av">${esc(k.nombre.split(" ").map(w=>w[0]).slice(0,2).join(""))}</span><span><b>${esc(k.nombre)}</b><small style="display:block;color:var(--g5);font-size:13px">Ejecutivo a cargo de ${esc(g.empresa||"tu cuenta")}</small></span></div>
+      ${fila("https://wa.me/"+dig(k.whatsapp),ico.wa,"wa","WhatsApp",esc(k.whatsapp))}
+      ${fila("mailto:"+k.correo,ico.mail,"","Correo",esc(k.correo))}</div>`:g.kam?`<div class="hp-sec"><h4>Tu KAM</h4><p class="hp-note">${esc(g.kam)} es el ejecutivo a cargo de tu cuenta. Escríbenos a soporte y lo contactamos por ti.</p></div>`:""}`;
+}
+/* Recorrido corto la primera vez que el cliente entra. */
+function tourCliente(g){
+  const K="gv_guest_tour_v1:"+String(g.email||g.nit||"").toLowerCase();
+  try{if(localStorage.getItem(K))return}catch(e){return}
+  const pasos=[
+    {t:"¡Bienvenido a GeoVictoria!",p:"Te mostramos en 30 segundos cómo agendar tu sesión con tu CSS. Puedes saltarlo cuando quieras."},
+    {s:"#guestCard",t:"Tus datos ya están listos",p:"Aquí ves tu empresa y tu CSS. No tienes que escribir nada más."},
+    {s:"#gSteps",t:"Tus pasos",p:"Te mostramos en qué vas: tus datos, la duración y el día y hora. Se marcan solos a medida que avanzas."},
+    {s:"#durSeg",t:"Elige la duración",p:"Escoge cuánto tiempo necesitas para la sesión."},
+    {s:"#bkCal",t:"Elige día y hora",p:"En el calendario ves la agenda disponible de tu CSS. Toca el horario que te sirva y confirma; te llega la confirmación a tu correo."},
+    {s:"#helpFab",t:"¿Necesitas ayuda?",p:"Aquí encuentras las líneas de soporte y los datos de tu KAM."}];
+  let i=0;const ov=document.createElement("div");ov.className="gt";ov.setAttribute("role","dialog");ov.setAttribute("aria-modal","true");document.body.appendChild(ov);
+  const fin=()=>{try{localStorage.setItem(K,"1")}catch(e){}ov.remove();document.removeEventListener("keydown",tec)};
+  const tec=e=>{if(e.key==="Escape")fin();else if(e.key==="ArrowRight"&&i<pasos.length-1){i++;pinta()}else if(e.key==="ArrowLeft"&&i>0){i--;pinta()}};
+  document.addEventListener("keydown",tec);
+  function pinta(){const P=pasos[i],el=P.s&&document.querySelector(P.s);let r=el&&el.offsetParent!==null?el.getBoundingClientRect():null;
+    if(r&&(r.top<0||r.bottom>innerHeight)){el.scrollIntoView({block:"center"});r=el.getBoundingClientRect()}
+    const ult=i===pasos.length-1,pad=6;
+    const pos=r?(()=>{const w=340,abajo=r.bottom+16+220<innerHeight;const top=abajo?r.bottom+14:Math.max(14,r.top-14-230);const left=Math.min(Math.max(14,r.left),innerWidth-w-14);return `left:${left}px;top:${top}px`})():"left:50%;top:50%;transform:translate(-50%,-50%)";
+    ov.innerHTML=(r?`<div class="gt-spot" style="left:${r.left-pad}px;top:${r.top-pad}px;width:${r.width+pad*2}px;height:${r.height+pad*2}px"></div>`:`<div class="gt-dim"></div>`)+
+      `<div class="gt-card" style="${pos}"><div class="gt-n">${i+1} de ${pasos.length}</div><h3>${esc(P.t)}</h3><p>${esc(P.p)}</p>
+      <div class="gt-act">${ult?"<span></span>":`<button type="button" class="gt-skip" data-a="x">Saltar</button>`}<span style="display:flex;gap:8px">${i?`<button type="button" class="btn outline" data-a="b">Anterior</button>`:""}<button type="button" class="btn primary" data-a="n">${ult?"¡Entendido!":i?"Siguiente":"Comenzar"}</button></span></div></div>`;
+    const b=ov.querySelector('[data-a="n"]');if(b)b.focus()}
+  ov.addEventListener("click",e=>{const a=e.target.closest("[data-a]");if(!a)return;const v=a.dataset.a;if(v==="x"||(v==="n"&&i===pasos.length-1))return fin();i+=v==="n"?1:-1;pinta()});
+  addEventListener("resize",()=>{if(ov.isConnected)pinta()});
+  pinta();
 }
 document.addEventListener("click",e=>{if(e.target.closest("#guestOut")){try{sessionStorage.removeItem("gv_guest")}catch(x){}location.hash="";location.reload()}});
 let gFound=null;
@@ -2501,6 +2601,8 @@ function formState(){
 function updSummary(){
   if(!$("#sumList"))return;
   const f=formState();
+  if(GUEST&&$("#gSteps")){const st=[["Tus datos",true],["Duración",!!bkDur&&!!f.booked||!!bkDur],["Día y hora",!!f.booked]];let now=false;
+    $("#gSteps").innerHTML=st.map(([t,ok],k)=>{const cls=ok&&(k<2?true:f.booked)?"ok":(!now&&(now=true))?"now":"";return `<li class="${cls}"><i>${cls==="ok"?"✓":k+1}</i>${esc(t)}</li>`}).join("")}
   const steps={cliente:f.empresa&&f.contacto,solicitante:f.per,detalle:f.asunto&&f.desc&&!!$("#nCss").value,sesion:f.booked,adjuntos:f.files>0};
   document.querySelectorAll(".stc[data-step]").forEach(el=>{el.classList.toggle("done",!!steps[el.dataset.step]);if(steps[el.dataset.step])el.classList.remove("flash")});
   const base=[

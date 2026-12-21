@@ -49,7 +49,7 @@ export function ClienteAcceso() {
       // Acceso directo a "Agenda una sesión con tu CSS" en la Mesa, con los datos ya cargados.
       try {
         sessionStorage.setItem("gv_guest", JSON.stringify({
-          nit: j.nit ?? nit.replace(/\D/g, ""), empresa: j.empresa, css: j.css ?? "", cssCorreo: "",
+          nit: j.nit ?? nit.replace(/\D/g, ""), empresa: j.empresa, css: j.css ?? "", cssCorreo: "", kam: cuenta.kam ?? "",
           contacto: datos.nombre.trim().replace(/\s+/g, " "), email: datos.correo.trim().toLowerCase(), telefono: datos.telefono.trim(), cargo: datos.cargo.trim(), pase: j.pase ?? "",
         }));
       } catch { /* sin almacenamiento: entra por el NIT en la Mesa */ }

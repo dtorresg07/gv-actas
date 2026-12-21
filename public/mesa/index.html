@@ -2406,9 +2406,7 @@ function enterGuest(g){
     sec.innerHTML=`<div class="gstep-h"><span class="sn">1</span><div><h3>¿Cuánto tiempo necesitas?</h3><p>Elige la duración de tu sesión.</p></div></div>`;
     sec.appendChild($("#durSeg"));$("#bkBox").before(sec);
     const hb=document.createElement("div");hb.className="gstep-h";hb.innerHTML=`<span class="sn">2</span><div><h3>Elige el día y la hora</h3><p>Toca un horario disponible en la agenda de ${esc(cssNom)} y confirma. Te llega la confirmación a tu correo.</p></div>`;
-    $("#bkBox").prepend(hb);
-    const k=document.createElement("div");k.className="gside-k";k.innerHTML=`¿Dudas antes de agendar? <button type="button" id="gHelpLink">Ver líneas de contacto</button>`;$(".nf-side .sum").appendChild(k);
-    document.addEventListener("click",e=>{if(e.target.closest("#gHelpLink")){const f=$("#helpFab");if(f)f.click()}});}
+    $("#bkBox").prepend(hb);}
   {const t=$(".nf-side .sum h3");if(t)t.textContent="Tu sesión"}
   {const lb=document.querySelector('label[for="bkWhenIn"]');if(lb)lb.textContent="¿Ya ves la confirmación de tu cita? Escribe la fecha y hora que elegiste:";const mb=$("#bkManual");if(mb)mb.textContent="Ya reservé";}
   sesCss="";if(typeof renderSesCss==="function")renderSesCss();

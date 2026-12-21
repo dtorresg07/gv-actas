@@ -938,3 +938,11 @@ body:has(.sidenav) .topbar { margin-left: -232px; }
 .av-head .avbot { flex: none; }
 .robot-star { transform-box: fill-box; transform-origin: center; animation: twinkle 2.4s ease-in-out infinite; }
 .dir-tools .sp-emp-q { max-width: 240px; } .dir-tools .sp-num-q { max-width: 210px; }
+.dir-filtros { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) auto; gap: 10px; align-items: end; margin: 12px 0 6px; }
+.dir-filtros label { display: grid; gap: 4px; font-size: 12.5px; font-weight: 700; color: var(--text-muted, #646464); }
+.dir-filtros .input { height: 38px; font-size: 14px; }
+.dir-n { margin: 2px 0 10px; }
+.dir-tipo { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 800; }
+.dir-tipo.smb { background: #e6f7fe; color: #0b6f99; } .dir-tipo.ent { background: #fff4d6; color: #8a5a00; } .dir-tipo.sin { background: #f1f2f4; color: #646464; }
+@media (max-width: 1000px) { .dir-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.dir-filtros select.input { padding-top: 0; padding-bottom: 0; line-height: 36px; }

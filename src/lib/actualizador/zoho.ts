@@ -164,3 +164,15 @@ export async function cuentasPorNits(auth: ZohoAuth, nits: string[]): Promise<Ma
   }
   return new Map([...out].map(([k, v]) => [k, { id: v.id, name: v.name, varias: v.varias }]));
 }
+
+/** Tipo de cliente (SMB, Enterprise…) de varias cuentas del CRM, de a 100 por consulta. */
+export async function tiposDeCliente(auth: ZohoAuth, ids: string[]): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  const unicos = [...new Set(ids.filter((x) => /^\d{5,25}$/.test(x)))];
+  for (let i = 0; i < unicos.length; i += 100) {
+    const lote = unicos.slice(i, i + 100);
+    const d = await zohoApi<{ data?: { id: string; Tipo_de_Cliente?: string | null }[] }>(auth, `/Accounts?ids=${lote.join(",")}&fields=Tipo_de_Cliente`).catch(() => null);
+    for (const a of d?.data ?? []) out[a.id] = String(a.Tipo_de_Cliente ?? "").trim();
+  }
+  return out;
+}

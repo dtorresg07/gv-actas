@@ -80,12 +80,49 @@ export function DirectorioAdmins() {
     return c;
   }, [data]);
 
+  // Tipo de cliente de cada cuenta, desde Zoho CRM (SMB, Enterprise o Sin tipo).
+  const [tipos, setTipos] = useState<Record<string, string> | null>(null);
+  const [tipoErr, setTipoErr] = useState("");
+  useEffect(() => {
+    const ids = [...new Set((data?.contactos ?? []).map((c) => c.cuentaId).filter((x): x is string => !!x))];
+    if (!ids.length) { setTipos({}); return; }
+    let vivo = true;
+    fetch("/api/actualizador/directorio/tipos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: ids.slice(0, 3000) }) })
+      .then(async (r) => { const j = await r.json().catch(() => ({})); if (!vivo) return; if (r.ok) setTipos(j.tipos ?? {}); else { setTipos({}); setTipoErr(j.error ?? "No pudimos leer el tipo de cliente en Zoho CRM."); } })
+      .catch(() => { if (vivo) { setTipos({}); setTipoErr("No pudimos leer el tipo de cliente en Zoho CRM."); } });
+    return () => { vivo = false; };
+  }, [data]);
+  const tipoDe = (c: ContactoDir) => {
+    const t = c.cuentaId && tipos ? sinTildes(tipos[c.cuentaId] ?? "") : "";
+    return t.includes("enterprise") ? "Enterprise" : t.includes("smb") ? "SMB" : "Sin tipo";
+  };
+  const [fContacto, setFContacto] = useState("");
+  const [fEmpresa, setFEmpresa] = useState("");
+  const [fTipo, setFTipo] = useState("");
+  const [fCarga, setFCarga] = useState("");
+  const archivos = useMemo(() => [...new Set((data?.contactos ?? []).map((c) => c.archivo).filter(Boolean))].sort(), [data]);
+
   const lista = useMemo(() => {
-    const t = sinTildes(q.trim());
+    const t = sinTildes(q.trim()), fc = sinTildes(fContacto.trim()), fe = sinTildes(fEmpresa.trim());
+    const hoy = Date.now();
+    const enRango = (iso: string) => {
+      if (!fCarga) return true;
+      const d = Date.parse(iso);
+      if (fCarga === "7d") return hoy - d <= 7 * 864e5;
+      if (fCarga === "30d") return hoy - d <= 30 * 864e5;
+      if (fCarga === "90d") return hoy - d <= 90 * 864e5;
+      return true;
+    };
     return (data?.contactos ?? []).filter((c) => (filtro === "todos" || c.estado === filtro)
-      && (!t || sinTildes([c.nombre, c.correo, c.telefono, c.cargo, c.cuenta, c.razon, c.nit].join(" ")).includes(t)));
-  }, [data, filtro, q]);
-  useEffect(() => { setMax(200); }, [filtro, q]);
+      && (!t || sinTildes([c.nombre, c.correo, c.telefono, c.cargo, c.cuenta, c.razon, c.nit].join(" ")).includes(t))
+      && (!fc || sinTildes([c.nombre, c.correo, c.telefono, c.cargo].join(" ")).includes(fc))
+      && (!fe || sinTildes([c.cuenta, c.razon, c.nit, c.gvId].join(" ")).includes(fe))
+      && (!fTipo || tipoDe(c) === fTipo)
+      && (fCarga.startsWith("a:") ? c.archivo === fCarga.slice(2) : enRango(c.actualizadoAt)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, filtro, q, fContacto, fEmpresa, fTipo, fCarga, tipos]);
+  useEffect(() => { setMax(200); }, [filtro, q, fContacto, fEmpresa, fTipo, fCarga]);
+  const hayFiltros = !!(q || fContacto || fEmpresa || fTipo || fCarga || filtro !== "todos");
 
   /** Excel (.xlsx) con los contactos que se ven con el filtro actual y, en otra hoja, el historial de cargas de cada uno. */
   async function exportar() {
@@ -94,8 +131,8 @@ export function DirectorioAdmins() {
     const v = (x: unknown) => ({ value: String(x ?? "") });
     const dt = (x: string) => { const d = x ? new Date(x) : null; return d && !isNaN(+d) ? { value: d, type: Date, format: "dd/mm/yyyy hh:mm" } : { value: "" }; };
     const contactos = [
-      cab(["Contacto", "Correo", "Teléfono", "Cargo", "Empresa (Excel)", "NIT", "ID GV", "Cuenta en Zoho CRM", "Enlazado al CRM", "Estado", "Detalle", "Última carga", "Cargado por", "Archivo", "N.º de cargas"]),
-      ...lista.map((c) => [v(c.nombre), v(c.correo), v(c.telefono), v(c.cargo), v(c.razon), v(c.nit), v(c.gvId), v(c.cuenta), v(c.contactoId ? "Sí" : "No"), v(c.estado), v(c.detalle), dt(c.actualizadoAt), v(c.actualizadoPor), v(c.archivo), { value: c.historial.length, type: Number }]),
+      cab(["Contacto", "Correo", "Teléfono", "Cargo", "Empresa (Excel)", "NIT", "ID GV", "Cuenta en Zoho CRM", "Tipo de cliente", "Enlazado al CRM", "Estado", "Detalle", "Última carga", "Cargado por", "Archivo", "N.º de cargas"]),
+      ...lista.map((c) => [v(c.nombre), v(c.correo), v(c.telefono), v(c.cargo), v(c.razon), v(c.nit), v(c.gvId), v(c.cuenta), v(tipoDe(c)), v(c.contactoId ? "Sí" : "No"), v(c.estado), v(c.detalle), dt(c.actualizadoAt), v(c.actualizadoPor), v(c.archivo), { value: c.historial.length, type: Number }]),
     ];
     const historial = [
       cab(["Contacto", "Correo", "Empresa", "Fecha", "Estado", "Detalle", "Archivo", "Fila", "Cargado por"]),
@@ -105,7 +142,7 @@ export function DirectorioAdmins() {
     const ancho = (xs: number[]): Columns => xs.map((width) => ({ width }));
     await writeXlsxFile([contactos, historial] as unknown as SheetData[], {
       fileName: `Directorio de administradores - ${hoy}.xlsx`, sheets: ["Contactos", "Historial de cargas"],
-      columns: [ancho([28, 32, 16, 24, 34, 14, 10, 34, 10, 14, 40, 17, 22, 30, 10]), ancho([28, 32, 34, 17, 14, 44, 30, 8, 22])], stickyRowsCount: 1,
+      columns: [ancho([28, 32, 16, 24, 34, 14, 10, 34, 14, 10, 14, 40, 17, 22, 30, 10]), ancho([28, 32, 34, 17, 14, 44, 30, 8, 22])], stickyRowsCount: 1,
     });
   }
 
@@ -158,9 +195,20 @@ export function DirectorioAdmins() {
               ))}
             </div>
           </div>
+          <div className="dir-filtros" aria-label="Filtros">
+            <label><span>Contacto</span><input className="input" type="search" placeholder="Nombre, correo o teléfono" value={fContacto} onChange={(e) => setFContacto(e.target.value)} /></label>
+            <label><span>Empresa</span><input className="input" type="search" placeholder="Nombre, NIT o ID GV" value={fEmpresa} onChange={(e) => setFEmpresa(e.target.value)} /></label>
+            <label><span>Tipo de cliente</span><select className="input" value={fTipo} onChange={(e) => setFTipo(e.target.value)}><option value="">Todos</option><option>SMB</option><option>Enterprise</option><option>Sin tipo</option></select></label>
+            <label><span>Estado</span><select className="input" value={filtro} onChange={(e) => setFiltro(e.target.value as typeof filtro)}><option value="todos">Todos</option>{ESTADOS.map((k) => <option key={k} value={k}>{k}</option>)}</select></label>
+            <label><span>Última carga</span><select className="input" value={fCarga} onChange={(e) => setFCarga(e.target.value)}>
+              <option value="">Cualquier fecha</option><option value="7d">Últimos 7 días</option><option value="30d">Últimos 30 días</option><option value="90d">Últimos 90 días</option>
+              {archivos.length > 0 && <optgroup label="Por archivo">{archivos.map((a) => <option key={a} value={`a:${a}`}>{a}</option>)}</optgroup>}</select></label>
+            {hayFiltros && <button type="button" className="link-btn" onClick={() => { setQ(""); setFContacto(""); setFEmpresa(""); setFTipo(""); setFCarga(""); setFiltro("todos"); }}>Limpiar filtros</button>}
+          </div>
+          <div className="ud-sub dir-n">{lista.length} contacto{lista.length === 1 ? "" : "s"}{tipos === null ? " · leyendo el tipo de cliente en Zoho CRM…" : tipoErr ? ` · ${tipoErr}` : ""}</div>
           {lista.length ? (
             <div className="ud-table-wrap"><table className="ud-table">
-              <thead><tr><th>Contacto</th><th>Empresa</th><th>Estado</th><th>Última carga</th><th></th></tr></thead>
+              <thead><tr><th>Contacto</th><th>Empresa</th><th>Tipo de cliente</th><th>Estado</th><th>Última carga</th><th></th></tr></thead>
               <tbody>{lista.slice(0, max).map((c) => (
                 <Fragment key={c.key}>
                   <tr>
@@ -169,12 +217,13 @@ export function DirectorioAdmins() {
                       {c.contactoId && <a className="ud-sub" href={`https://crm.zoho.com/crm/org${ORG}/tab/Contacts/${c.contactoId}`} target="_blank" rel="noreferrer">Ver en Zoho CRM</a>}</td>
                     <td>{c.cuentaId ? <a className="ud-acc" href={`https://crm.zoho.com/crm/org${ORG}/tab/Accounts/${c.cuentaId}`} target="_blank" rel="noreferrer">{c.cuenta || c.razon}</a> : <span>{c.razon || "—"}</span>}
                       {(c.nit || c.gvId) && <div className="ud-sub">{[c.nit && `NIT ${c.nit}`, c.gvId && `ID GV ${c.gvId}`].filter(Boolean).join(" · ")}</div>}</td>
+                    <td>{tipos === null ? <span className="ud-sub">…</span> : <span className={`dir-tipo ${tipoDe(c) === "SMB" ? "smb" : tipoDe(c) === "Enterprise" ? "ent" : "sin"}`}>{tipoDe(c)}</span>}</td>
                     <td><span className={`dir-badge ${CLASE[c.estado]}`}>{c.estado}</span><div className="ud-sub">{c.detalle}</div></td>
                     <td><div>{fecha(c.actualizadoAt)}</div><div className="ud-sub">{c.actualizadoPor} · {c.archivo}</div></td>
                     <td><button type="button" className="btn btn-secondary btn-sm" onClick={() => setAbierto(abierto === c.key ? null : c.key)} aria-expanded={abierto === c.key}>Historial {c.historial.length}</button></td>
                   </tr>
                   {abierto === c.key && (
-                    <tr className="dir-hist"><td colSpan={5}>
+                    <tr className="dir-hist"><td colSpan={6}>
                       <ol>{c.historial.map((h, i) => (
                         <li key={i}><span className={`dir-badge ${CLASE[h.estado]}`}>{h.estado}</span> <b>{fecha(h.at)}</b> · {h.por} · {h.archivo} (fila {h.fila}) <span className="ud-sub">— {h.detalle}</span></li>
                       ))}</ol>

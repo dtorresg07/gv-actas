@@ -1463,7 +1463,7 @@ window.GV_CONFIG = {
       return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, key, raw.slice(12))));
     };
     const v = (await tryKey(dg)) || (dg.length > 9 ? await tryKey(dg.slice(0, 9)) : null);
-    return v ? { ok: true, empresa: v.e || "", css: v.c || "", nit: dg } : { ok: false };
+    return v ? { ok: true, empresa: v.e || "", css: v.c || "", kam: v.k || "", nit: dg } : { ok: false };
   }
 
   // Reuniones (módulo Events de Zoho CRM): cada sesión agendada queda también como reunión.
@@ -2450,7 +2450,7 @@ $("#guestData").addEventListener("submit",e=>{
   if(nom.length<3){setMsg(M,"Escribe tu nombre.",true);$("#gNom").focus();return}
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){setMsg(M,"Revisa tu correo: no parece válido.",true);$("#gMail").focus();return}
   if(td.length<7||td.length>15){setMsg(M,"Revisa tu teléfono: escribe solo números, mínimo 7.",true);$("#gTel").focus();return}
-  setMsg(M,"");enterGuest({nit:gFound.nit,empresa:gFound.empresa,css:gFound.css,cssCorreo:"",contacto:nom,email:em,telefono:tel});
+  setMsg(M,"");enterGuest({nit:gFound.nit,empresa:gFound.empresa,css:gFound.css,cssCorreo:"",kam:gFound.kam||"",contacto:nom,email:em,telefono:tel});
 });
 async function initConn(){
   try{const g=JSON.parse(sessionStorage.getItem("gv_guest")||"null");if(g&&g.email){enterGuest(g);return}}catch(e){}

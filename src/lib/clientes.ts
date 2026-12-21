@@ -103,8 +103,8 @@ async function buscarEnDirectorio(nit: string, origin: string): Promise<CuentaCl
     const raw = Buffer.from(blob, "base64");
     const dec = crypto.createDecipheriv("aes-256-gcm", bits.subarray(9, 41), raw.subarray(0, 12));
     dec.setAuthTag(raw.subarray(raw.length - 16));
-    const j = JSON.parse(Buffer.concat([dec.update(raw.subarray(12, raw.length - 16)), dec.final()]).toString("utf8")) as { e?: string; c?: string; id?: string };
-    if (j.e) return [{ id: j.id, name: j.e, css: j.c, nit: v }];
+    const j = JSON.parse(Buffer.concat([dec.update(raw.subarray(12, raw.length - 16)), dec.final()]).toString("utf8")) as { e?: string; c?: string; id?: string; k?: string };
+    if (j.e) return [{ id: j.id, name: j.e, css: j.c, kam: j.k || undefined, nit: v }];
   }
   return [];
 }

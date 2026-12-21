@@ -2,6 +2,7 @@ import { z } from "zod";
 import { buscarCuentaPorNit, guardarRegistro, soloDigitos } from "@/lib/clientes";
 import { store } from "@/lib/store";
 import { crearPase } from "@/lib/bookings";
+import { iniciarSesionCliente } from "@/lib/ingresos";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -33,6 +34,7 @@ export async function POST(req: Request) {
     creado: now, actualizado: now, ip: ip(req),
   });
   console.log("Cliente registrado:", reg.cuenta.name, reg.cuenta.id ?? "(sin id)", reg.correo);
-  return Response.json({ ok: true, empresa: cuenta.name, css: cuenta.css ?? null, nombre: reg.nombre.split(" ")[0], nit: cuenta.nit,
+  const sid = await iniciarSesionCliente({ via: "login", correo: reg.correo, nombre: reg.nombre, cargo: reg.cargo, telefono: reg.telefono, empresa: cuenta.name, cuentaId: cuenta.id ?? "", nit: soloDigitos(cuenta.nit), css: cuenta.css ?? "", kam: cuenta.kam ?? "" }).catch(() => "");
+  return Response.json({ ok: true, sid, empresa: cuenta.name, css: cuenta.css ?? null, nombre: reg.nombre.split(" ")[0], nit: cuenta.nit,
     pase: crearPase({ email: reg.correo, telefono: reg.telefono, empresa: cuenta.name }) });
 }

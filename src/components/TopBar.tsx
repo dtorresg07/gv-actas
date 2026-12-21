@@ -4,6 +4,7 @@ import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { Bell } from "./Bell";
 import { SideNav } from "./SideNav";
+import { puedeActualizar } from "@/lib/colaboradores";
 import { Tour } from "./Tour";
 import { AvatarPerfil } from "./AvatarPerfil";
 
@@ -11,7 +12,7 @@ export function TopBar({ name, email, section }: { name: string; email: string; 
   const initials = name.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "GV";
   return (
     <>
-    <SideNav />
+    <SideNav actualizador={puedeActualizar(email)} />
     <ConexionGate />
     <Tour />
     <header className="topbar">

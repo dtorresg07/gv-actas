@@ -2184,7 +2184,9 @@ async function citasPoll(){
   finally{if(!booking&&Date.now()<citasHasta)citasT=setTimeout(citasPoll,document.hidden?15000:6000)}
 }
 function citasWatch(){const q=citasQuien();if(!q){clearTimeout(citasT);citasKey="";return}if(q.key===citasKey&&Date.now()<citasHasta)return;clearTimeout(citasT);citasKey=q.key;citasBase=null;citasHasta=Date.now()+45*60000;citasPoll()}
-function guestGracias(){if(!GUEST||!booking)return;showGracias({nombre:(GUEST.contacto||"").split(" ")[0],css:(cssAgenda(GUEST.css)||{}).nombre||GUEST.css||"tu CSS",cuando:(()=>{const ms=sesionWhenMs(booking);if(ms){const t=new Date(ms).toLocaleString("es-CO",{timeZone:"America/Bogota",weekday:"long",day:"numeric",month:"long",hour:"numeric",minute:"2-digit"});return t.charAt(0).toUpperCase()+t.slice(1)+(bkDur?" · "+bkDur:"")}return bkWhen(booking).split(" · ")[0]})()})}
+function guestGracias(){if(!GUEST||!booking)return;
+  if(GUEST.sid){const ms=sesionWhenMs(booking);ingresoApi({accion:"agendo",sid:GUEST.sid,cuando:ms?new Date(ms).toLocaleString("es-CO",{timeZone:"America/Bogota",day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"}):String(bkWhen(booking)).split(" · ")[0].slice(0,110),duracion:bkDur||""})}
+  showGracias({nombre:(GUEST.contacto||"").split(" ")[0],css:(cssAgenda(GUEST.css)||{}).nombre||GUEST.css||"tu CSS",cuando:(()=>{const ms=sesionWhenMs(booking);if(ms){const t=new Date(ms).toLocaleString("es-CO",{timeZone:"America/Bogota",weekday:"long",day:"numeric",month:"long",hour:"numeric",minute:"2-digit"});return t.charAt(0).toUpperCase()+t.slice(1)+(bkDur?" · "+bkDur:"")}return bkWhen(booking).split(" · ")[0]})()})}
 function showGracias(g){
   const old=$("#graciasOv");if(old)old.remove();
   const bot=(document.querySelector(".hero-robot")||{}).innerHTML||"";
@@ -2417,6 +2419,15 @@ function enterGuest(g){
   ayudaCliente(g);
   if(!g.kam&&g.nit)fetch("/api/publico/clientes/nit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({nit:String(g.nit)})}).then(r=>r.ok?r.json():null).then(j=>{const c=j&&j.cuentas&&(j.cuentas.find(x=>x.name===g.empresa)||j.cuentas[0]);if(c&&c.kam){g.kam=c.kam;try{sessionStorage.setItem("gv_guest",JSON.stringify(g))}catch(e){}ayudaCliente(g)}}).catch(()=>{});
   setTimeout(()=>tourCliente(g),900);
+  registrarIngreso(g);
+}
+/* Registro de uso para Customer Success: ingreso, apertura de la agenda y si agendó. */
+function ingresoApi(b){return fetch("/api/publico/clientes/ingreso",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}).then(r=>r.ok?r.json():null).catch(()=>null)}
+function registrarIngreso(g){
+  if(g.sid){ingresoApi({accion:"mesa",sid:g.sid});return}
+  if(!g.nit)return;
+  ingresoApi({accion:"inicio",nit:String(g.nit),nombre:g.contacto||"",correo:g.email||"",cargo:g.cargo||"",telefono:g.telefono||"",empresa:g.empresa||""}).then(j=>{
+    if(j&&j.sid){g.sid=j.sid;try{sessionStorage.setItem("gv_guest",JSON.stringify(g))}catch(e){}ingresoApi({accion:"mesa",sid:j.sid})}});
 }
 /* Burbuja con las líneas de contacto: soporte para todos y solo el KAM de su cuenta. */
 function kamDe(nombre){const n=String(nombre||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();if(!n)return null;return (((window.GV_CONFIG||{}).contacto||{}).kams||[]).find(k=>k.busca.every(w=>n.includes(w)))||null}

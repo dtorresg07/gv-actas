@@ -20,7 +20,7 @@ const fechaCorta = (f: string) => { const m = /^(\d{2})\/(\d{2})\/\d{4}$/.exec(f
 export type Message = { subject?: string; text: string; html: string };
 
 /* ---------- 1. Correo (Outlook) ---------- */
-export function emailMessage(a: Acta, sender: { name: string }): Message {
+export function emailMessage(a: Acta, _sender: { name: string }): Message {
   const fecha = longDate(a.fecha);
   const subject = `${a.tipo}: ${a.titulo} · ${fecha}`;
   const temas = a.temas.map((t) => t.texto);
@@ -38,7 +38,7 @@ export function emailMessage(a: Acta, sender: { name: string }): Message {
     comp.forEach((c, i) => lines.push(`${i + 1}. ${c.compromiso}\n   Responsable: ${c.responsable} | Fecha: ${c.fecha}`));
     lines.push("");
   }
-  lines.push("Si algo no quedó como lo conversamos, respóndannos este correo y lo ajustamos.", "", "Saludos,", sender.name, "GeoVictoria");
+  lines.push("Si algo no quedó como lo conversamos, respóndannos este correo y lo ajustamos.", "", "Saludos,"); // el nombre lo pone la firma de Outlook
   const text = lines.join("\n");
 
   const F = "font-family:Aptos,'Aptos Display',Calibri,Arial,sans-serif;font-size:12pt";
@@ -54,7 +54,7 @@ ${temas.length ? h("TEMAS TRATADOS") + ul(temas) : ""}
 ${acuerdos.length ? h("ACUERDOS") + ul(acuerdos) : ""}
 ${comp.length ? `${h("COMPROMISOS Y PRÓXIMOS PASOS")}<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;${F};min-width:480px"><tr><th ${th}>#</th><th ${th}>Compromiso</th><th ${th}>Responsable</th><th ${th}>Fecha</th></tr>${comp.map((c, i) => `<tr${i % 2 ? ' style="background:#f5fbfe"' : ""}><td ${td}>${i + 1}</td><td ${td}>${esc(c.compromiso)}</td><td ${td}>${esc(c.responsable)}</td><td ${td}>${esc(c.fecha)}</td></tr>`).join("")}</table>` : ""}
 <p style="margin-top:18pt;${F}">Si algo no quedó como lo conversamos, respóndannos este correo y lo ajustamos.</p>
-<p style="${F}">Saludos,<br>${esc(sender.name)}<br><b>GeoVictoria</b></p></div>`;
+<p style="${F}">Saludos,</p></div>`;
   return { subject, text, html };
 }
 

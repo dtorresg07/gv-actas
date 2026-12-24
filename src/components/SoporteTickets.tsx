@@ -200,6 +200,9 @@ export function SoporteTickets() {
               <input className="dir-search sp-emp-q" type="search" list="sp-empresas" placeholder="Empresa (nombre o NIT)" value={empTxt} onChange={(e) => setEmpTxt(e.target.value)} aria-label="Filtrar por empresa" />
               <datalist id="sp-empresas">{empresas.map(([id, e]) => <option key={id} value={e.name} />)}</datalist>
               <input className="dir-search sp-num-q" type="search" inputMode="numeric" placeholder="N.º de ticket (uno o varios)" value={numTxt} onChange={(e) => setNumTxt(e.target.value)} aria-label="Filtrar por número de ticket" />
+              {(q || empTxt || numTxt || motivoF || kam || empresa || soloVenc || origen !== "todos") && (
+                <button type="button" className="btn btn-ghost btn-sm sp-clear" onClick={() => { setQ(""); setEmpTxt(""); setNumTxt(""); setMotivoF(""); setKam(""); setEmpresa(""); setSoloVenc(false); setOrigen("todos"); }}>✕ Limpiar búsqueda</button>
+              )}
               <div className="ud-filtros" style={{ margin: 0 }} role="tablist" aria-label="Origen">
                 {([["todos", "Todos"], ["mios", "Creados por mí"], ["css", "Creados por CSS"], ["cliente", "Enviados por clientes"]] as const).map(([v, l]) => <button key={v} type="button" className={origen === v ? "on" : ""} onClick={() => setOrigen(v)}>{l}</button>)}
               </div>

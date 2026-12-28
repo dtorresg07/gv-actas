@@ -1,6 +1,7 @@
 "use client";
 import { InformeRelojesEditor } from "./InformeRelojesEditor";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSession } from "next-auth/react";
 import type { Columns, SheetData } from "write-excel-file";
 
 type Reloj = { serie: string; nombre: string; direccion: string; ultima: string; estado: "Online" | "Offline"; grupos: string; modelo?: string; tipo?: string; facial?: string; acceso?: string; firmware?: string; zona?: string; razon?: string; dias?: number | null };
@@ -64,7 +65,11 @@ export function Dispositivos() {
     const t = setInterval(async () => { if (await revisar()) { setEsperandoLogin(false); ext({ tipo: "cerrarLogin" }); } }, 3000);
     return () => clearInterval(t);
   }, [esperandoLogin]);
-  const entrarPortal = async () => { await ext({ tipo: "login" }); setEsperandoLogin(true); };
+  const { data: sesion } = useSession();
+  const [correo, setCorreo] = useState("");
+  useEffect(() => { if (!correo && sesion?.user?.email) setCorreo(sesion.user.email); }, [sesion, correo]);
+  const correoOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim());
+  const entrarPortal = async () => { if (!correoOk) return; await ext({ tipo: "login", correo: correo.trim() }); setEsperandoLogin(true); };
   const ultimaBusqueda = useRef("");
   async function buscarPortal(silencioso = false) {
     const t = q.trim(); if (t.length < 2) return;
@@ -166,9 +171,13 @@ export function Dispositivos() {
         )}
         {conn === "sin-sesion" && (
           <div className="dsp-setup">
-            <b>Inicia sesión en el Portal Clients</b>
-            <p className="ud-sub">Se abre una ventana del portal: entra con tu cuenta de Microsoft de GeoVictoria. Cuando termines, la app se conecta sola.</p>
-            <button type="button" className="btn btn-primary" onClick={entrarPortal} disabled={esperandoLogin}>{esperandoLogin ? "Esperando que inicies sesión…" : "Iniciar sesión en Portal Clients"}</button>
+            <b>Ingresa al Portal Clients con tu correo</b>
+            <p className="ud-sub">Escribe el correo con el que entras al Portal Clients. Se abre la página de ingreso del portal con tu correo ya escrito: solo pones tu contraseña y pulsas <b>Ingresar</b>. Cuando termines, la app se conecta sola.</p>
+            <div className="dsp-row">
+              <label className="dsp-f"><span>Correo</span><input className="input" type="email" autoComplete="email" placeholder="nombre@geovictoria.com" value={correo} onChange={(e) => setCorreo(e.target.value)} onKeyDown={(e) => e.key === "Enter" && entrarPortal()} /></label>
+              <button type="button" className="btn btn-primary" onClick={entrarPortal} disabled={!correoOk || esperandoLogin}>{esperandoLogin ? "Esperando que ingreses…" : "Ingresar con mi correo"}</button>
+            </div>
+            {esperandoLogin && <button type="button" className="link-btn" onClick={() => setEsperandoLogin(false)}>Cancelar</button>}
           </div>
         )}
         {conn === "lista" && (

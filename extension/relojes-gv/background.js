@@ -59,8 +59,11 @@ chrome.runtime.onMessageExternal.addListener((msg, _sender, reply) => {
       if (msg?.tipo === "ping") return reply({ ok: true, version: VERSION });
       if (msg?.tipo === "sesion") { const s = await buscar("__gv_ping__"); return reply({ ok: true, logueado: s.logueado }); }
       if (msg?.tipo === "login") {
+        // Ingreso con correo y contraseña del Portal Clients: se abre su página de ingreso con el correo ya escrito; la contraseña la escribe la persona.
+        const correo = String(msg.correo || "").trim().slice(0, 200);
+        await chrome.storage.local.set({ correo });
         if (ventana != null) { try { await chrome.windows.update(ventana, { focused: true }); return reply({ ok: true }); } catch { ventana = null; } }
-        const w = await chrome.windows.create({ url: PORTAL + "/", type: "popup", width: 520, height: 720 });
+        const w = await chrome.windows.create({ url: PORTAL + "/account/login?ReturnUrl=%2fattendanceclock%2fmonitor", type: "popup", width: 520, height: 760 });
         ventana = w.id; return reply({ ok: true });
       }
       if (msg?.tipo === "cerrarLogin") { if (ventana != null) { try { await chrome.windows.remove(ventana); } catch {} ventana = null; } return reply({ ok: true }); }

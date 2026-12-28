@@ -4,6 +4,9 @@ import { usePathname } from "next/navigation";
 import { YoTeAyudo } from "./YoTeAyudo";
 import { abrirTour } from "./Tour";
 
+const IconReloj = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2" /><path d="M9 6h6M9 18h6" /><circle cx="12" cy="12" r="3" /></svg>
+);
 const IconIngreso = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" /><path d="m10 17 5-5-5-5" /><path d="M15 12H3" /></svg>
 );
@@ -44,6 +47,7 @@ export function SideNav({ actualizador = false }: { actualizador?: boolean }) {
       <Link href="/actualizador" className={path.startsWith("/actualizador") ? "on" : ""} aria-current={path.startsWith("/actualizador") ? "page" : undefined}><IconDatos /><span>Directorio</span></Link>
       <Link href="/cartera" className={path.startsWith("/cartera") ? "on" : ""} aria-current={path.startsWith("/cartera") ? "page" : undefined}><IconCartera /><span>Cartera CS</span></Link>
       <Link href="/informe" className={path.startsWith("/informe") ? "on" : ""} aria-current={path.startsWith("/informe") ? "page" : undefined}><IconInforme /><span>Informe de Gestión Cuentas</span></Link>
+      <Link href="/dispositivos" className={path.startsWith("/dispositivos") ? "on" : ""} aria-current={path.startsWith("/dispositivos") ? "page" : undefined}><IconReloj /><span>Dispositivos por cliente</span></Link>
       {actualizador && <Link href="/ingresos" className={path.startsWith("/ingresos") ? "on" : ""} aria-current={path.startsWith("/ingresos") ? "page" : undefined}><IconIngreso /><span>Ingreso clientes</span></Link>}
       <div className="sidenav-foot"><button type="button" className="link-btn sidenav-tour" onClick={abrirTour}>Ver recorrido</button><YoTeAyudo size={15} /></div>
     </aside>

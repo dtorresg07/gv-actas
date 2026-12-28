@@ -3,7 +3,7 @@ import { errorResponse, HttpError, requireUser } from "@/lib/auth";
 import { store, storeReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
-const Reloj = z.object({ serie: z.string().max(80), nombre: z.string().max(200), direccion: z.string().max(300).default(""), ultima: z.string().max(60).default(""), estado: z.enum(["Online", "Offline"]), grupos: z.string().max(600).default("") });
+const Reloj = z.object({ serie: z.string().max(80), nombre: z.string().max(200), direccion: z.string().max(300).default(""), ultima: z.string().max(60).default(""), estado: z.enum(["Online", "Offline"]), grupos: z.string().max(4000).default(""), modelo: z.string().max(80).optional(), tipo: z.string().max(60).optional(), facial: z.string().max(20).optional(), acceso: z.string().max(20).optional(), firmware: z.string().max(80).optional(), zona: z.string().max(20).optional(), razon: z.string().max(600).optional(), dias: z.number().nullable().optional() });
 const Body = z.object({ id: z.number().int().positive(), empresa: z.string().max(200), nit: z.string().max(40).default(""), pais: z.string().max(60).default(""), at: z.string().max(40), relojes: z.array(Reloj).max(3000) });
 export type Consulta = z.infer<typeof Body> & { por: string; porEmail: string; guardado: string };
 const IDX = "dispositivos:idx";

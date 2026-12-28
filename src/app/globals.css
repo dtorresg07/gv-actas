@@ -977,3 +977,24 @@ body:has(.sidenav) .topbar { margin-left: -232px; }
 .dsp-k { display: flex; gap: 8px; } .dsp-k span { padding: 6px 12px; border-radius: 12px; background: #f7f8fa; font-size: 13px; } .dsp-k b { font-size: 17px; margin-right: 4px; }
 .dsp-k .on { background: #e6f7ec; color: #1f7a45; } .dsp-k .off { background: #fdecec; color: #b42318; }
 @media (max-width: 900px) { .dsp-grid { grid-template-columns: 1fr; } }
+.dsp-setup { display: grid; gap: 8px; justify-items: start; } .dsp-setup p { margin: 0; }
+.dsp-ok { font-size: 13px; font-weight: 700; color: #1f7a45; margin-bottom: 8px; }
+.dsp-res { display: grid; gap: 6px; margin-top: 12px; }
+.dsp-alt { margin-top: 12px; font-size: 13.5px; color: var(--text-muted, #646464); } .dsp-alt summary { cursor: pointer; font-weight: 700; }
+.ir { margin-top: 16px; } .ir-bar { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; } .ir-acc { display: flex; gap: 6px; flex-wrap: wrap; }
+.ir-cols { margin: 6px 0 12px; font-size: 13px; } .ir-cols summary { cursor: pointer; font-weight: 700; } .ir-cols > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; margin-top: 8px; } .ir-cols label { display: flex; gap: 6px; align-items: center; }
+.ir-hoja { background: #fff; border: 1px solid var(--border, #dfe2e7); border-radius: 10px; padding: 26px 30px; font-family: Nunito, Arial, sans-serif; color: #646464; font-size: 14px; }
+.ir-cab { display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 4px solid #ffbb00; padding-bottom: 12px; margin-bottom: 14px; } .ir-cab img { height: 38px; }
+.ir-t { text-align: right; display: grid; justify-items: end; gap: 2px; flex: 1; } .ir-t input { text-align: right; }
+.ir-in { border: 1px dashed transparent; background: transparent; font: inherit; color: inherit; padding: 2px 4px; border-radius: 4px; width: 100%; }
+.ir-in:hover, .ir-txt:hover, .ir-cel:hover { border-color: #c4c8cf; } .ir-in:focus, .ir-txt:focus, .ir-cel:focus { outline: none; border-color: #00aff2; background: #f5fbfe; }
+.ir-h1 { font-size: 22px; font-weight: 700; color: #4e4e4e; } .ir-emp { font-weight: 700; color: #4e4e4e; } .ir-sub { display: flex; gap: 6px; font-size: 12.5px; color: #8a8f96; width: 100%; justify-content: flex-end; } .ir-sub input { max-width: 340px; }
+.ir-txt { width: 100%; border: 1px dashed transparent; border-radius: 6px; background: transparent; font: inherit; color: inherit; line-height: 1.5; padding: 4px 6px; resize: vertical; }
+.ir-hoja h4 { color: #00aff2; text-transform: uppercase; font-size: 12.5px; letter-spacing: .04em; margin: 16px 0 4px; }
+.ir-k { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; } .ir-k > div { position: relative; flex: 1 1 150px; border: 1px solid #dfe2e7; border-top: 4px solid #ffbb00; border-radius: 8px; padding: 8px 10px; }
+.ir-kv { font-size: 24px; font-weight: 700; color: #4e4e4e; } .ir-kl { font-size: 12.5px; color: #8a8f96; }
+.ir-x { position: absolute; top: 2px; right: 4px; border: 0; background: none; color: #8a8f96; cursor: pointer; font-size: 16px; } .ir-tabla td .ir-x, .ir-tabla td:last-child .ir-x { position: static; }
+.ir-mas { border: 1px dashed #c4c8cf; background: #fff; color: #00aff2; border-radius: 8px; padding: 6px 12px; cursor: pointer; font-weight: 700; margin-top: 6px; }
+.ir-tabla { border-collapse: collapse; width: 100%; font-size: 12.5px; } .ir-tabla th { background: #00aff2; color: #fff; text-align: left; padding: 6px 8px; } .ir-tabla td { border: 1px solid #dfe2e7; padding: 0; vertical-align: top; } .ir-tabla tr:nth-child(even) td { background: #f5fbfe; }
+.ir-cel { width: 100%; min-width: 70px; border: 1px dashed transparent; background: transparent; font: inherit; color: inherit; padding: 5px 7px; resize: vertical; field-sizing: content; }
+.ir-pie { margin-top: 16px; text-align: center; font-size: 12px; color: #8a8f96; } .ir-pie b:nth-of-type(1) { color: #646464; } .ir-pie b:nth-of-type(2) { color: #00aff2; } .ir-pie b:nth-of-type(3) { color: #ffbb00; }

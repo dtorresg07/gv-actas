@@ -29,7 +29,12 @@ export function SoporteTickets() {
   const [periodo, setPeriodo] = useState(90);
   const [data, setData] = useState<Cache | null>(null);
   const [resp, setResp] = useState(false);
-  const [prog, setProg] = useState<{ hecho: number; total: number; fase: string } | null>(null);
+  type Prog = { hecho: number; total: number; fase: string };
+  const [prog, setProgUI] = useState<Prog | null>(null);
+  const [fondo, setFondo] = useState(false); // actualizando por detrás
+  const ocupado = useRef(false);
+  const pendiente = useRef(false);
+  const [nudge, setNudge] = useState(0);
   const [err, setErr] = useState<string | null>(null);
   const [origen, setOrigen] = useState<"todos" | "css" | "cliente" | "mios">("todos");
   const [estado, setEstado] = useState<"abiertos" | "cerrados" | "todos">("abiertos");
@@ -42,7 +47,6 @@ export function SoporteTickets() {
   const [q, setQ] = useState("");
   const [max, setMax] = useState(150);
   const [soloVenc, setSoloVenc] = useState(false);
-  const auto = useRef(false);
 
   useEffect(() => {
     fetch("/api/soporte/contexto", { cache: "no-store" }).then((r) => r.json()).then((c: Ctx) => {
@@ -55,13 +59,26 @@ export function SoporteTickets() {
   useEffect(() => {
     if (!css) return;
     const c = leer(key(css, periodo)); setData(c);
-    // Se actualiza sola si no hay datos o tienen más de 2 horas.
-    if (ctx?.desk && (!c || Date.now() - Date.parse(c.at) > 2 * 3600e3) && !auto.current) { auto.current = true; actualizar(); }
+    // Se actualiza sola al entrar (si los datos tienen más de 5 minutos) y luego cada 5 minutos, sin tocar los filtros.
+    if (ctx?.desk && (!c || Date.now() - Date.parse(c.at) > 5 * 60e3)) actualizar(!!c);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [css, periodo, ctx, nudge]);
+  useEffect(() => {
+    if (!css || !ctx?.desk) return;
+    const tick = () => { if (document.visibilityState === "visible") actualizar(true); };
+    const t = setInterval(tick, 5 * 60e3);
+    const vis = () => { const c = leer(key(css, periodo)); if (document.visibilityState === "visible" && (!c || Date.now() - Date.parse(c.at) > 5 * 60e3)) actualizar(true); };
+    document.addEventListener("visibilitychange", vis);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", vis); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [css, periodo, ctx]);
 
-  async function actualizar() {
-    if (!css || prog) return;
+  /** silencioso: actualiza por detrás sin ocultar la tabla (solo un aviso pequeño). */
+  async function actualizar(silencioso = false) {
+    if (!css) return;
+    if (ocupado.current) { pendiente.current = true; return; }
+    ocupado.current = true;
+    const setProg = (v: Prog | null) => { if (silencioso) setFondo(!!v); else setProgUI(v); };
     setErr(null); setProg({ hecho: 0, total: 0, fase: "Buscando las cuentas en Zoho CRM…" });
     try {
       const lista = css === TODAS ? (ctx?.css ?? []) : [css];
@@ -97,10 +114,10 @@ export function SoporteTickets() {
       }));
       const v: Cache = { at: new Date().toISOString(), tickets: [...out.values()].sort((a, b) => b.creado.localeCompare(a.creado)), cuentas: cuentas.length };
       setData(v); guardar(key(css, periodo), v);
-      if (fallos) setErr(`Algunas búsquedas fallaron (${fallos}). Vuelve a pulsar Actualizar para completar.`);
+      if (fallos) setErr(`Algunas búsquedas fallaron (${fallos}). Se reintenta en la próxima actualización automática.`);
     } catch (e) {
       setErr((e as { desk?: boolean }).desk ? "desk" : (e as Error).message);
-    } finally { setProg(null); }
+    } finally { setProg(null); ocupado.current = false; if (pendiente.current) { pendiente.current = false; setTimeout(() => setNudge((x) => x + 1), 50); } }
   }
 
   const tks = data?.tickets ?? [];
@@ -177,11 +194,11 @@ export function SoporteTickets() {
       {err && err !== "desk" && <div className="notice err" style={{ marginBottom: 14 }}>{err}</div>}
 
       <section className="card sp-bar">
-        <label className="am-f">Cartera de<select value={css} onChange={(e) => { auto.current = false; setCss(e.target.value); }}><option value={TODAS}>Todas las CSS</option>{(ctx?.css ?? []).map((c) => <option key={c}>{c}</option>)}</select></label>
-        <label className="am-f">Periodo<select value={periodo} onChange={(e) => { auto.current = false; setPeriodo(+e.target.value); }}>{PERIODOS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+        <label className="am-f">Cartera de<select value={css} onChange={(e) => { setCss(e.target.value); }}><option value={TODAS}>Todas las CSS</option>{(ctx?.css ?? []).map((c) => <option key={c}>{c}</option>)}</select></label>
+        <label className="am-f">Periodo<select value={periodo} onChange={(e) => { setPeriodo(+e.target.value); }}>{PERIODOS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
         <div className="sp-upd">
-          <button type="button" className="btn btn-primary" onClick={actualizar} disabled={!!prog || !css || !ctx?.desk}>{prog ? "Actualizando…" : "Actualizar desde Zoho Desk"}</button>
-          <span className="muted">{data ? `Actualizado ${new Date(data.at).toLocaleString("es-CO", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · ${data.cuentas} cuentas` : "Sin datos todavía"}</span>
+          <button type="button" className="btn btn-primary" onClick={() => actualizar()} disabled={!!prog || fondo || !css || !ctx?.desk}>{prog || fondo ? "Actualizando…" : "Actualizar ahora"}</button>
+          <span className="muted">{fondo ? "Actualizando con Zoho Desk…" : data ? `Actualizado ${new Date(data.at).toLocaleString("es-CO", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · ${data.cuentas} cuentas · se actualiza solo cada 5 min` : "Sin datos todavía"}</span>
         </div>
         {prog && <div className="sp-prog"><span>{prog.fase}{prog.total ? `… ${prog.hecho} de ${prog.total} cuentas` : ""}</span><div className="ud-bar"><i style={{ width: `${prog.total ? Math.round((prog.hecho / prog.total) * 100) : 4}%` }} /></div></div>}
       </section>
@@ -238,7 +255,7 @@ export function SoporteTickets() {
           </section>
         </>
       )}
-      {!data && !prog && ctx?.desk && <div className="card ud-card"><div className="ud-empty">Pulsa <b>Actualizar desde Zoho Desk</b> para traer los tickets de esta cartera.</div></div>}
+      {!data && !prog && ctx?.desk && <div className="card ud-card"><div className="ud-empty">Trayendo los tickets de esta cartera desde Zoho Desk…</div></div>}
     </>
   );
 }

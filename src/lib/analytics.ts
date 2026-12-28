@@ -123,3 +123,21 @@ export async function diagnosticoAnalytics(empresa?: string, mes?: string) {
   if (empresa) out.conEmpresa = await pedir({ responseFormat: "json", criteria: `"Empresa" in ('${q(empresa)}') AND "Mes"='${q(mes ?? "2026-11")}'` }).catch((e: Error) => e.message);
   return out;
 }
+
+/** Busca vistas por nombre en los espacios de trabajo de Analytics (para ubicar fuentes como la de salud de clientes). */
+export async function buscarVistas(q: string) {
+  const a = await auth();
+  if (!a) throw Object.assign(new Error("Zoho Analytics no está conectado."), { name: "AnalyticsNotConnected" });
+  const h = { Authorization: `Zoho-oauthtoken ${a.token}`, "ZANALYTICS-ORGID": a.orgId };
+  const get = async (p: string) => { const r = await fetch(`${a.base}${p}`, { headers: h, cache: "no-store" }); return r.ok ? r.json() : { error: r.status, body: (await r.text()).slice(0, 200) }; };
+  const ws = await get("/workspaces");
+  const lista: { workspaceId: string; workspaceName: string }[] = [...(ws?.data?.ownedWorkspaces ?? []), ...(ws?.data?.sharedWorkspaces ?? [])];
+  const t = q.toLowerCase();
+  const out: { ws: string; wsId: string; vista: string; id: string; tipo: string }[] = [];
+  for (const w of lista.slice(0, 30)) {
+    const v = await get(`/workspaces/${w.workspaceId}/views`);
+    for (const x of (v?.data?.views ?? []) as { viewId: string; viewName: string; viewType: string }[])
+      if (!t || x.viewName.toLowerCase().includes(t)) out.push({ ws: w.workspaceName, wsId: w.workspaceId, vista: x.viewName, id: x.viewId, tipo: x.viewType });
+  }
+  return { workspaces: lista.map((w) => w.workspaceName), vistas: out.slice(0, 200) };
+}

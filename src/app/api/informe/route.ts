@@ -3,7 +3,7 @@ import { errorResponse, HttpError, requireUser } from "@/lib/auth";
 import { createFollowUpTask, teamAuth, type CrmResult } from "@/lib/integrations/zoho";
 import { perUserMode, userAuth } from "@/lib/zoho/connection";
 import { puedeActualizar } from "@/lib/colaboradores";
-import { analyticsActivo, diagnosticoAnalytics, normEmpresa } from "@/lib/analytics";
+import { analyticsActivo, buscarVistas, diagnosticoAnalytics, normEmpresa } from "@/lib/analytics";
 import { datosInforme, indicadores } from "@/lib/informe";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +22,7 @@ export async function GET(req: Request) {
   try {
     const user = await requireUser();
     const u = new URL(req.url);
+    if (u.searchParams.get("vistas") !== null && puedeActualizar(user.email)) return Response.json(await buscarVistas(u.searchParams.get("vistas") ?? ""));
     if (u.searchParams.get("diag") && puedeActualizar(user.email)) return Response.json(await diagnosticoAnalytics(u.searchParams.get("empresa") ?? undefined, u.searchParams.get("mes") ?? undefined));
     return Response.json({ analytics: !!(await analyticsActivo()), puedeActivar: puedeActualizar(user.email) });
   } catch (e) { return errorResponse(e); }

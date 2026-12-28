@@ -956,3 +956,9 @@ body:has(.sidenav) .topbar { margin-left: -232px; }
 .ing-res.ok { background: #e6f7ec; color: #1f7a45; } .ing-res.warn { background: #fff4d6; color: #8a5a00; } .ing-res.sin { background: #f1f2f4; color: #646464; }
 @media (max-width: 1000px) { .ing-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ing-filtros { grid-template-columns: 1fr 1fr; } }
 .sp-clear { white-space: nowrap; }
+.sp-filtros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 12px; align-items: end; margin-bottom: 12px; }
+.sp-filtros label { display: grid; gap: 4px; font-size: 12.5px; font-weight: 700; color: var(--text-muted, #646464); min-width: 0; }
+.sp-filtros .input { height: 38px; font-size: 14px; width: 100%; }
+.sp-filtros select.input { padding-top: 0; padding-bottom: 0; line-height: 36px; }
+.sp-filtros-acc { display: flex; justify-content: flex-end; gap: 8px; align-self: end; }
+@media (max-width: 900px) { .sp-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

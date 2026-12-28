@@ -106,6 +106,8 @@ export function SoporteTickets() {
   const tks = data?.tickets ?? [];
   const yoMail = ctx?.yo.email.split("@")[0].toLowerCase() ?? "";
   const esMio = (t: TicketSoporte) => t.origen === "css" && t.correo.split("@")[0] === yoMail;
+  const hayFiltros = !!(empTxt || numTxt || motivoF || kam || empresa || cssF || soloVenc || origen !== "todos" || estado !== "abiertos");
+  const limpiarFiltros = () => { setQ(""); setEmpTxt(""); setNumTxt(""); setMotivoF(""); setKam(""); setEmpresa(""); setCssF(""); setSoloVenc(false); setOrigen("todos"); setEstado("abiertos"); };
   const motivos = useMemo(() => [...new Set(tks.map((t) => t.motivo).filter(Boolean))].sort(), [tks]);
   const kams = useMemo(() => [...new Set(tks.map((t) => t.cuenta?.kam).filter((x): x is string => !!x))].sort(), [tks]);
   const filtrados = useMemo(() => {
@@ -195,25 +197,20 @@ export function SoporteTickets() {
           </div>
 
           <section className="card ud-card">
-            <div className="dir-tools">
-              <input className="dir-search" type="search" placeholder="Buscar por ticket, asunto, empresa, correo o NIT" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar ticket" />
-              <input className="dir-search sp-emp-q" type="search" list="sp-empresas" placeholder="Empresa (nombre o NIT)" value={empTxt} onChange={(e) => setEmpTxt(e.target.value)} aria-label="Filtrar por empresa" />
+            <div className="sp-filtros" aria-label="Filtros">
+              <label><span>Empresa</span><input className="input" type="search" list="sp-empresas" placeholder="Nombre o NIT" value={empTxt} onChange={(e) => { setEmpTxt(e.target.value); setEmpresa(""); }} /></label>
               <datalist id="sp-empresas">{empresas.map(([id, e]) => <option key={id} value={e.name} />)}</datalist>
-              <input className="dir-search sp-num-q" type="search" inputMode="numeric" placeholder="N.º de ticket (uno o varios)" value={numTxt} onChange={(e) => setNumTxt(e.target.value)} aria-label="Filtrar por número de ticket" />
-              {(q || empTxt || numTxt || motivoF || kam || empresa || soloVenc || origen !== "todos") && (
-                <button type="button" className="btn btn-ghost btn-sm sp-clear" onClick={() => { setQ(""); setEmpTxt(""); setNumTxt(""); setMotivoF(""); setKam(""); setEmpresa(""); setSoloVenc(false); setOrigen("todos"); }}>✕ Limpiar búsqueda</button>
-              )}
-              <div className="ud-filtros" style={{ margin: 0 }} role="tablist" aria-label="Origen">
-                {([["todos", "Todos"], ["mios", "Creados por mí"], ["css", "Creados por CSS"], ["cliente", "Enviados por clientes"]] as const).map(([v, l]) => <button key={v} type="button" className={origen === v ? "on" : ""} onClick={() => setOrigen(v)}>{l}</button>)}
+              <label><span>N.º de ticket</span><input className="input" type="search" inputMode="numeric" placeholder="Uno o varios" value={numTxt} onChange={(e) => setNumTxt(e.target.value)} /></label>
+              <label><span>Categoría</span><select className="input" value={motivoF} onChange={(e) => setMotivoF(e.target.value)}><option value="">Todas</option>{motivos.map((x) => <option key={x}>{x}</option>)}</select></label>
+              <label><span>Estado</span><select className="input" value={soloVenc ? "vencidos" : estado} onChange={(e) => { const v = e.target.value; if (v === "vencidos") { setSoloVenc(true); setEstado("abiertos"); } else { setSoloVenc(false); setEstado(v as "abiertos" | "cerrados" | "todos"); } }}>
+                <option value="abiertos">Abiertos</option><option value="vencidos">Abiertos vencidos</option><option value="cerrados">Cerrados</option><option value="todos">Todos</option></select></label>
+              <label><span>Origen</span><select className="input" value={origen} onChange={(e) => setOrigen(e.target.value as typeof origen)}><option value="todos">Todos</option><option value="mios">Creados por mí</option><option value="css">Creados por CSS</option><option value="cliente">Enviados por clientes</option></select></label>
+              <label><span>CSS asignado</span><select className="input" value={cssF} onChange={(e) => setCssF(e.target.value)}><option value="">Todas</option><option value="__sin">Sin CSS asignado</option>{cssList.map((x) => <option key={x}>{x}</option>)}</select></label>
+              <label><span>KAM</span><select className="input" value={kam} onChange={(e) => setKam(e.target.value)}><option value="">Todos</option><option value="__sin">Sin KAM (SMB)</option>{kams.map((x) => <option key={x}>{x}</option>)}</select></label>
+              <div className="sp-filtros-acc">
+                <button type="button" className="btn btn-ghost btn-sm" disabled={!hayFiltros} onClick={limpiarFiltros}>✕ Limpiar filtros</button>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => { exportar().catch(() => alert("No pudimos crear el Excel. Intenta de nuevo.")); }} disabled={!filtrados.length}>Descargar Excel</button>
               </div>
-              <div className="ud-filtros" style={{ margin: 0 }} role="tablist" aria-label="Estado">
-                {([["abiertos", "Abiertos"], ["cerrados", "Cerrados"], ["todos", "Todos"]] as const).map(([v, l]) => <button key={v} type="button" className={estado === v ? "on" : ""} onClick={() => setEstado(v)}>{l}</button>)}
-              </div>
-              <select className="sp-sel" value={empresa} onChange={(e) => setEmpresa(e.target.value)} aria-label="Empresa"><option value="">Todas las empresas</option><option value="__sin">Sin cuenta asociada</option>{empresas.map(([id, e]) => <option key={id} value={id}>{e.name} ({e.n})</option>)}</select>
-              <select className="sp-sel" value={cssF} onChange={(e) => setCssF(e.target.value)} aria-label="CSS asignado"><option value="">Todas las CSS asignadas</option><option value="__sin">Sin CSS asignado</option>{cssList.map((x) => <option key={x}>{x}</option>)}</select>
-              <select className="sp-sel" value={motivoF} onChange={(e) => setMotivoF(e.target.value)} aria-label="Categoría"><option value="">Todas las categorías</option>{motivos.map((x) => <option key={x}>{x}</option>)}</select>
-              <select className="sp-sel" value={kam} onChange={(e) => setKam(e.target.value)} aria-label="KAM a cargo"><option value="">Todos los KAM</option><option value="__sin">Sin KAM (SMB)</option>{kams.map((x) => <option key={x}>{x}</option>)}</select>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => { exportar().catch(() => alert("No pudimos crear el Excel. Intenta de nuevo.")); }} disabled={!filtrados.length}>Descargar Excel</button>
             </div>
             <div className="muted" style={{ fontSize: 13, marginBottom: 8 }}>{filtrados.length} ticket{filtrados.length === 1 ? "" : "s"}{k.sinCuenta ? ` · ${k.sinCuenta} sin cuenta asociada (sin correo de contacto ni NIT que coincida)` : ""}</div>
             {filtrados.length ? (
@@ -221,7 +218,7 @@ export function SoporteTickets() {
                 <thead><tr><th>Empresa</th><th>Ticket</th><th>KAM · CSS</th><th>Origen</th><th>Estado</th><th>Creación · cierre</th></tr></thead>
                 <tbody>{filtrados.slice(0, max).map((t) => (
                   <tr key={t.deskId}>
-                    <td className="sp-emp">{t.cuenta ? <button type="button" className={`sp-emp-btn${empresa === t.cuenta.crmId ? " on" : ""}`} title={empresa === t.cuenta.crmId ? "Quitar el filtro de empresa" : "Ver solo los tickets de esta empresa"} onClick={() => setEmpresa(empresa === t.cuenta!.crmId ? "" : t.cuenta!.crmId)}>{t.cuenta.name}</button> : <span className="ud-miss">Sin cuenta</span>}</td>
+                    <td className="sp-emp">{t.cuenta ? <button type="button" className={`sp-emp-btn${empresa === t.cuenta.crmId ? " on" : ""}`} title={empresa === t.cuenta.crmId ? "Quitar el filtro de empresa" : "Ver solo los tickets de esta empresa"} onClick={() => { const on = empresa === t.cuenta!.crmId; setEmpresa(on ? "" : t.cuenta!.crmId); setEmpTxt(on ? "" : t.cuenta!.name); }}>{t.cuenta.name}</button> : <span className="ud-miss">Sin cuenta</span>}</td>
                     <td><a className="ud-acc" href={t.url} target="_blank" rel="noreferrer">#{t.id}</a><div className="sp-asunto">{t.asunto || "(sin asunto)"}</div><div className="sp-motivo" title="Tipología - Categoría - Subcategoría">{t.motivo}</div>{t.departamento && <div className="ud-sub">{t.departamento}</div>}</td>
                     <td>{t.cuenta ? <><a className="ud-sub" href={`https://crm.zoho.com/crm/org${ORG}/tab/Accounts/${t.cuenta.crmId}`} target="_blank" rel="noreferrer">Ver cuenta en CRM ↗</a>
                       <div className="ud-sub">{t.cuenta.kam ? `KAM ${t.cuenta.kam}` : <span className="dir-badge igual">Sin KAM{/smb/i.test(t.cuenta.segment) ? " · SMB" : ""}</span>}{t.cuenta.css ? ` · CSS ${t.cuenta.css}` : ""}</div>

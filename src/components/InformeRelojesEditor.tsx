@@ -28,7 +28,7 @@ export function borrador(c: C): InformeRelojes {
        "- Si necesitan apoyo técnico, podemos coordinar una revisión con nuestro equipo de Soporte."].filter(Boolean).join("\n");
   return {
     titulo: "Informe de relojes control", empresa: c.empresa,
-    detalle: [`ID GeoVictoria ${c.id}`, c.nit ? `NIT ${c.nit}` : "", c.pais].filter(Boolean).join(" · "), fecha: hoyLargo(),
+    detalle: [c.nit ? `NIT ${c.nit}` : "", c.pais].filter(Boolean).join(" · "), fecha: hoyLargo(),
     intro: `Este informe resume el estado de los ${plural(rs.length, "reloj control", "relojes control")} de ${c.empresa} registrados en GeoVictoria, según el Monitor de relojes del Portal Clients.`,
     hallazgos: hall, recomendaciones: rec,
     cierre: "Quedamos atentos para acompañarlos en la revisión.\nEquipo de Customer Success · GeoVictoria",

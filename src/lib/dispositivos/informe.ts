@@ -8,9 +8,10 @@ export type RelojInforme = {
 
 const celdaRef = (r: string) => { const m = /^([A-Z]+)/.exec(r); let n = 0; for (const ch of m ? m[1] : "A") n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
 
-/** Lee el .xlsx (base64) del portal. Los encabezados vienen como texto enriquecido con prefijo de espacio de nombres, por eso se lee el XML directo. */
-export function leerXlsx(b64: string): Record<string, Record<string, string>[]> {
-  const bin = atob(b64); const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+/** Lee el .xlsx del portal. Los encabezados vienen como texto enriquecido con prefijo de espacio de nombres, por eso se lee el XML directo. */
+export function leerXlsx(datos: string | Uint8Array): Record<string, Record<string, string>[]> {
+  let u8: Uint8Array;
+  if (typeof datos === "string") { const bin = atob(datos); u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); } else u8 = datos;
   const z = unzipSync(u8);
   const P = new DOMParser();
   const xml = (p: string) => (z[p] ? P.parseFromString(strFromU8(z[p]), "application/xml") : null);

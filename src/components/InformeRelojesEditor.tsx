@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { COLUMNAS, type InformeRelojes } from "@/lib/dispositivos/reporte";
+import { COLUMNAS, facturacionDe, simDe, type InformeRelojes } from "@/lib/dispositivos/reporte";
 
 type R = { serie: string; nombre: string; direccion: string; ultima: string; estado: "Online" | "Offline"; grupos: string; modelo?: string; tipo?: string; facial?: string; acceso?: string; firmware?: string; razon?: string; dias?: number | null };
 type C = { id: number; empresa: string; nit: string; pais: string; at: string; relojes: R[] };
@@ -9,8 +9,15 @@ const hoyLargo = () => new Date().toLocaleDateString("es-CO", { timeZone: "Ameri
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const plural = (n: number, a: string, b: string) => `${n} ${n === 1 ? a : b}`;
 
+/** Consolidado de equipos: en arriendo, sin arriendo y con SIM en arriendo. */
+export function consolidar(rs: { nombre: string }[]) {
+  const arr = rs.filter((r) => facturacionDe(r.nombre) === "Arriendo").length;
+  const sim = rs.filter((r) => simDe(r.nombre) === "Sí").length;
+  return [{ label: "Equipos en arriendo", valor: String(arr) }, { label: "Equipos sin arriendo", valor: String(rs.length - arr) }, { label: "Equipos con SIM en arriendo", valor: String(sim) }, { label: "Total de equipos", valor: String(rs.length) }];
+}
+
 /** Borrador inicial del informe a partir de lo que trajo el portal. Todo queda editable. */
-export function borrador(c: C): InformeRelojes {
+export function borrador(c: C, filtro = ""): InformeRelojes {
   const rs = c.relojes;
   const on = rs.filter((r) => r.estado === "Online");
   const lejos = rs.filter((r) => (r.dias ?? 0) > 30);
@@ -29,13 +36,14 @@ export function borrador(c: C): InformeRelojes {
   return {
     titulo: "Informe de relojes control", empresa: c.empresa,
     detalle: [c.nit ? `NIT ${c.nit}` : "", c.pais].filter(Boolean).join(" · "), fecha: hoyLargo(),
-    intro: `Este informe resume el estado de los ${plural(rs.length, "reloj control", "relojes control")} de ${c.empresa} registrados en GeoVictoria, según el Monitor de relojes del Portal Clients.`,
+    intro: `Este informe resume el estado de ${rs.length === 1 ? "1 reloj control" : `los ${rs.length} relojes control`}${filtro ? ` ${filtro}` : ""} de ${c.empresa} registrados en GeoVictoria, según el Monitor de relojes del Portal Clients.`,
     hallazgos: hall, recomendaciones: rec,
     cierre: "Quedamos atentos para acompañarlos en la revisión.\nEquipo de Customer Success · GeoVictoria",
     kpis: [{ label: "Relojes registrados", valor: String(rs.length) }, { label: "Conectados (24 h)", valor: String(on.length) }, { label: "Sin conexión", valor: String(rs.length - on.length) }, { label: "Más de 30 días sin conexión", valor: String(lejos.length) }],
+    consolidado: consolidar(rs),
     columnas: COLUMNAS.map((x) => ({ ...x })),
     filas: rs.map((r, i) => ({
-      n: String(i + 1), serie: r.serie, nombre: r.nombre, modelo: r.modelo ?? "", tipo: (r.tipo ?? "").toUpperCase() === "GPRS" ? "Datos móviles (GPRS)" : r.tipo ?? "",
+      n: String(i + 1), serie: r.serie, nombre: r.nombre, facturacion: facturacionDe(r.nombre), sim: simDe(r.nombre), modelo: r.modelo ?? "", tipo: (r.tipo ?? "").toUpperCase() === "GPRS" ? "Datos móviles (GPRS)" : r.tipo ?? "",
       ultima: r.ultima, dias: r.dias == null ? "" : String(r.dias), estado: r.estado === "Online" ? "Conectado" : "Sin conexión", grupos: r.grupos,
       direccion: r.direccion, facial: r.facial ?? "", acceso: r.acceso ?? "", firmware: r.firmware ?? "", razon: r.razon ?? "",
     })),
@@ -67,6 +75,7 @@ table{border-collapse:collapse;width:100%;font-size:8.5pt}th{background:#00aff2;
 <div class="cab"><img src="${origin}/brand/logo-full-color.svg" alt="GeoVictoria"><div class="t"><h1>${esc(d.titulo)}</h1><b>${esc(d.empresa)}</b><br><small>${esc([d.detalle, d.fecha].filter(Boolean).join(" · "))}</small></div></div>
 ${txt(d.intro)}
 ${d.kpis.length ? `<div class="k">${d.kpis.map((k) => `<div><b>${esc(k.valor)}</b><span>${esc(k.label)}</span></div>`).join("")}</div>` : ""}
+${d.consolidado?.length ? h("Consolidado de equipos") + `<table style="width:auto;min-width:320px"><tbody>${d.consolidado.map((k) => `<tr><td>${esc(k.label)}</td><td style="text-align:right;font-weight:700;min-width:70px">${esc(k.valor)}</td></tr>`).join("")}</tbody></table>` : ""}
 ${d.hallazgos.trim() ? h("Lo que encontramos") + txt(d.hallazgos) : ""}
 ${cols.length ? h("Detalle de relojes") + `<table><thead><tr>${cols.map((c) => `<th>${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${d.filas.map((f) => `<tr>${cols.map((c) => `<td>${esc(f[c.k] ?? "")}</td>`).join("")}</tr>`).join("")}</tbody></table>` : ""}
 ${d.recomendaciones.trim() ? h("Recomendaciones") + txt(d.recomendaciones) : ""}
@@ -76,11 +85,11 @@ ${d.cierre.trim() ? `<div style="margin-top:14px">${txt(d.cierre)}</div>` : ""}
 }
 
 /** Editor del informe: todo el texto, los indicadores, las columnas y cada celda se pueden cambiar antes de exportar. */
-export function InformeRelojesEditor({ consulta, onClose }: { consulta: C; onClose: () => void }) {
-  const clave = `gv-informe-relojes:${consulta.id}:${consulta.at}`;
+export function InformeRelojesEditor({ consulta, filtro = "", onClose }: { consulta: C; filtro?: string; onClose: () => void }) {
+  const clave = `gv-informe-relojes:${consulta.id}:${consulta.at}:${filtro}`;
   const [d, setD] = useState<InformeRelojes>(() => {
     try { const g = localStorage.getItem(clave); if (g) return JSON.parse(g) as InformeRelojes; } catch { /* sin almacenamiento */ }
-    return borrador(consulta);
+    return borrador(consulta, filtro);
   });
   const [aviso, setAviso] = useState("");
   const [bajando, setBajando] = useState(false);
@@ -113,11 +122,11 @@ export function InformeRelojesEditor({ consulta, onClose }: { consulta: C; onClo
   return (
     <section className="card ud-card ir">
       <div className="ir-bar">
-        <div><b>Informe con marca GeoVictoria</b><div className="ud-sub">Haz clic en cualquier texto, indicador o celda para cambiarlo. Los cambios se guardan en este navegador.</div></div>
+        <div><b>Informe con marca GeoVictoria</b>{filtro && <div className="ud-sub">Incluye solo los relojes {filtro} (según los filtros de la tabla).</div>}<div className="ud-sub">Haz clic en cualquier texto, indicador o celda para cambiarlo. Los cambios se guardan en este navegador.</div></div>
         <div className="ir-acc">
           <button type="button" className="btn btn-primary btn-sm" onClick={word} disabled={bajando}>{bajando ? "Creando Word…" : "Descargar Word"}</button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={pdf}>Descargar PDF</button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => { if (confirm("¿Volver al borrador original? Se pierden tus cambios.")) setD(borrador(consulta)); }}>Restablecer</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => { if (confirm("¿Volver al borrador original? Se pierden tus cambios.")) setD(borrador(consulta, filtro)); }}>Restablecer</button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>Cerrar</button>
         </div>
       </div>
@@ -146,6 +155,12 @@ export function InformeRelojesEditor({ consulta, onClose }: { consulta: C; onClo
             <button type="button" className="ir-x" title="Quitar indicador" onClick={() => set("kpis", d.kpis.filter((_, j) => j !== i))}>×</button>
           </div>
         ))}{d.kpis.length < 6 && <button type="button" className="ir-mas" onClick={() => set("kpis", [...d.kpis, { label: "Nuevo indicador", valor: "0" }])}>+ Indicador</button>}</div>
+        <h4>Consolidado de equipos</h4>
+        <table className="ir-tabla ir-cons"><tbody>{(d.consolidado ?? []).map((k, i) => (
+          <tr key={i}><td><input className="ir-in" value={k.label} onChange={(e) => set("consolidado", (d.consolidado ?? []).map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} /></td>
+            <td style={{ width: 110 }}><input className="ir-in" style={{ fontWeight: 700, textAlign: "right" }} value={k.valor} onChange={(e) => set("consolidado", (d.consolidado ?? []).map((x, j) => (j === i ? { ...x, valor: e.target.value } : x)))} /></td>
+            <td style={{ width: 30 }}><button type="button" className="ir-x" title="Quitar fila" onClick={() => set("consolidado", (d.consolidado ?? []).filter((_, j) => j !== i))}>×</button></td></tr>
+        ))}</tbody></table>
         <h4>Lo que encontramos</h4>{area("hallazgos")}
         <h4>Detalle de relojes</h4>
         <div className="ud-table-wrap"><table className="ir-tabla">

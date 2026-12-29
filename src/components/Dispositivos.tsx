@@ -1,5 +1,6 @@
 "use client";
 import { InformeRelojesEditor } from "./InformeRelojesEditor";
+import { facturacionDe, simDe } from "@/lib/dispositivos/reporte";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Columns, SheetData } from "write-excel-file";
 
@@ -19,6 +20,8 @@ export function Dispositivos() {
   const [aviso, setAviso] = useState("");
   const [fEst, setFEst] = useState("");
   const [fTxt, setFTxt] = useState("");
+  const [fFac, setFFac] = useState("");
+  const [fSim, setFSim] = useState("");
   const [informe, setInforme] = useState(false);
   const [leyendo, setLeyendo] = useState(false);
   const [arrastre, setArrastre] = useState(false);
@@ -50,15 +53,19 @@ export function Dispositivos() {
 
   useEffect(() => { cargarLista(); }, []);
 
-  const relojes = useMemo(() => (sel?.relojes ?? []).filter((r) => (!fEst || r.estado === fEst) && (!fTxt || sinT(`${r.serie} ${r.nombre} ${r.direccion} ${r.grupos}`).includes(sinT(fTxt)))), [sel, fEst, fTxt]);
+  const relojes = useMemo(() => (sel?.relojes ?? []).filter((r) => (!fEst || r.estado === fEst)
+    && (!fFac || (fFac === "Arriendo") === (facturacionDe(r.nombre) === "Arriendo"))
+    && (!fSim || simDe(r.nombre) === fSim)
+    && (!fTxt || sinT(`${r.serie} ${r.nombre} ${r.direccion} ${r.grupos}`).includes(sinT(fTxt)))), [sel, fEst, fFac, fSim, fTxt]);
+  const filtrando = !!(fEst || fFac || fSim || fTxt);
   const guardadas = useMemo(() => lista.filter((c) => !q.trim() || sinT(`${c.empresa} ${c.id} ${c.nit}`).includes(sinT(q.trim()))), [lista, q]);
 
   async function excel() {
     if (!sel) return;
     const { default: writeXlsxFile } = await import("write-excel-file");
-    const cab = ["N.º", "Número de serie", "Nombre del reloj", "Estado", "Última conexión", "Dirección", "Grupos"].map((value) => ({ value, fontWeight: "bold" as const, backgroundColor: "#00AFF2", color: "#FFFFFF" }));
-    const filas = relojes.map((r, i) => [{ value: i + 1, type: Number }, ...[r.serie, r.nombre, r.estado, r.ultima, r.direccion, r.grupos].map((v) => ({ value: v }))]);
-    const columns: Columns = [6, 20, 30, 10, 20, 30, 60].map((width) => ({ width }));
+    const cab = ["N.º", "Número de serie", "Nombre del reloj", "Tipo de facturación", "SIM", "Estado", "Última conexión", "Dirección", "Grupos"].map((value) => ({ value, fontWeight: "bold" as const, backgroundColor: "#00AFF2", color: "#FFFFFF" }));
+    const filas = relojes.map((r, i) => [{ value: i + 1, type: Number }, ...[r.serie, r.nombre, facturacionDe(r.nombre), simDe(r.nombre), r.estado, r.ultima, r.direccion, r.grupos].map((v) => ({ value: v }))]);
+    const columns: Columns = [6, 20, 30, 18, 8, 10, 20, 30, 60].map((width) => ({ width }));
     await writeXlsxFile([cab, ...filas] as unknown as SheetData, { fileName: `Relojes - ${sel.empresa} (ID ${sel.id}).xlsx`, columns, stickyRowsCount: 1, sheet: "Relojes" });
   }
 
@@ -101,16 +108,29 @@ export function Dispositivos() {
                 <div><h3>{sel.empresa}</h3><div className="ud-sub">{sel.nit ? `NIT ${sel.nit} · ` : ""}cargado {fecha(sel.at)}</div></div>
                 <div className="dsp-k"><span><b>{sel.relojes.length}</b> relojes</span><span className="on"><b>{sel.relojes.filter((r) => r.estado === "Online").length}</b> online</span><span className="off"><b>{sel.relojes.filter((r) => r.estado === "Offline").length}</b> offline</span></div>
               </div>
+              {(() => {
+                const t = sel.relojes; const arr = t.filter((r) => facturacionDe(r.nombre) === "Arriendo").length; const sim = t.filter((r) => simDe(r.nombre) === "Sí").length;
+                const chip = (on: boolean, n: number, txt: string, fn: () => void) => <button type="button" className={`dsp-cons-i${on ? " on" : ""}`} onClick={fn}><b>{n}</b><span>{txt}</span></button>;
+                return (<div className="dsp-cons"><span className="ud-sub">Consolidado de equipos</span>
+                  {chip(fFac === "Arriendo", arr, "En arriendo", () => { setFFac(fFac === "Arriendo" ? "" : "Arriendo"); setFSim(""); })}
+                  {chip(fFac === "Otro", t.length - arr, "Sin arriendo", () => { setFFac(fFac === "Otro" ? "" : "Otro"); setFSim(""); })}
+                  {chip(fSim === "Sí", sim, "Con SIM en arriendo", () => { setFSim(fSim === "Sí" ? "" : "Sí"); setFFac(""); })}
+                </div>);
+              })()}
               <div className="dsp-row" style={{ margin: "12px 0" }}>
                 <input className="input" type="search" placeholder="Filtrar por serie, nombre, dirección o grupo" value={fTxt} onChange={(e) => setFTxt(e.target.value)} />
                 <select className="input" value={fEst} onChange={(e) => setFEst(e.target.value)} style={{ maxWidth: 160 }}><option value="">Todos</option><option>Online</option><option>Offline</option></select>
+                <select className="input" value={fFac} onChange={(e) => setFFac(e.target.value)} style={{ maxWidth: 190 }} aria-label="Tipo de facturación"><option value="">Facturación: todos</option><option value="Arriendo">Arriendo</option><option value="Otro">Sin arriendo</option></select>
+                <select className="input" value={fSim} onChange={(e) => setFSim(e.target.value)} style={{ maxWidth: 150 }} aria-label="SIM"><option value="">SIM: todos</option><option value="Sí">Con SIM</option><option value="No">Sin SIM</option></select>
+                {filtrando && <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setFEst(""); setFFac(""); setFSim(""); setFTxt(""); }}>✕ Limpiar filtros</button>}
                 <button type="button" className="btn btn-primary btn-sm" onClick={() => setInforme(true)} disabled={!sel.relojes.length}>Generar informe</button>
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => { excel().catch(() => alert("No pudimos crear el Excel.")); }} disabled={!relojes.length}>Descargar Excel</button>
               </div>
               <div className="ud-table-wrap"><table className="ud-table">
-                <thead><tr><th>N.º</th><th>Número de serie</th><th>Nombre del reloj</th><th>Estado</th><th>Última conexión</th><th>Grupos</th></tr></thead>
+                <thead><tr><th>N.º</th><th>Número de serie</th><th>Nombre del reloj</th><th>Tipo de facturación</th><th>SIM</th><th>Estado</th><th>Última conexión</th><th>Grupos</th></tr></thead>
                 <tbody>{relojes.map((r, i) => (
                   <tr key={r.serie + i}><td>{i + 1}</td><td><b>{r.serie}</b></td><td>{r.nombre}{r.direccion && <div className="ud-sub">{r.direccion}</div>}</td>
+                    <td>{facturacionDe(r.nombre) === "Arriendo" ? <span className="ing-res ok">Arriendo</span> : "—"}</td><td>{simDe(r.nombre)}</td>
                     <td><span className={`ing-res ${r.estado === "Online" ? "ok" : "sin"}`}>{r.estado}</span></td><td>{r.ultima}</td><td className="ud-sub" title={r.grupos}>{r.grupos.length > 90 ? r.grupos.slice(0, 90) + "…" : r.grupos}</td></tr>
                 ))}</tbody>
               </table></div>
@@ -118,7 +138,10 @@ export function Dispositivos() {
           )}
         </section>
       </div>
-      {sel && informe && <InformeRelojesEditor key={`${sel.id}-${sel.at}`} consulta={sel} onClose={() => setInforme(false)} />}
+      {sel && informe && (() => {
+        const filtro = [fEst && (fEst === "Online" ? "conectados" : "sin conexión"), fFac && (fFac === "Arriendo" ? "en arriendo" : "sin arriendo"), fSim && (fSim === "Sí" ? "con SIM en arriendo" : "sin SIM"), fTxt && `que coinciden con «${fTxt}»`].filter(Boolean).join(", ");
+        return <InformeRelojesEditor key={`${sel.id}-${sel.at}-${filtro}`} consulta={{ ...sel, relojes }} filtro={filtro} onClose={() => setInforme(false)} />;
+      })()}
     </>
   );
 }

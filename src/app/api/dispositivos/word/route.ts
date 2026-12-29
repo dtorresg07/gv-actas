@@ -13,6 +13,7 @@ const S = (n: number) => z.string().max(n);
 const Body = z.object({
   titulo: S(200), empresa: S(200), detalle: S(400), fecha: S(80), intro: S(6000), hallazgos: S(8000), recomendaciones: S(8000), cierre: S(3000),
   kpis: z.array(z.object({ label: S(80), valor: S(40) })).max(8),
+  consolidado: z.array(z.object({ label: S(80), valor: S(40) })).max(10).optional(),
   columnas: z.array(z.object({ k: S(30), label: S(80), on: z.boolean() })).max(20),
   filas: z.array(z.record(S(2000))).max(3000),
 });
@@ -77,6 +78,10 @@ export async function POST(req: Request) {
           cab, linea,
           ...bloque(r.intro),
           ...(kpis ? [new Paragraph({ spacing: { after: 80 } }), kpis] : []),
+          ...(r.consolidado?.length ? [titulo("Consolidado de equipos"), new Table({
+            width: { size: 45, type: WidthType.PERCENTAGE },
+            rows: r.consolidado.map((k, i) => new TableRow({ children: [celda(k.label, false, i), new TableCell({ borders: { top: bd, bottom: bd, left: bd, right: bd }, margins: { top: 60, bottom: 60, left: 90, right: 90 }, shading: i % 2 ? { type: ShadingType.CLEAR, color: "auto", fill: "F5FBFE" } : undefined, children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [run(k.valor, { bold: true, size: 18, color: DOC.title })] })] })] })),
+          })] : []),
           ...(r.hallazgos.trim() ? [titulo("Lo que encontramos"), ...bloque(r.hallazgos)] : []),
           ...(tabla ? [titulo("Detalle de relojes"), tabla] : []),
           ...(r.recomendaciones.trim() ? [titulo("Recomendaciones"), ...bloque(r.recomendaciones)] : []),

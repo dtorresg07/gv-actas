@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { COLUMNAS, facturacionDe, simDe, type InformeRelojes } from "@/lib/dispositivos/reporte";
+import { COLUMNAS, facturacionDe, simDe, TIPOS_EQUIPO, type InformeRelojes } from "@/lib/dispositivos/reporte";
 
 type R = { serie: string; nombre: string; direccion: string; ultima: string; estado: "Online" | "Offline"; grupos: string; modelo?: string; tipo?: string; facial?: string; acceso?: string; firmware?: string; razon?: string; dias?: number | null };
 type C = { id: number; empresa: string; nit: string; pais: string; at: string; relojes: R[] };
@@ -11,9 +11,7 @@ const plural = (n: number, a: string, b: string) => `${n} ${n === 1 ? a : b}`;
 
 /** Consolidado de equipos: en arriendo, sin arriendo y con SIM en arriendo. */
 export function consolidar(rs: { nombre: string }[]) {
-  const arr = rs.filter((r) => facturacionDe(r.nombre) === "Arriendo").length;
-  const sim = rs.filter((r) => simDe(r.nombre) === "Sí").length;
-  return [{ label: "Equipos en arriendo", valor: String(arr) }, { label: "Equipos sin arriendo", valor: String(rs.length - arr) }, { label: "Equipos con SIM en arriendo", valor: String(sim) }, { label: "Total de equipos", valor: String(rs.length) }];
+  return [...TIPOS_EQUIPO.map((t) => ({ label: `Equipos ${t.label.charAt(0).toLowerCase()}${t.label.slice(1)}`, valor: String(rs.filter((r) => t.es(r.nombre)).length) })), { label: "Total de equipos", valor: String(rs.length) }];
 }
 
 /** Borrador inicial del informe a partir de lo que trajo el portal. Todo queda editable. */
@@ -36,7 +34,7 @@ export function borrador(c: C, filtro = ""): InformeRelojes {
   return {
     titulo: "Informe de relojes control", empresa: c.empresa,
     detalle: [c.nit ? `NIT ${c.nit}` : "", c.pais].filter(Boolean).join(" · "), fecha: hoyLargo(),
-    intro: `Este informe resume el estado de ${rs.length === 1 ? "1 reloj control" : `los ${rs.length} relojes control`}${filtro ? ` ${filtro}` : ""} de ${c.empresa} registrados en GeoVictoria, según el Monitor de relojes del Portal Clients.`,
+    intro: `Este informe resume el estado de ${rs.length === 1 ? "1 reloj control" : `los ${rs.length} relojes control`}${filtro ? ` ${filtro}` : ""} de ${c.empresa} ${rs.length === 1 ? "registrado" : "registrados"} en GeoVictoria, según el Monitor de relojes del Portal Clients.`,
     hallazgos: hall, recomendaciones: rec,
     cierre: "Quedamos atentos para acompañarlos en la revisión.\nEquipo de Customer Success · GeoVictoria",
     kpis: [{ label: "Relojes registrados", valor: String(rs.length) }, { label: "Conectados (24 h)", valor: String(on.length) }, { label: "Sin conexión", valor: String(rs.length - on.length) }, { label: "Más de 30 días sin conexión", valor: String(lejos.length) }],

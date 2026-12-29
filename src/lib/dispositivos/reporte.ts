@@ -21,3 +21,17 @@ export const COLUMNAS: Columna[] = [
 export const facturacionDe = (nombre: string) => (/arriendo/i.test(nombre) ? "Arriendo" : "—");
 /** SIM en arriendo: el nombre del reloj dice "SIM" (como palabra, o SIMCARD). */
 export const simDe = (nombre: string) => (/(^|[^a-z0-9áéíóúñ])sim(card|s)?([^a-z0-9áéíóúñ]|$)/i.test(nombre) ? "Sí" : "No");
+
+/** Grupos de equipos para filtrar y consolidar: por arriendo, por SIM y sus combinaciones. */
+const ar = (n: string) => facturacionDe(n) === "Arriendo";
+const si = (n: string) => simDe(n) === "Sí";
+export const TIPOS_EQUIPO: { k: string; label: string; combinado: boolean; es: (nombre: string) => boolean }[] = [
+  { k: "arr", label: "En arriendo", combinado: false, es: (n) => ar(n) },
+  { k: "sim", label: "Con SIM", combinado: false, es: (n) => si(n) },
+  { k: "noarr", label: "Sin arriendo", combinado: false, es: (n) => !ar(n) },
+  { k: "nosim", label: "Sin SIM", combinado: false, es: (n) => !si(n) },
+  { k: "arr-sim", label: "En arriendo con SIM", combinado: true, es: (n) => ar(n) && si(n) },
+  { k: "arr-nosim", label: "En arriendo sin SIM", combinado: true, es: (n) => ar(n) && !si(n) },
+  { k: "noarr-sim", label: "Sin arriendo con SIM", combinado: true, es: (n) => !ar(n) && si(n) },
+  { k: "noarr-nosim", label: "Sin arriendo y sin SIM", combinado: true, es: (n) => !ar(n) && !si(n) },
+];

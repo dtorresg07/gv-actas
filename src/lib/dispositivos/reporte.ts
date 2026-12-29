@@ -11,8 +11,8 @@ export type InformeRelojes = {
 export const COLUMNAS: Columna[] = [
   { k: "n", label: "N.º", on: true }, { k: "serie", label: "Número de serie", on: true }, { k: "nombre", label: "Nombre del reloj", on: true },
   { k: "facturacion", label: "Tipo de facturación", on: true }, { k: "sim", label: "SIM", on: true },
-  { k: "modelo", label: "Modelo", on: true }, { k: "tipo", label: "Conexión", on: true }, { k: "ultima", label: "Última conexión", on: true },
-  { k: "dias", label: "Días sin conexión", on: true }, { k: "estado", label: "Estado", on: true }, { k: "grupos", label: "Grupos habilitados", on: true },
+  { k: "modelo", label: "Modelo", on: false }, { k: "tipo", label: "Conexión", on: false }, { k: "ultima", label: "Última conexión", on: false },
+  { k: "dias", label: "Días sin conexión", on: false }, { k: "estado", label: "Estado", on: false }, { k: "grupos", label: "Grupos habilitados", on: false },
   { k: "direccion", label: "Dirección", on: false }, { k: "facial", label: "Facial", on: false }, { k: "acceso", label: "Acceso", on: false },
   { k: "firmware", label: "Versión firmware", on: false }, { k: "razon", label: "Razón social", on: false },
 ];

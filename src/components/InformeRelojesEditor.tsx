@@ -84,7 +84,7 @@ ${d.cierre.trim() ? `<div style="margin-top:14px">${txt(d.cierre)}</div>` : ""}
 
 /** Editor del informe: todo el texto, los indicadores, las columnas y cada celda se pueden cambiar antes de exportar. */
 export function InformeRelojesEditor({ consulta, filtro = "", onClose }: { consulta: C; filtro?: string; onClose: () => void }) {
-  const clave = `gv-informe-relojes:${consulta.id}:${consulta.at}:${filtro}`;
+  const clave = `gv-informe-relojes:v2:${consulta.id}:${consulta.at}:${filtro}`;
   const [d, setD] = useState<InformeRelojes>(() => {
     try { const g = localStorage.getItem(clave); if (g) return JSON.parse(g) as InformeRelojes; } catch { /* sin almacenamiento */ }
     return borrador(consulta, filtro);

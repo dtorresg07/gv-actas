@@ -107,21 +107,18 @@ export function Dispositivos() {
                 <div className="dsp-k"><span><b>{sel.relojes.length}</b> relojes</span><span className="on"><b>{sel.relojes.filter((r) => r.estado === "Online").length}</b> online</span><span className="off"><b>{sel.relojes.filter((r) => r.estado === "Offline").length}</b> offline</span></div>
               </div>
               <div className="dsp-cons"><span className="ud-sub">Consolidado de equipos · haz clic para filtrar</span>
-                {[false, true].map((comb) => (
-                  <div key={String(comb)} className="dsp-cons-f">{TIPOS_EQUIPO.filter((t) => t.combinado === comb).map((t) => (
-                    <button type="button" key={t.k} className={`dsp-cons-i${fTipo === t.k ? " on" : ""}`} onClick={() => setFTipo(fTipo === t.k ? "" : t.k)}>
-                      <b>{sel.relojes.filter((r) => t.es(r.nombre)).length}</b><span>{t.label}</span>
-                    </button>
-                  ))}</div>
-                ))}
+                <div className="dsp-cons-f">{TIPOS_EQUIPO.map((t) => (
+                  <button type="button" key={t.k} className={`dsp-cons-i${fTipo === t.k ? " on" : ""}`} onClick={() => setFTipo(fTipo === t.k ? "" : t.k)}>
+                    <b>{sel.relojes.filter((r) => t.es(r.nombre)).length}</b><span>{t.label}</span>
+                  </button>
+                ))}<span className="dsp-cons-i" style={{ cursor: "default" }}><b>{sel.relojes.length}</b><span>Total de equipos</span></span></div>
               </div>
               <div className="dsp-row" style={{ margin: "12px 0" }}>
                 <input className="input" type="search" placeholder="Filtrar por serie, nombre, dirección o grupo" value={fTxt} onChange={(e) => setFTxt(e.target.value)} />
                 <select className="input" value={fEst} onChange={(e) => setFEst(e.target.value)} style={{ maxWidth: 160 }}><option value="">Todos</option><option>Online</option><option>Offline</option></select>
                 <select className="input" value={fTipo} onChange={(e) => setFTipo(e.target.value)} style={{ maxWidth: 230 }} aria-label="Tipo de equipo">
-                  <option value="">Arriendo y SIM: todos</option>
-                  <optgroup label="Por separado">{TIPOS_EQUIPO.filter((t) => !t.combinado).map((t) => <option key={t.k} value={t.k}>{t.label}</option>)}</optgroup>
-                  <optgroup label="Combinados">{TIPOS_EQUIPO.filter((t) => t.combinado).map((t) => <option key={t.k} value={t.k}>{t.label}</option>)}</optgroup>
+                  <option value="">Todos los equipos</option>
+                  {TIPOS_EQUIPO.map((t) => <option key={t.k} value={t.k}>{t.label}</option>)}
                 </select>
                 {filtrando && <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setFEst(""); setFTipo(""); setFTxt(""); }}>✕ Limpiar filtros</button>}
                 <button type="button" className="btn btn-primary btn-sm" onClick={() => setInforme(true)} disabled={!sel.relojes.length}>Generar informe</button>

@@ -941,12 +941,13 @@ function tabTickets(el,a,{tk}){
   if(UI.tkFilter==="open")list=list.filter(t=>t.open);else if(UI.tkFilter==="closed")list=list.filter(t=>!t.open);
   const q=nh(UI.tkQ);if(q)list=list.filter(t=>nh([t.id,t.asunto,t.cat,t.sub,t.subEsp,t.owner,t.resol,t.status].join(" ")).includes(q));
   list.sort((x,y)=>(y.open-x.open)||String(y.created).localeCompare(String(x.created)));
-  const total=list.length;list=list.slice(0,UI.tkLimit);
+  const total=list.length;const todos=list;list=list.slice(0,UI.tkLimit);
   const nOpen=tk.filter(t=>t.open).length;
   el.innerHTML=`<div class="toolbar">
     <div class="chips">${[["open",`Abiertos (${nOpen})`],["closed",`Cerrados (${tk.length-nOpen})`],["all",`Todos (${tk.length})`]].map(([k,l])=>`<button class="chip ${UI.tkFilter===k?"on":""}" data-f="${k}">${l}</button>`).join("")}</div>
     <div class="spacer"></div>
     <div class="search" style="max-width:320px">${ic("search")}<input class="input" id="tk-q" placeholder="Buscar en tickets…" value="${h(UI.tkQ)}"></div>
+    <button class="btn secondary" id="tk-xls" ${total?"":"disabled"} title="Descarga los ${total} tickets que ves con este filtro">${ic("download")}Descargar Excel</button>
     <button class="btn" id="tk-new" ${ST.readOnly?"disabled":""}>${ic("plus")}Nuevo ticket</button></div>
    ${(()=>{const sp=SOP[a.id]||{};if(sp.err==="desk")return `<div class="note warn" style="margin-bottom:12px">${ic("alert")}<span>Zoho Desk no está conectado: muestro los tickets guardados en la cartera.</span></div>`;
      if(sp.err)return `<div class="note warn" style="margin-bottom:12px">${ic("alert")}<span>${h(sp.err)} Muestro los tickets guardados en la cartera.</span></div>`;
@@ -977,9 +978,26 @@ function tabTickets(el,a,{tk}){
   if($("#tk-more"))$("#tk-more").onclick=()=>{UI.tkLimit+=50;render()};
   if($("#tk-sop"))$("#tk-sop").onclick=()=>{cargarSoporte(a,true);render()};
   $("#tk-new").onclick=()=>openTicketForm(a);
+  $("#tk-xls").onclick=()=>exportarTickets(a,todos);
   if($("#tk-edit"))$("#tk-edit").onclick=()=>openTicketForm(a,tk.find(t=>String(t.id)===UI.openTicket));
   if($("#tk-del"))$("#tk-del").onclick=()=>confirmBox("¿Borrar este ticket manual?","Solo se borra de esta app.",async()=>{await removeTicket(a.id,UI.openTicket);UI.openTicket=null;touch(a,true)});
   if($("#tn-add")){const add=async()=>{const v=$("#tn-in").value.trim();if(!v)return;const id=UI.openTicket;const cur=S.ticketNotes[id]||{accountId:a.id,notes:[]};await put("ticketNotes",id,{accountId:a.id,notes:[...(cur.notes||[]),{text:v,at:new Date().toISOString(),by:ME.id}]});touch(a)};$("#tn-add").onclick=add;$("#tn-in").onkeydown=e=>{if(e.key==="Enter")add()};$("#tn-in").focus()}
+}
+
+/** Excel con los tickets de la cuenta tal como están filtrados en la pestaña (todos, no solo los visibles). */
+function exportarTickets(a,list){
+  if(typeof XLSX==="undefined"){toast("No cargó el generador de Excel. Recarga la página.",true);return}
+  const fecha=v=>{const d=toDate(v);if(!d)return "";const ser=25569+(d.getTime()-d.getTimezoneOffset()*6e4)/864e5;return {t:"n",v:ser,z:/T|\d{2}:\d{2}/.test(String(v))?"dd/mm/yyyy hh:mm":"dd/mm/yyyy"}};
+  const dias=t=>{const c=toDate(t.created),f=toDate(t.closed);return c&&f?Math.max(0,Math.round((f-c)/864e5)):""};
+  const cab=["ID","Asunto","Tipología - Categoría - Subcategoría","Estado","Abierto / Cerrado","Vencido","Prioridad","Responsable técnico","Origen","Canal","Contacto","Fecha de creación","Fecha de cierre","Días para cerrar","Notas de seguimiento","Enlace"];
+  const filas=list.map(t=>[String(t.id),t.asunto||"",[t.cat,t.sub,t.subEsp].filter(Boolean).join(" - "),t.status||(t.open?"Abierto":"Cerrado"),t.open?"Abierto":"Cerrado",t.vencido?"Sí":"No",tPriority(t)||"",t.owner||"",t.soporte?(t.origen==="css"?"Creado por CSS":"Enviado por el cliente"):(t.manual?"Manual":"Carga semanal"),t.channel||"",t.contacto||"",fecha(t.created),fecha(t.closed),dias(t),((S.ticketNotes[String(t.id)]?.notes)||[]).map(n=>`${fD(n.at)}: ${n.text}`).join("\n"),t.url&&/^https:\/\//.test(t.url)?t.url:""]);
+  const ws=XLSX.utils.aoa_to_sheet([cab,...filas]);
+  ws["!cols"]=[10,50,45,16,14,9,10,24,20,12,30,17,17,10,50,40].map(w=>({wch:w}));
+  ws["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:filas.length,c:cab.length-1}})};
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Tickets");
+  const filtro={open:"abiertos",closed:"cerrados",all:"todos"}[UI.tkFilter]||"todos";
+  XLSX.writeFile(wb,`Tickets ${filtro} - ${String(a.name||a.id).replace(/[\\/:*?"<>|]/g," ")} - ${todayISO()}.xlsx`);
+  toast(`Descargaste ${filas.length} ticket${filas.length===1?"":"s"}.`);
 }
 
 /* ---------- Actas del Generador de actas (enlazadas por cuenta) ---------- */

@@ -7,7 +7,6 @@ type C = { id: number; empresa: string; nit: string; pais: string; at: string; r
 
 const hoyLargo = () => new Date().toLocaleDateString("es-CO", { timeZone: "America/Bogota", day: "numeric", month: "long", year: "numeric" });
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-const plural = (n: number, a: string, b: string) => `${n} ${n === 1 ? a : b}`;
 
 /** Consolidado de equipos: en arriendo, sin arriendo y con SIM en arriendo. */
 export function consolidar(rs: { nombre: string }[]) {
@@ -17,27 +16,13 @@ export function consolidar(rs: { nombre: string }[]) {
 /** Borrador inicial del informe a partir de lo que trajo el portal. Todo queda editable. */
 export function borrador(c: C, filtro = ""): InformeRelojes {
   const rs = c.relojes;
-  const on = rs.filter((r) => r.estado === "Online");
-  const lejos = rs.filter((r) => (r.dias ?? 0) > 30);
-  const medio = rs.filter((r) => r.estado === "Offline" && (r.dias ?? 0) <= 30);
-  const nom = (r: R) => `${r.nombre || "Sin nombre"} (${r.serie}${r.dias != null ? `, ${plural(r.dias, "día", "días")} sin conexión` : ""})`;
-  const hall = [
-    `- ${plural(on.length, "reloj se conectó", "relojes se conectaron")} en las últimas 24 horas.`,
-    medio.length ? `- ${plural(medio.length, "reloj lleva", "relojes llevan")} entre 1 y 30 días sin conectarse: ${medio.map(nom).join("; ")}.` : "",
-    lejos.length ? `- ${plural(lejos.length, "reloj lleva", "relojes llevan")} más de 30 días sin conectarse: ${lejos.map(nom).join("; ")}.` : "",
-  ].filter(Boolean).join("\n");
-  const rec = rs.length === on.length
-    ? "- Todos los relojes están reportando. Seguiremos monitoreando su conexión."
-    : ["- Revisar que los relojes sin conexión tengan energía y señal (datos móviles o wifi) en el sitio donde están instalados.",
-       lejos.length ? "- Confirmar si los relojes con más de 30 días sin conexión siguen en uso; si no, podemos darlos de baja para que el monitor refleje la operación real." : "",
-       "- Si necesitan apoyo técnico, podemos coordinar una revisión con nuestro equipo de Soporte."].filter(Boolean).join("\n");
   return {
-    titulo: "Informe de relojes control", empresa: c.empresa,
+    titulo: "Consolidado de equipos en arriendo y con SIM", empresa: c.empresa,
     detalle: [c.nit ? `NIT ${c.nit}` : "", c.pais].filter(Boolean).join(" · "), fecha: hoyLargo(),
-    intro: `Este informe resume el estado de ${rs.length === 1 ? "1 reloj control" : `los ${rs.length} relojes control`}${filtro ? ` ${filtro}` : ""} de ${c.empresa} ${rs.length === 1 ? "registrado" : "registrados"} en GeoVictoria, según el Monitor de relojes del Portal Clients.`,
-    hallazgos: hall, recomendaciones: rec,
-    cierre: "Quedamos atentos para acompañarlos en la revisión.\nEquipo de Customer Success · GeoVictoria",
-    kpis: [{ label: "Relojes registrados", valor: String(rs.length) }, { label: "Conectados (24 h)", valor: String(on.length) }, { label: "Sin conexión", valor: String(rs.length - on.length) }, { label: "Más de 30 días sin conexión", valor: String(lejos.length) }],
+    intro: `Este informe consolida ${rs.length === 1 ? "el equipo" : `los ${rs.length} equipos`}${filtro ? ` ${filtro}` : ""} de ${c.empresa} para el área de facturación: cuántos están en arriendo y cuántos tienen SIM, según el Monitor de relojes del Portal Clients.`,
+    hallazgos: "", recomendaciones: "",
+    cierre: "",
+    kpis: [],
     consolidado: consolidar(rs),
     columnas: COLUMNAS.map((x) => ({ ...x })),
     filas: rs.map((r, i) => ({
@@ -74,8 +59,8 @@ table{border-collapse:collapse;width:100%;font-size:8.5pt}th{background:#00aff2;
 ${txt(d.intro)}
 ${d.kpis.length ? `<div class="k">${d.kpis.map((k) => `<div><b>${esc(k.valor)}</b><span>${esc(k.label)}</span></div>`).join("")}</div>` : ""}
 ${d.consolidado?.length ? h("Consolidado de equipos") + `<table style="width:auto;min-width:320px"><tbody>${d.consolidado.map((k) => `<tr><td>${esc(k.label)}</td><td style="text-align:right;font-weight:700;min-width:70px">${esc(k.valor)}</td></tr>`).join("")}</tbody></table>` : ""}
-${d.hallazgos.trim() ? h("Lo que encontramos") + txt(d.hallazgos) : ""}
 ${cols.length ? h("Detalle de relojes") + `<table><thead><tr>${cols.map((c) => `<th>${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${d.filas.map((f) => `<tr>${cols.map((c) => `<td>${esc(f[c.k] ?? "")}</td>`).join("")}</tr>`).join("")}</tbody></table>` : ""}
+${d.hallazgos.trim() ? h("Observaciones") + txt(d.hallazgos) : ""}
 ${d.recomendaciones.trim() ? h("Recomendaciones") + txt(d.recomendaciones) : ""}
 ${d.cierre.trim() ? `<div style="margin-top:14px">${txt(d.cierre)}</div>` : ""}
 <div class="pie">GeoVictoria · Customer Success &nbsp; <b>#Yo</b><b>Te</b><b>Ayudo</b></div>
@@ -84,7 +69,7 @@ ${d.cierre.trim() ? `<div style="margin-top:14px">${txt(d.cierre)}</div>` : ""}
 
 /** Editor del informe: todo el texto, los indicadores, las columnas y cada celda se pueden cambiar antes de exportar. */
 export function InformeRelojesEditor({ consulta, filtro = "", onClose }: { consulta: C; filtro?: string; onClose: () => void }) {
-  const clave = `gv-informe-relojes:v2:${consulta.id}:${consulta.at}:${filtro}`;
+  const clave = `gv-informe-relojes:v3:${consulta.id}:${consulta.at}:${filtro}`;
   const [d, setD] = useState<InformeRelojes>(() => {
     try { const g = localStorage.getItem(clave); if (g) return JSON.parse(g) as InformeRelojes; } catch { /* sin almacenamiento */ }
     return borrador(consulta, filtro);
@@ -159,7 +144,6 @@ export function InformeRelojesEditor({ consulta, filtro = "", onClose }: { consu
             <td style={{ width: 110 }}><input className="ir-in" style={{ fontWeight: 700, textAlign: "right" }} value={k.valor} onChange={(e) => set("consolidado", (d.consolidado ?? []).map((x, j) => (j === i ? { ...x, valor: e.target.value } : x)))} /></td>
             <td style={{ width: 30 }}><button type="button" className="ir-x" title="Quitar fila" onClick={() => set("consolidado", (d.consolidado ?? []).filter((_, j) => j !== i))}>×</button></td></tr>
         ))}</tbody></table>
-        <h4>Lo que encontramos</h4>{area("hallazgos")}
         <h4>Detalle de relojes</h4>
         <div className="ud-table-wrap"><table className="ir-tabla">
           <thead><tr>{cols.map((c) => <th key={c.k}>{c.label}</th>)}<th aria-label="Acciones" /></tr></thead>
@@ -169,8 +153,7 @@ export function InformeRelojesEditor({ consulta, filtro = "", onClose }: { consu
           ))}</tbody>
         </table></div>
         <button type="button" className="ir-mas" onClick={() => set("filas", [...d.filas, { n: String(d.filas.length + 1) }])}>+ Fila</button>
-        <h4>Recomendaciones</h4>{area("recomendaciones")}
-        {area("cierre", 2)}
+        <h4>Observaciones (opcional)</h4>{area("hallazgos", 2)}
         <div className="ir-pie">GeoVictoria · Customer Success <b>#Yo</b><b>Te</b><b>Ayudo</b></div>
       </div>
     </section>
